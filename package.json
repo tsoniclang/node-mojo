@@ -1,0 +1,21 @@
+{
+  "name": "@tsonic/node-mojo",
+  "version": "0.1.0",
+  "description": "The modules node:fs, node:path, node:os and others for programs in Tsonic that are built for Mojo.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsoniclang/node-mojo.git"
+  },
+  "files": [
+    "src",
+    "tsonic.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node test/form.mjs && node test/language.mjs && node test/run.mjs"
+  }
+}

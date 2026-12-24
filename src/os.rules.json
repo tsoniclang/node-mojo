@@ -1,0 +1,6 @@
+{
+    "machine": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] },
+    "processors": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] },
+    "accountFolder": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "machineName": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] }
+}

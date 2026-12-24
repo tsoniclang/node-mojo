@@ -1,0 +1,5 @@
+{
+    "name": "node:",
+    "targets": ["mojo"],
+    "internal": ["fs/stats"]
+}
