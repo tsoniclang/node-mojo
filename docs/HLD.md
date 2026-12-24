@@ -39,7 +39,7 @@ A native function is written only for what the language cannot say. Native files
 ## 4. Directories
 
     node-mojo/
-        tsonic.json                 { "name": "node:", "targets": ["mojo"], "internal": ["fs/stats"] }
+        tsonic.json                 { "name": "node:", "targets": ["mojo"], "internal": ["fs/stats", "path/parts", "path/win32", "path/win32root"] }
         package.json                @tsonic/node-mojo
         form.json                   section 2
         scripts/take-form.mjs
@@ -49,6 +49,8 @@ A native function is written only for what the language cannot say. Native files
                 path.md, os.md, process.md, fs.md, crypto.md, tasks.md
         src/
             path.ts                 node:path, the rules for paths with "/", no native file, nothing of Mojo
+            path/parts.ts, path/win32.ts, path/win32root.ts
+                                    the rules of Windows and what both share, see lld/path.md (internal)
             os.ts                   node:os
             os.mojo, os.rules.json
             process.ts              node:process
@@ -86,7 +88,7 @@ A native function is written only for what the language cannot say. Native files
 
 ## 6. What is shared with other libraries
 
-`src/path.ts` uses nothing of Mojo, so node-js or another library can take it.
+`src/path.ts` and `src/path/` use nothing of Mojo, so node-js or another library can take them.
 
 ## 7. Differences from node-js
 

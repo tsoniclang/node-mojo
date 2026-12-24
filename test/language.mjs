@@ -24,20 +24,25 @@ for (const file of readdirSync(join(root, "src"), { recursive: true }).filter(fi
     copyFileSync(join(root, "src", file), join(library, "src", file));
 }
 for (const file of readdirSync(join(root, "test/language"))) copyFileSync(join(root, "test/language", file), join(library, "src", file));
-writeFileSync(join(library, "tsonic.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")), targets: ["js"] }));
+const settings = JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8"));
+// node:path/win32 is internal until node-js has its form; the test imports it.
+writeFileSync(join(library, "tsonic.json"), JSON.stringify({ ...settings, targets: ["js"], internal: settings.internal.filter(name => name !== "path/win32") }));
 writeFileSync(join(library, "package.json"), JSON.stringify({ name: "@tsonic/node-mojo", type: "module" }));
 
 function run([program, ...inputs], cwd) {
     return new Promise(done => execFile(program, inputs, { cwd, timeout: 120000 }, (error, output, errors) => done({ ok: error === null, output, errors: errors + (error?.code ?? "") })));
 }
 
-// The many paths, as a case of its own.
+// The many paths, as cases of their own.
+const generated = ["path/many.ts", "path/windows.ts"];
 mkdirSync(join(work, "cases/path"), { recursive: true });
-const many = pathCase();
-writeFileSync(join(work, "cases/path/many.ts"), many.source);
-writeFileSync(join(work, "cases/path/many.out"), many.expected);
-if (parts.length === 0 || parts.some(part => "path/many".includes(part))) names.push("path/many.ts");
-const folderOf = name => name === "path/many.ts" ? join(work, "cases") : cases;
+for (const [index, name] of generated.entries()) {
+    const many = pathCase(index === 1);
+    writeFileSync(join(work, "cases", name), many.source);
+    writeFileSync(join(work, "cases", name.replace(/ts$/, "out")), many.expected);
+    if (parts.length === 0 || parts.some(part => name.includes(part))) names.push(name);
+}
+const folderOf = name => generated.includes(name) ? join(work, "cases") : cases;
 
 async function check(name, folder) {
     mkdirSync(join(folder, "src"), { recursive: true });
@@ -48,7 +53,7 @@ async function check(name, folder) {
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run([...command, "build"], folder);
     if (!built.ok) return built.output + built.errors;
-    const { ok, output, errors } = await run([process.execPath, join(folder, "out/js/start.mjs")], name === "path/many.ts" ? pathFolder : folder);
+    const { ok, output, errors } = await run([process.execPath, join(folder, "out/js/start.mjs")], generated.includes(name) ? pathFolder : folder);
     const wanted = readFileSync(join(folderOf(name), name.replace(/ts$/, "out")), "utf8");
     if (!ok) return output + errors;
     return output === wanted ? null : difference(wanted, output);

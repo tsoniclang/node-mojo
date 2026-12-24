@@ -1,5 +1,5 @@
 {
     "name": "node:",
     "targets": ["mojo"],
-    "internal": ["fs/stats"]
+    "internal": ["fs/stats", "path/parts", "path/win32", "path/win32root"]
 }

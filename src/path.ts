@@ -1,13 +1,11 @@
 // The rules of Node for paths with "/". Nothing here reads the file system or depends on a platform.
+import { extensionOf, reduced, withoutSuffix } from "./path/parts";
 import { cwd } from "./process";
 
 export function basename(path: string): string { return lastPart(path); }
 
 export function basename(path: string, suffix: string): string {
-    if (suffix === path) return "";
-    const name = lastPart(path);
-    if (suffix.isEmpty || name === suffix || !name.endsWith(suffix)) return name;
-    return name.slice(name.start, name.findLast(suffix) ?? name.end);
+    return suffix === path ? "" : withoutSuffix(lastPart(path), suffix);
 }
 
 export function dirname(path: string): string {
@@ -20,13 +18,7 @@ export function dirname(path: string): string {
     return path.slice(path.start, before);
 }
 
-export function extname(path: string): string {
-    const name = lastPart(path);
-    if (name === "..") return "";
-    const dot = name.findLast(".");
-    if (dot === null || dot === name.start) return "";
-    return name.slice(dot);
-}
+export function extname(path: string): string { return extensionOf(lastPart(path)); }
 
 export function isAbsolute(path: string): boolean { return path.startsWith("/"); }
 
@@ -140,23 +132,6 @@ function parts(path: string): string[] {
         if (!part.isEmpty) found.add(part);
     }
     return move(found);
-}
-
-// The parts without empty ones and ".", with each ".." applied. `above` keeps a ".." that has no part before it.
-function reduced(path: string, above: boolean): string {
-    let kept: string[] = [];
-    for (const part of path.split("/")) {
-        if (part.isEmpty || part === ".") continue;
-        if (part !== "..") {
-            kept.add(part);
-            continue;
-        }
-        const last = kept.pop();
-        if (last !== null && last !== "..") continue;
-        if (last !== null) kept.add(last);
-        if (above) kept.add("..");
-    }
-    return kept.join("/");
 }
 
 function resolveAll(inputs: Slice<string>): string {
