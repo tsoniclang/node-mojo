@@ -63,6 +63,6 @@ def uuidText() raises -> String:
     var result = List[UInt8](capacity=36)
     for index in range(32):
         if index == 8 or index == 12 or index == 16 or index == 20:
-            result.append(ord("-"))
+            result.append(UInt8(ord("-")))
         result.append(all[index])
     return String(from_utf8_lossy=result)

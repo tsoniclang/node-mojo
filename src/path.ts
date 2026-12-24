@@ -16,7 +16,7 @@ export function dirname(path: string): string {
     // The separator in front of the last part. The first character is never that one.
     const before = partStart(path, trimmed(path)).previous();
     if (before === null || before === path.start) return absolute ? "/" : ".";
-    if (absolute && before === path.start.next()) return "//";
+    if (absolute && (path.start.next() ?? path.start) === before) return "//";
     return path.slice(path.start, before);
 }
 
@@ -129,7 +129,7 @@ function partStart(path: string, end: Position): Position {
     let place = end;
     while (true) {
         const before = place.previous();
-        if (before === null || before.code === "/".code) return place;
+        if (before === null || (before.code ?? 0) === "/".code) return place;
         place = before;
     }
 }
@@ -139,7 +139,7 @@ function parts(path: string): string[] {
     for (const part of path.split("/")) {
         if (!part.isEmpty) found.add(part);
     }
-    return found;
+    return move(found);
 }
 
 // The parts without empty ones and ".", with each ".." applied. `above` keeps a ".." that has no part before it.
@@ -179,7 +179,7 @@ function trimmed(path: string): Position {
     let place = path.end;
     while (true) {
         const before = place.previous();
-        if (before === null || before.code !== "/".code) return place;
+        if (before === null || (before.code ?? 0) !== "/".code) return place;
         place = before;
     }
 }

@@ -67,10 +67,13 @@ A native function is written only for what the language cannot say. Native files
             form.mjs                section 2
             run.mjs                 builds and runs the test programs and compares their output
             native/<module>.mojo    calls the native files as the modules do
-            native/<module>.out     the expected output
-            language.mjs            builds the files without a native part with tsonic-js and runs the cases of node-js
+            native/fsremove.mojo    rm, which deletes folder trees; runs only when it is named
+            native/check.mojo       what the test programs share
+            language.mjs            builds the Tsonic files with tsonic-js and runs the cases of node-js
+            language/<module>.mjs   stands in for a native file on Node
+            paths.mjs               node:path against the posix path of Node for many inputs
 
-**Native files.** A native file stands beside its `.ts`. `syserror.mojo`, `fsfile.mojo` and `fstree.mojo` have no external declarations; other native files import them with a relative import, `from .syserror import fail`. For this, all native files of one library have to be modules of one package of Mojo: proposed to the backend are flat links in one folder, `fs/promises.mojo` as `fs_promises`. The tests make such links.
+**Native files.** A native file stands beside its `.ts`. The build has one package of Mojo for the library, `tsonic_native/<package>`, with a link to every `.mojo` file of `src` under a flat name, so `fs/promises.mojo` is `fs_promises` (tsonic-mojo, part 6). `syserror.mojo`, `fsfile.mojo` and `fstree.mojo` have no external declarations; other native files import them with a relative import, `from .syserror import failure`. The tests make the same links.
 
 ## 5. Handles, errors, waiting
 
@@ -96,7 +99,7 @@ A native function is written only for what the language cannot say. Native files
 ## 8. Tests
 
 The cases are those of `node-js/contract/cases`. They run unchanged when the backend builds programs with libraries. Until then:
-- each file without a native part is built with `tsonic-js` and runs the cases of its module (`test/language.mjs`);
-- each native file is called by a Mojo program that prints what the cases print (`test/run.mjs`).
+- the Tsonic files are built with `tsonic-js`, each native file replaced by a stand-in for Node, and run the cases (`test/language.mjs`). This proves the code written in the language and that it passes the checker;
+- each native file is called by a Mojo program that prints what the cases print, with further checks that print only when they fail (`test/run.mjs`). What a program creates stays in `.temp/`.
 
 Not proved until then: that the declarations in `src` fit the native files, and the modules that combine both.

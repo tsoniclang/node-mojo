@@ -26,12 +26,13 @@ def create(path: String) raises -> Int32:
 
 def parent_of(path: String) raises -> String:
     var bytes = path.as_bytes()
+    var slash = UInt8(ord("/"))
     var end = len(bytes)
-    while end > 0 and bytes[end - 1] == ord("/"):
+    while end > 0 and bytes[end - 1] == slash:
         end -= 1
-    while end > 0 and bytes[end - 1] != ord("/"):
+    while end > 0 and bytes[end - 1] != slash:
         end -= 1
-    while end > 1 and bytes[end - 1] == ord("/"):
+    while end > 1 and bytes[end - 1] == slash:
         end -= 1
     return String(from_utf8=bytes[0:end])
 
@@ -64,9 +65,10 @@ def byte_at(address: Int) -> UInt8:
 # A `struct dirent` has its kind at 18 and its name at 19.
 def is_dots(entry: Int) -> Bool:
     var name = entry + 19
-    if byte_at(name) != ord("."):
+    var dot = UInt8(ord("."))
+    if byte_at(name) != dot:
         return False
-    return byte_at(name + 1) == 0 or (byte_at(name + 1) == ord(".") and byte_at(name + 2) == 0)
+    return byte_at(name + 1) == 0 or (byte_at(name + 1) == dot and byte_at(name + 2) == 0)
 
 
 def names_in(path: String) raises -> List[String]:

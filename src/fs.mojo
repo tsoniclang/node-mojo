@@ -16,7 +16,8 @@ def statNumbers(path: String, follow: Bool) raises -> Array[Int64, 4]:
         status = external_call["lstat", Int32](name.unsafe_ptr(), info.unsafe_ptr())
     if status != 0:
         var code = errno()
-        raise failure("stat" if follow else "lstat", path, code)
+        var call: StaticString = "stat" if follow else "lstat"
+        raise failure(call, path, code)
     var result = Array[Int64, 4](fill=0)
     result[0] = Int64(mode_of(info))
     result[1] = Int64(info[6])
