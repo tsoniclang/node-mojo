@@ -35,10 +35,10 @@ owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
 `src/intl/icu.{ts,mojo,rules.json}`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
-The same source owns `src/network/__init__.mojo` and `src/network/errors.mojo`
+The same source owns `src/network/__init__.mojo` and `src/system/errno.mojo`
 for system error handling, `src/text/cstring.mojo` for borrowed C buffers,
 `src/text/base64.mojo` for the Base64 alphabet and byte operations,
-`src/console/pipe.mojo`, which protects pipe writes,
+`src/system/write.mojo`, which protects pipe writes,
 `src/timers/handles.mojo`, the callback timer and registration code,
 `src/text/join.{ts,mojo,rules.json}` for one checked concatenation,
 and `src/events/wake.mojo`, the loop signal adapter. Use the same
@@ -53,6 +53,13 @@ and the [common module boundaries](https://github.com/tsoniclang/node-js/blob/ma
 Values provide data and independent host operations. Delivery owns
 events, timed work and byte streams. Services provide files, process
 resources and data processing. Network services build on those layers.
+Open flags, status and descriptor I/O belong in `system` below both
+files and streams. Process and OS queries use the same low-level reads
+for Linux system records. The system layer owns the Linux descriptor
+writer and system error reporting independently of console and network.
+HTTPS supplies the TLS policy to HTTP. HTTP sees only the effective
+transport settings.
+
 The compiler owns the loop of each thread, descriptor waits, workers,
 timers, callback release and wake-ups. A library never drains the loop
 when main ends. A program waits in main for the work it needs.
@@ -88,15 +95,16 @@ independent of a port to macOS.
 | Owner | Linux only |
 | --- | --- |
 | `__init__.mojo` and `system/errors.mojo` | Linux x86-64 target check, system error constants, paths and file failures |
-| `fs/file.mojo`, `fs/tree.mojo` and `fs/` | `stat`, `statfs` and `dirent` layouts, file flags and mode bits, `AT_*` values, clock numbers and `copy_file_range` |
+| `system/descriptor.mojo` | `stat` layout, file flags, mode bits, positioning and descriptor operations |
+| `fs/file.mojo`, `fs/tree.mojo` and `fs/` | `statfs` and `dirent` layouts, `AT_*` values, clock numbers and `copy_file_range` |
 | `os.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
 | `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
 | `network/{address,socket,context,selection,tls,openssl}.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 loading |
-| `network/errors.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
-| `console/pipe.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
+| `system/errno.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
+| `system/write.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 
 ## 4. Directories
 
@@ -139,7 +147,7 @@ The module pages name additions and the paths of private files.
         process/cgroup.mojo             mounted memory controller hierarchy
         system/context.ts, system/context.mojo, system/context.rules.json
         process/values.ts       shared snapshots and validation
-        console/pipe.mojo               write protection for Linux descriptors
+        system/write.mojo               write protection for Linux descriptors
         fs.ts, fs.rules.json
         fs/__init__.mojo        native fs package
         fs/promises.ts, fs/promises.mojo, fs/promises.rules.json
@@ -154,11 +162,12 @@ The module pages name additions and the paths of private files.
         url/params.ts, url/params.mojo, url/params.rules.json    shared URL handles
         url/legacy.ts           legacy URL operations
         crypto.ts, crypto/__init__.mojo, crypto.rules.json
-        network/errors.mojo       shared errno and C error text
+        system/errno.mojo       shared errno and C error text
         text/base64.mojo          shared Base64 byte groups
         text/join.ts, text/join.mojo, text/join.rules.json    shared byte concatenation
         text/cstring.mojo         bounded C buffers and external text
         system/errors.mojo           constants and file failures
+        system/descriptor.mojo       opening, status, reads and writes
         fs/file.mojo             whole-file operations
         fs/tree.mojo             directory operations and tree removal
     test/

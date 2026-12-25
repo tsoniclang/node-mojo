@@ -198,8 +198,11 @@ iterator exit follows the same path. Keep mutable watch state on one
 loop. Registration and event reads can fail. Inspecting a closed flag
 does not use the kernel and cannot fail.
 
-Use `src/fs/file.mojo` and `src/fs/tree.mojo` for the private file
-and directory primitives. System error constants and file-specific messages belong to
+Use `src/system/descriptor.mojo` for open flags, metadata, descriptor
+lifetime primitives, direct and positioned transfers and whole reads.
+These operations share the same ABI with file streams and the process
+and OS queries. Use `src/fs/file.mojo` for whole writes and copies and
+`src/fs/tree.mojo` for directory operations. System error constants and file-specific messages belong to
 `src/system/errors.mojo`, importing the common errno and error text
-helpers from `src/network/errors.mojo`. Use `src/system/__init__.mojo` as package
+helpers from `src/system/errno.mojo`. Use `src/system/__init__.mojo` as package
 root. Group the copy options into one typed record for both forms.

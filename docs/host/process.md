@@ -76,6 +76,7 @@ values as ERR_OUT_OF_RANGE. Release all temporary storage on every exit.
 
 ## System records and changes
 
+Use `system/descriptor.mojo` to read the system records.
 `process/cgroup.mojo` locates the memory controller of the calling process.
 Match its group with the root field of a visible mount and read each
 level up to that mount. Respect finite `memory.max` and `memory.high`
@@ -130,7 +131,7 @@ and cannot fail.
 
 ## Writes to a closed peer
 
-`console/pipe.mojo` comes from globals-mojo. Its
+`system/write.mojo` comes from globals-mojo. Its
 [output design and measurements](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/console.md#output)
 govern process and file writes. Both regular files and pipes use one
 `pwritev2` with offset −1 and `RWF_NOSIGNAL` (0x100) per attempt. Use
