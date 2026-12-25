@@ -3,11 +3,18 @@
 The public forms are those of node-js `docs/host/path.md`. The Linux and
 POSIX forms use slash rules. Windows paths use both separators on every
 host. The functions are lexical. Resolution can ask `./process` for the
-working directory. `./path/parts` contains shared operations.
+working directory. `./path/parts` owns the
+single copied `ParsedPath`. `path/posix.ts` forwards the Linux operations
+and type. `join` and `resolve` each take one `...parts: Slice<string>`.
+They read the supplied arguments in place and accept zero or more.
 
 | Export | Way |
 | --- | --- |
-| `sep` | `"/"` |
+| `sep`, `delimiter` | Slash and colon on POSIX, backslash and semicolon on Windows |
+| `parse` | Keep root and original directory separators, trim trailing separators from a component and split its base at the extension. A root alone has an empty base. |
+| `format` | Prefer dir over root and base over name plus ext. Insert the dot when missing. Avoid inserting a separator after the root. |
+| `toNamespacedPath` | Return POSIX input unchanged. Convert absolute Windows drives and UNC shares to their Windows namespace, preserving device paths. |
+| `matchesGlob` | `path/glob.ts` matches by the chosen path syntax. Respect component separators, leading dots, wildcards, bracket classes, alternatives and recursive components. Test against the corresponding Node path module. |
 | `isAbsolute` | begins with `/` |
 | `normalize` | split at `/`; drop empty parts and `.`; `..` removes the part before it, and stays at the front of a relative path. A trailing `/` stays. An empty relative result is `.`. |
 | `join(...parts)` | join nonempty parts with `/` and normalize. A later absolute part stays a segment. Zero parts gives `.` |
@@ -32,6 +39,11 @@ For example, `basename("b/", "ab")` gives `"b/"`. The differential cases in
 
 | File | Owns |
 | --- | --- |
-| `path/parts.ts` | what both rules share: the parts with `.` and `..` applied, the extension of a name, a name without its suffix (internal) |
+| `path/lexical.ts` | what both rules share: the parts with `.` and `..` applied, the extension of a name, a name without its suffix (internal) |
 | `path/win32root.ts` | the root at the front of a Windows path (internal) |
 | `path/win32.ts` | the functions |
+
+
+These functions need no native declaration. Only relative resolution
+needs the working directory from [process](process.md). Parsing and
+matching never read a directory.

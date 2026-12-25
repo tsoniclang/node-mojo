@@ -1,24 +1,32 @@
 # node:fs
 
-`fs.ts` checks the arguments and exposes the common types. The native file
-is `fs.mojo` for a single module or `fs/__init__.mojo` when the package
-contains native submodules. It delegates to `fsfile.mojo` and `fstree.mojo`.
-Both synchronous and task forms use the same Linux operations.
+`fs.ts` owns the public overloads. `fs/options.ts` and `fs/stats.ts`
+supply the reference option and snapshot classes. `fs/from-native.ts`
+converts metadata for the synchronous and [task](tasks.md) forms.
+`fs/__init__.mojo` implements the declarations with `fsfile.mojo` and
+`fstree.mojo`. `fs.rules.json` records effects.
 
 ## Functions
 
 | Export | Way in Mojo |
 | --- | --- |
-| `statSync`, `lstatSync` | `stat`, `lstat`. The function gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: a size above 9007199254740991 is `ERR_OUT_OF_RANGE`; `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
-| `existsSync` | `access(F_OK)`, which follows links; every failure is `false` |
+| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, only ENOENT returns null. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: a size above 9007199254740991 is `ERR_OUT_OF_RANGE`; `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
+| `existsSync` | One `access(F_OK)` follows links. A path with NUL or a failed query gives false. |
 | `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Encodings other than `utf8` are refused in `fs.ts`. |
-| `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write every byte, encoding text as UTF-8 without a BOM |
+| `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](process.md#writes-to-a-closed-peer) on closed peers. |
 | `copyFileSync` | the target gets the mode of the source. The same file twice does nothing. `copy_file_range`, and `read` with `write` where the file systems do not allow it. |
-| `mkdirSync` | `mkdir` with mode 0777 before the mask. With `recursive`: parents first; an existing folder is no error, an existing file is `EEXIST`. No check before the creation. |
+| `mkdirSync` | `mkdir` with mode 0777 before the mask. With `recursive`: parents first; an existing folder is no error, an existing file is `EEXIST`. The options form gives the first directory created recursively, otherwise null. No check before creation. |
 | `mkdtempSync` | `mkdtemp` of the supplied path prefix with `XXXXXX`, with exclusive creation |
 | `readdirSync` | `opendir`, `readdir`, `closedir`; without `.` and `..`, in the order of the file system |
 | `realpathSync` | `realpath` resolves parent links and gives an absolute path |
 | `renameSync`, `symlinkSync`, `unlinkSync` | `rename` reports EXDEV across volumes. Use `symlink` and `unlink` directly and report a missing path at unlink. |
+| `accessSync`, `chmodSync`, `linkSync`, `readlinkSync`, `rmdirSync`, `truncateSync` | Use the corresponding Linux operation after validating mode or length. Readlink grows its buffer only on a full read. |
+| `chownSync`, `lchownSync`, `utimesSync`, `lutimesSync` | Preserve the follow-link choice for ownership changes and `utimensat`. Reject nonfinite times. |
+| `statfsSync` | One statfs call, with the exact counts in the shared StatFs snapshot. |
+| `readdirEntriesSync`, `opendirSync` | Use the same directory traversal and keep entry names and kinds. Resolve an unknown kind by a relative stat. Close the directory on failure, exhaustion and early exit. Recursive results retain their relative paths. |
+| `cpSync` | Honor recursion, symlink, timestamp and overwrite options. Reject conflicting link policies before copying. |
+| `globSync` | Enumerate from the requested working directory using [path matching](path.md) and exclusions. |
+| `openSync`, `readSync`, `writeSync`, `closeSync` | FileHandle owns the descriptor. An explicit position selects pread or pwrite without changing the cursor. Return the number transferred, with zero at EOF. Never retain the lent buffer. |
 | `rmSync` | below |
 
 ## rm
@@ -32,4 +40,20 @@ The walk has one open descriptor for each level of the tree.
 
 ## Rules
 
-Every operation above except `existsSync` can raise. A slice of bytes is read during the call only.
+Each blocking operation may run on any thread. It has its own buffers,
+uses thread-local errno and acquires its own temporary descriptors and
+directory streams. An open handle keeps its descriptor until the last
+outstanding operation finishes. Save errno before closing. Every operation
+that can report a system failure raises with its code, except `pathExists`,
+which consumes every error as false. Functions read lent input only
+during the call. No native operation invokes the program.
+
+`fstat` after open reserves a buffer for file contents using the opened
+descriptor. A separate access query would race the open. Convert a byte
+buffer to text once, replacing invalid UTF-8. Copy file bytes directly
+between descriptors where possible. A test removes only its own temporary
+tree under `.temp` and checks that a link into an adjacent tree is removed
+without touching its target.
+
+File streams and watch subscriptions use the shared stream and event
+owners. The core file calls do not provide substitute stream handles.

@@ -17,15 +17,25 @@ reason. An import then gets the ordinary missing-export diagnostic.
 
 ## 2. Shared files
 
-`form.json` records a source commit and paths. `scripts/take-form.mjs` takes
-the files from `FORM_SOURCE` or the sibling node-js checkout. `test/form.mjs`
-checks bytes against that commit. A change to portable Tsonic or a shared
+`form.json` records a source commit and paths for each owner.
+`scripts/take-form.mjs` takes the files from the sibling repositories
+or the checkouts in `FORM_SOURCE` for node-js and `GLOBALS_MOJO` for
+globals-mojo. `test/form.mjs` compares every byte at the recorded commits. A change to portable Tsonic or a shared
 declaration file belongs in node-js. Each implementing group takes the files
 it uses, including the portable sources in section 9 of the node-js design.
-For example, `fs/stats.ts` owns the value classes and the conversion from
+The process snapshots and validation come from `process/values.ts`.
+In the file group, `fs/stats.ts` owns the value classes and the conversion from
 Linux stat fields belongs in a different, private file. `path/parts.ts` in
 the shared form owns ParsedPath. Local lexical helpers need a private path
 distinct from that file. The byte check alone proves no public signature.
+
+[globals-mojo](https://github.com/tsoniclang/globals-mojo/blob/main/docs/lld/url.md)
+owns the private URL parser and domain conversion. Take
+`src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
+`src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
+`src/url/host.mojo` and `src/url/host.rules.json` together from that package.
+Correct them there only. The public classes follow [node:url](lld/url.md).
+The installed packages have no runtime dependency on each other.
 
 ## 3. Layers
 
@@ -54,25 +64,37 @@ The tree lists the current groups and the package layout for phase A.
     docs/
         HLD.md, state.md
         lld/
-            path.md, os.md, process.md, fs.md, crypto.md, tasks.md
+            path.md, os.md, process.md, fs.md, crypto.md, tasks.md, url.md, console.md
     src/
         __init__.mojo           package root
         path.ts                 Linux paths
-        path/parts.ts           shared path operations
+        path/parts.ts           shared ParsedPath
+        path/lexical.ts         common lexical operations
+        path/glob.ts            pattern matching
         path/posix.ts           POSIX surface
         path/win32.ts           Windows surface
         path/win32root.ts       drive and share roots
         os.ts, os.mojo, os.rules.json
+        os/values.ts            shared snapshots
         process.ts, process.mojo, process.rules.json
+        process/values.ts       shared snapshots and validation
+        pipe.mojo               write protection for Linux descriptors
         fs.ts, fs.rules.json
-        fs/__init__.mojo        native fs when fs/promises is present
+        fs/__init__.mojo        native fs package
         fs/promises.ts, fs/promises.mojo, fs/promises.rules.json
-        fs/stats.ts             file metadata
+        fs/stats.ts             shared snapshots
+        fs/options.ts           shared options and validation
+        fs/from-native.ts       conversion from Linux stat fields
+        url.ts                  URL classes and conversions
+        url/parts.ts            common Node value classes
+        url/params.ts           private shared handles
+        url/legacy.ts           legacy URL operations
         crypto.ts, crypto.mojo, crypto.rules.json
         syserror.mojo           errno, C strings and failures
         fsfile.mojo             whole-file operations
         fstree.mojo             directory operations and tree removal
     test/
+        pending.json            unfinished installed clients and dependencies
         form.mjs
         run.mjs                 native test runner
         native/<module>.mojo    native clients
@@ -110,16 +132,25 @@ not an approved platform omission.
 
 | Phase | Modules |
 | --- | --- |
-| A | Complete the partial `fs`, `path`, `process`, `os` groups, including `fs/promises`, `path/posix` and `path/win32`. Add `console` and `url`. |
-| B | Complete `crypto`. Add `assert`, `assert/strict`, `buffer`, `child_process`, `events`, `perf_hooks`, `querystring`, `readline`, `readline/promises`, `stream`, `stream/consumers`, `stream/promises`, `string_decoder`, `timers`, `timers/promises`, `tty`, `util`, `worker_threads` and `zlib`. |
+| A | Complete the partial `fs`, `path`, `process`, `os` groups, including `fs/promises`, `path/posix` and `path/win32`. Add `url`. The [console](lld/console.md), file and process operations that require shared streams or events wait for those modules in phase B. |
+| B | Complete `crypto`. Supply the shared streams before `console` and the other stream clients. Add `assert`, `assert/strict`, `buffer`, `child_process`, `events`, `perf_hooks`, `querystring`, `readline`, `readline/promises`, `stream`, `stream/consumers`, `stream/promises`, `string_decoder`, `timers`, `timers/promises`, `tty`, `util`, `worker_threads` and `zlib`. |
 | B network | Add `dgram`, `dns`, `dns/promises`, `net`, `http`, `http2`, `https` and `tls`. |
 
 ## 7. Tests
 
-The phase A integration plan uses the single set of clients and fixtures
-under node-js `contract/cases`. Each runner installs its own target library
-and compiles that client unchanged. Compare both checked scopes in both
-directions, including each overload, using the public-form rules of Tsonic
-part 13. Compare Node behavior directly where applicable. Phase C requires
-every module to pass these shared cases. Native clients and stand-ins
-remain focused probes. They cannot establish that the linked program runs.
+The [reference runner](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#6-tests)
+owns the clients, fixtures, output and Node controls. Select this package
+through `TSONIC_PROVIDER` and `tsonic-mojo/test/support/client.mjs`
+through `TSONIC_DRIVER`. Build and run each unchanged client with the
+installed library. `test/pending.json` records each pending client and
+the missing module. Each client runs. Unknown or duplicate paths, a listed
+pass and an unlisted failure all fail the check. Report pending clients
+separately. Phase C requires all clients.
+
+Check both scopes against the same public inventory in both directions,
+including every overload, field order, access, ownership, origins and
+abilities. Compare path syntax, files, results and error codes with Node.
+Every module page justifies failure and thread rules. Verify them and
+the lifetime of loans and handles with native and installed probes.
+Stand-ins can exercise portable code but cannot verify the linked program.
+Use bounded memory, swap, tasks, output and time for every build and run.

@@ -20,3 +20,16 @@ Cancelling the wait removes only that registration and allows another wait.
 No payload goes through Wake. A same-thread native wait uses `Signal(loop)`,
 takes `signal.pending()` once and calls `signal.wake(loop)`. Delivery takes
 place on the next loop turn without a descriptor or inbox.
+
+## File work and effects
+
+A native starter has no validation or blocking operation before it returns.
+It submits an owned work item through the loop of the calling thread and
+returns its `Pending` directly. It can run on any thread because each
+thread owns its loop. Submission has no synchronous error channel. An
+invalid argument fails inside the task. All other errors, including a
+worker's coded system error, travel through the result. Only owned paths,
+byte lists and ordinary scalar fields cross threads. Move an owned input
+once. A worker holds no program loan, calls no program code and never uses
+a loop. A cancelled wait releases any late result, including an opened
+descriptor. Tests separate the call from awaiting a failure.
