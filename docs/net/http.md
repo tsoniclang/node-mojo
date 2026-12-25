@@ -145,6 +145,12 @@ no callback. An active deadline remains armed across later reads. Enforce the 16
 limit, the configured field count, keep-alive idle limit and requests
 per connection. `src/http/deadline.ts` owns cancellable timers, using
 the loop's refresh operation only for activity-based idle timers.
+Keep a single keep-alive timer on each accepted peer. Refresh its
+deadline when that peer starts waiting for the next head. Replace
+it if the configured duration changes or the timer has fired.
+The timer closes only an idle peer. Arrival of input ends idleness
+before any wait on a partial head. A zero duration disarms the timer.
+A deadline with no duration needs no access to a timer handle.
 No expiry callback owns its source. Check a trickled head, a delayed
 body, pipelined requests and a handler failure before and after the
 first final head.
