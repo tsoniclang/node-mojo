@@ -86,23 +86,50 @@ and synchronous flush requests. Resolve an end after sending all its
 bytes, independently of reading the response. Hold no guard across
 a wait or application call.
 
+`writeHead` commits the headers immediately and keeps their bytes until
+the first write, end, explicit flush or the end of this turn. A later
+header change fails. Combine a head, body and terminator of up to 16 KiB
+in one write. The transport has no vectored writes. Send larger bodies
+separately without copying a fixed-length payload. A HEAD response, 204
+or 304 can specify a length and emits no body. HTTP/1.0 receives no
+automatic 100 Continue. Send a stream of unknown length to a 1.0 peer
+without chunk framing and close to delimit it.
+
+Supply Date unless the program set it. `src/http/clock.ts`, its rules
+and Mojo companion use the [shared real-time clock and UTC formatter](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/date.md).
+Keep the text for the current second on the program loop. The fixed
+clock and bounded calendar conversion cannot fail or call program code.
+For a persistent response add Connection keep-alive and Keep-Alive
+with the configured timeout in whole seconds when appropriate. Retain
+an explicit close and the peer's decision against reuse.
+
 `src/http/listener.ts` owns accepted exchanges, limits and timeouts.
 Reuse the net listener. Hold at most the previous body and its read-ahead.
 Dispatch one request at a time, preserving the unconsumed bytes for the
 next head. Start every attached handler in registration order, even
 when an earlier handler waits. Observe each returned task independently
-through the common delivery service. Drain unread input after the
-handlers return or the response ends. Report late failures even after
+through the common delivery service. Drain unread input only after
+the response ends. A task started by a handler can continue reading
+after the handler returns. Report late failures even after
 the exchange closes. A handler failure sends 500 if the final head was not sent,
-otherwise ends that transport. Report it through the server without
+otherwise ends that transport. For 500 use a nonpersistent response,
+shut down output and drain under the shared connection close deadline.
+This keeps unread request bytes from resetting the answer. Report it through the server without
 stopping the listener. On close, end idle connections and wait for active
-responses. A handler can return before the response ends. After the
-request body, retain a single read of at most 16 KiB while waiting for
-the end. Preserve its bytes for the next head. EOF or close ends the
-wait. If read-ahead is already present, wait for the output or explicit
+responses. A handler can return before the response ends. Once the request body completes,
+start one read of at most 16 KiB even when a handler is waiting. Notify
+response close on EOF. If output ends first on a persistent connection,
+finish the same read under the idle deadline before starting a new
+receive. Preserve all its bytes for the next head. If read-ahead is already present, wait for the output or explicit
 closure without reading again. Transfer an upgraded duplex and all
-read-ahead to its handler. A client error listener receives control
-of its duplex. A failing response handler closes the affected exchange,
+read-ahead only with both Upgrade and the Connection upgrade token
+and a registered listener. Otherwise process it as a request. Close an
+unhandled CONNECT. HTTP/1.1 requires Host. Send 400 on a missing Host.
+On parse failure, header overflow or request expiry a client error
+listener takes control of the duplex only after a successful call.
+A throwing listener leaves closure to the server. Without a listener,
+send a closing 400, 431 or 408 respectively unless final output has
+already started. Never send a second answer. A failing response handler closes the affected exchange,
 then the remaining listeners still observe any later handler failure.
 
 One deadline covers each head and a second covers the request including
@@ -136,3 +163,12 @@ Have one listener wait for a later one, then check that its failure
 after the response still reaches the server. Exercise nonempty read-ahead
 during upgrade. Compare the actual method
 and status tables against `node:http` in `test/network/pressure.mjs`.
+The shared raw client checks the bodyless, legacy, upgrade, error and
+default header cases. Also test deferred consumers, EOF during a
+handler, a throwing client error listener and the pending read with
+a second request arriving when the response ends. Repeat the last
+case 10,000 times at 20 ms on one connection. Compare a 12-byte
+answer on 100 connections and a 100 MB transfer with Node on a single
+server thread, measuring time, CPU and peak resident memory.
+`test/network/measure.mjs` runs both installed and Node servers with the
+same client. `test/network/measure.ts` is the installed server.

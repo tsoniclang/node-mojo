@@ -37,6 +37,7 @@ owns the private URL parser and domain conversion. Take
 `src/intl/icu.{ts,mojo,rules.json}`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
 The same source owns `src/network/__init__.mojo` and `src/system/errno.mojo`
 for system error handling, `src/text/cstring.mojo` for borrowed C buffers,
+`src/text/clock.mojo` for the HTTP Date header,
 `src/text/base64.mojo` for the Base64 alphabet and byte operations,
 `src/system/write.mojo`, which protects pipe writes,
 `src/timers/handles.mojo`, the callback timer and registration code,
@@ -103,6 +104,7 @@ independent of a port to macOS.
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
 | `network/{address,socket,context,selection,tls,openssl}.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 loading |
+| `text/clock.mojo` | glibc calendar layout, `gmtime_r` and the real-time clock |
 | `system/errno.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
 | `system/write.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 
