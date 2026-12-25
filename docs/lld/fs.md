@@ -10,7 +10,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 
 | Export | Way in Mojo |
 | --- | --- |
-| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, only ENOENT returns null. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: a size above 9007199254740991 is `ERR_OUT_OF_RANGE`; `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
+| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null for both calls. ENOTDIR returns null for statSync only. Read the saved errno directly, before formatting any error. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: a size above 9007199254740991 is `ERR_OUT_OF_RANGE`; `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
 | `existsSync` | One `access(F_OK)` follows links. A path with NUL or a failed query gives false. |
 | `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Encodings other than `utf8` are refused in `fs.ts`. |
 | `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](process.md#writes-to-a-closed-peer) on closed peers. |

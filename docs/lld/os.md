@@ -6,7 +6,7 @@
 | `platform` | `os.ts` | `"linux"` |
 | `tmpdir` | `os.ts` | the first of `TMPDIR`, `TMP`, `TEMP` that is not empty, else `/tmp`; a trailing `/` is removed unless it is the whole text |
 | `homedir` | `os.ts`, `os.mojo` | `HOME` if it is set, else the entry of the user in the password database (`std.pwd.getpwuid`) |
-| `arch` | `os.mojo` | the target of the build: `x64` or `arm64` |
+| `arch` | `os.mojo` | `x64` on the supported target |
 | `availableParallelism` | `os.mojo` | the number of processors in `sched_getaffinity`, else `sysconf(_SC_NPROCESSORS_ONLN)` |
 | `hostname` | `os.mojo` | `gethostname` |
 
@@ -22,11 +22,11 @@ value classes are copied from `os/values.ts`. Variables are read with
 | `getPriority`, `setPriority` | use the current process for an omitted pid. Check −20 through 19 before setting. Distinguish a successful value of −1 from an errno. |
 | `cpus` | read CPU model, frequency and per-processor ticks. Convert to MHz and milliseconds with the platform tick rate. An unknown speed is zero. Read irq alone, excluding softirq. |
 | `userInfo` | read the password record for the current id and copy out the public fields |
-| `networkInterfaces` | getifaddrs, sorted by name with addresses in platform order. Copy the address fields before freeing the list. |
+| `networkInterfaces` | getifaddrs, sorted by name with addresses in platform order. Require both IFF_UP and IFF_RUNNING on link and IP entries. Format six MAC bytes, filling missing bytes with zero. Copy the address fields before freeing the list. |
 | `constants` | build fresh maps in `os.ts` from the Node signal, errno and priority names and numbers for Linux x64 and arm64. Both use the same values. |
 
 The shared installed OS case compares all constant names and values with
-Node in both directions. Compare fluctuating measurements with tolerance.
+Node in both directions. Compare exact interface names, counts and address fields in Node order within each name. Compare fluctuating measurements with tolerance.
 Read the memory and CPU records into local buffers. A missing MemAvailable
 field or missing meminfo file permits the fallback. Propagate other errors.
 

@@ -50,6 +50,8 @@ The installed packages have no runtime dependency on each other.
   governs native declarations and package discovery. The build links the
   source directory once under `tsonic_native/<package>`. The root and each
   folder of native modules have `__init__.mojo`. Imports are relative.
+  One compile-time assertion in the root package requires Linux x86-64.
+  The stat layout, system record offsets and constants use that ABI.
   Each external declaration has its implementation in the matching module
   and its facts in the adjacent rules file. Overloads share a name.
 
@@ -112,7 +114,7 @@ The tree lists the current groups and the package layout for phase A.
   transfers that responsibility to its documented owner. Shared process
   streams stay open when a wrapper closes.
 - System errors use `CODE: text` with the call and path where applicable.
-  `strerrorname_np` gives the name for `errno`. Read the code before cleanup.
+  `strerrorname_np` gives the name for `errno`. Save errno before a conversion, allocation or cleanup.
   [Writes](lld/process.md) report EPIPE on a closed pipe or socket.
 - A path or name containing U+0000 fails with `ERR_INVALID_ARG_VALUE` before
   it reaches C. `existsSync` returns false for any such failure. Invalid
