@@ -161,9 +161,25 @@ and propagate saved system errors.
 
 ## Watches and stream handles
 
-`src/fs/streams.ts` connects an owned or supplied descriptor to the
-single byte stream service. Observe the supplied start, inclusive end,
-mode and autoclose flag. A cancelled open releases a late result.
+Pin the common `src/fs/streams.ts`. It checks the encoding,
+orders the range and supplies the default flags. Pass the individual
+arguments to `src/fs/stream-open.ts`. It calls `validatePosition` from
+`fs/from-native.ts` and passes uint32 modes directly. The declarations
+in `fs/stream-open.ts`, their effects in `fs/stream-open.rules.json`
+and their implementations in `fs/stream-open.mojo` configure a
+NativeStream for the program loop. Reject a NUL in the path at
+construction. Flag errors and operating system failures belong to
+the open job. Honor explicit positions, the inclusive end, mode and
+automatic close. A zero high water mark on a regular read yields EOF.
+
+The Tsonic port starts the pool open on adoption. The one open result
+wakes the first waiting read, write or end. Keep an open failure as
+the stream error. Canceling the open task releases even a descriptor
+that arrives later. An automatic close releases the descriptor at EOF,
+end or error. With autoClose false an explicit close or the last
+owner releases it. Verify cancellation while opening, a waiting write
+to an absent parent, and explicit close after failure in the shared
+stream client.
 `src/fs/watch.ts` and `src/fs/watch-handles.ts` own watch options and
 delivery. `src/fs/watch.mojo` with `src/fs/watch.rules.json` uses
 inotify with close-on-exec and nonblocking mode on Linux. Decode
