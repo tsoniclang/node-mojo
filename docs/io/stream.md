@@ -34,23 +34,34 @@ every other stage, including one whose construction fails partway.
 default water marks. One Defaultable state per loop stores the two
 uint32 values. Node 26.13.1 on Linux starts at 65536 bytes and 16
 objects. Get and set pass uint32 directly. Neither operation can fail,
-because all representable inputs are valid. `src/stream/platform.mojo` and `src/stream/platform.rules.json`
-supply handle adoption, take, ended, wait, detach, pause, write, end
-and close. A NativePort keeps the native endpoint alive. An adopted
+because all representable inputs are valid.
+
+`src/stream/native.ts` implements handle adoption, take, ended, wait,
+detach, pause, write, end and close for the shared platform adapter.
+`src/stream/native.mojo` and `src/stream/native.rules.json` provide the
+individual native operations. `src/stream/descriptor.mojo` owns the
+descriptor lease and regular file jobs. Reuse the open flags, reads
+and writes of `fs/handle.mojo`. Each job receives a lease and values,
+never a pointer to an owner on the loop. A NativePort keeps the native
+endpoint alive. An adopted
 endpoint owns its close, a process stream wrapper only detaches.
 Descriptor readiness uses the runtime, regular files use pool jobs and
 an in-memory producer uses Signal. Readiness does not take data.
 
-The endpoint belongs to its registering thread. Adoption, local flags
-and detachment only change in-memory state. System operations report
-their errors, including premature close. Deliver task failures at await.
-No native operation borrows an input across a wait or executes a listener.
+The endpoint belongs to its registering thread. Adoption, reading flags,
+pausing, detaching, delivering a file result and marking the port closed
+cannot fail. These operations only change local state and wake existing
+waiters. A close releases its lease without reporting a destructor error.
+Read, write and end check the port and report any earlier error, then
+system failures including readiness registration. Deliver task failures
+at await. No native operation borrows an input across a wait or executes
+a listener.
 
 ## Descriptor lifetime
 
 A NativeStream shares one owner through an ArcPointer. A NativePort
-holds that stream, whether the adoption owns its close, and its pause
-and closed flags. Access stays on the registering loop. Use the socket
+is explicitly copyable. Its native Adoption holds that stream, whether
+the adoption owns its close, and its pause and closed flags. Access stays on the registering loop. Use the socket
 owner for socket I/O. Create owned sockets and pipes nonblocking.
 Never change O_NONBLOCK on a borrowed or inherited descriptor. Such
 changes also affect other processes with the same open file.
@@ -75,6 +86,23 @@ A borrowed adoption leaves the descriptor open. Work on a regular file
 runs in the pool with an owned reference. Defer the actual close until
 the last such reference goes away, including after task cancellation.
 
+## Regular files
+
+Files inherited from a shell or a parent process share the open file
+position. Use read and write on that position, including append mode.
+Only an explicit starting position on an owned file selects pread or
+pwrite. An inclusive end caps the next request. A regular file job
+owns its byte array. A write job completes short writes in order.
+
+The Tsonic port owns one read task, separately from the native result
+slot. Only the loop updates the slot. The task takes an adoption and
+the descriptor lease, never the owning port. It awaits the pool job,
+delivers bytes, EOF or an error and wakes the current signal. A reader
+only waits on the signal. Canceling a reader detaches its wait. A later
+reader takes the result or joins the same task. Closing the stream
+releases the task while the pool still owns the active descriptor.
+No worker touches the slot or calls back into Tsonic.
+
 ## Checks
 
 Exercise empty chunks, busy reads, close before wake, early sequence
@@ -87,3 +115,8 @@ with a slow reader. Read terminal and regular file input. Close during
 a pending read and a pending write. Close during a slow pool job and
 open a new file before completion. Its descriptor cannot be the one
 still held by the job. Verify that no borrowed descriptor flag changes.
+Read from a redirected file and pass the remaining position to cat.
+Verify no byte is repeated and check append redirection. Cancel a
+regular file read before delivery and resume with a second read.
+Use `test/native/stream.mojo` for direct descriptor and loop checks
+and installed clients for cancellation and borrowed files.
