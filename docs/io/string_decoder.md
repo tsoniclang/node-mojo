@@ -28,6 +28,13 @@ owning thread. Creation can fail on an unknown name. A write or end
 on an initialized decoder consumes bytes locally without a host call,
 callback or exceptional path for malformed source text.
 
+Use the shared [byte operations](buffer.md#native-text-primitives).
+Store at most three pending bytes, and combine only those bytes with
+the beginning of the next slice. An odd final UTF-16LE byte without its
+other half gives no character. A complete, unpaired surrogate gives
+U+FFFD. Decoder state belongs to a unique native owner. Its destructor
+releases only private storage, with no calls into the program.
+
 ## Proof
 
 Split valid multibyte text at each position, mix valid and invalid

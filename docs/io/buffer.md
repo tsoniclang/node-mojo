@@ -24,6 +24,25 @@ Length queries, validation and constant reads give values on every input.
 Bad encodings, conversions and oversized allocations report their
 documented errors. The native file never calls the Node executable.
 
+## Native text primitives
+
+`src/text/__init__.mojo` establishes the package. Share the byte operations
+in `src/text/bytes.mojo` with the incremental decoder. One UTF-8 reader
+validates sequences and distinguishes incomplete input from malformed
+input. One UTF-16LE reader handles pairs. The caller chooses strict
+failure or replacement. The same file owns UTF-8 output and lowercase
+hexadecimal output, also used by crypto.
+
+Buffer.byteLength uses the source byte count for hex and base64 and
+subtracts up to two trailing padding characters before counting base64
+groups. Actual decoding accepts whitespace and stops at padding or an
+invalid hex pair. Raw transcode labels keep their own platform errors.
+A malformed UTF-8 to UTF-16LE or UTF-16LE to UTF-8 conversion reports
+U_INVALID_CHAR_FOUND. Other conversions use replacement or a question
+mark for an unavailable target character. A Latin-1 or ASCII byte
+expands directly into UTF-16LE. Check malformed sequences and incomplete
+pairs with the Node 26.13.1 controls.
+
 ## Checks
 
 Use empty and offset slices, overlong and incomplete UTF-8, code points

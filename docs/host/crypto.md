@@ -8,6 +8,9 @@
 
 `libcrypto` is loaded with `dlopen` at the call, with `RTLD_NODELETE`, so it stays loaded and a later call finds it at once. The build of the program needs no option and no library to link. An unknown digest or one the installed library refuses, such as MD5 under FIPS, reports `ERR_CRYPTO_INVALID_DIGEST`. A missing library or symbol reports the specific dependency. `getrandom` is the random source of the kernel; no library is needed for it.
 
+The shared hexadecimal writer of `src/text/bytes.mojo` supplies
+digest and UUID output without an intermediate text conversion.
+
 ## Native rules
 
 `digestText` and `digestBytes` use the thread-safe loader and digest
