@@ -44,15 +44,36 @@ in the Tsonic state. Registration, wake and release are total under
 that protocol. Only the owner loop can change the Signal. The
 Tsonic guard unregisters the matching waiter even on cancellation.
 
-`src/events/transport.ts` owns asynchronous listener failure delivery.
-Observe the task on the originating thread. Release the failure callback
-both after invoking it and after successful task completion. End it when
-registration fails. Preserve the original error as the source's event.
-A native callback cannot hold a task or an application argument.
-A reconnectable socket or server keeps its registrations through close.
-The final wrapper release ends them. Keep error listeners until every
-active handler task settles, even after source release. Explicit removal
-always prevents later calls.
+## Transport delivery
+
+`src/events/transport.ts` is the common owner of transport registrations
+and delivery tasks. It serves net, TLS, dgram, HTTP, HTTPS, HTTP/2,
+workers and child processes. Take a snapshot under the storage lock,
+then release it before testing the live flag and invoking each handler.
+A remover holds a weak reference to its list. Internal back references
+to the source must also be weak. A reconnectable source preserves
+listener registrations across close.
+
+At the first asynchronous delivery, register one idle callback with
+the loop. The callback owns the running tasks and retains their error
+listeners. The source keeps the registration token and weak access
+to the group. Observe failures on this thread, invoking the error
+listeners and closing the affected connection. Every settlement requests
+a turn. Only that later turn removes completed tasks. Close marks the
+group closed. Its registration cancels itself when the group is empty
+and closed. Releasing an unclosed source cancels its registration and
+therefore its unfinished tasks. Explicit close allows outstanding
+deliveries to finish even after the wrapper is released. A new connection
+can use a fresh group.
+
+`src/events/transport.mojo` uses the [shared Delivery handler](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/timers.md#scheduling)
+from `src/timers/handles.mojo`. The private token has loop-local identity
+by slot and turn. `src/events/transport.rules.json` limits creation,
+refresh and cancellation to the program thread. These operations cannot
+fail under the loop contract. Registration takes one owned zero-argument
+callback and invokes it only on a later turn. Refresh and cancellation
+only change the registration and schedule work. Neither reenters user
+code. The loop ends the callback once after a pending call returns.
 
 ## Checks
 
@@ -60,5 +81,7 @@ Check dispatch order, recursive emit, once removal, listener errors,
 release on detach before dispatch, self-removal, successful and failed
 completion, and release after a source's last event. Test coalesced
 and early wakes, simultaneous rejection of a second waiter and immediate
-reuse after cancellation. The JavaScript transport has the same
+reuse after cancellation. Under address checking, drop a source with
+an outstanding handler, verify cancellation and count one release.
+Exercise two errors after explicit close in the common client. The JavaScript transport has the same
 callback ownership at its own platform edge.
