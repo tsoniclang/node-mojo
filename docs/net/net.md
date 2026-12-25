@@ -95,3 +95,7 @@ call, including self-removal. The shared socket page owns native rules.
 Exercise refusal, local port zero, local paths, alias close,
 half-open peers, pending reads and writes, short writes, caller
 cancellation and a listener which fails or closes the server.
+`test/platform/socket-lifetime.ts` drops a listening server without
+calling close while a handler is blocked reading from its socket. Verify
+that the callback's captured owner is released once, the handler is
+cancelled and the peer sees EOF. Repeat under address checking.

@@ -170,6 +170,7 @@ The module pages name additions and the paths of private files.
         modules.mjs             inventory and imports of every native module
         modules.mojo            calls in the combined native program
         platform/numbers.ts     installed numeric and text boundaries, with numbers.out
+        platform/socket-lifetime.ts  listener release on drop, with socket-lifetime.out
         native/<module>.mojo    native clients
         native/fsremove.mojo    isolated tree-removal test
         native/codecs.mojo      encoding vectors and split inputs
@@ -236,7 +237,7 @@ Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
 node-js `test/support/paths.mjs` supplies both generated path comparisons. The
 installed runner exercises the real package without stand-ins. It runs
-the provider's `test/platform/numbers.ts` plus generated supplementary
+the provider's `test/platform/numbers.ts` and `test/platform/socket-lifetime.ts` plus generated supplementary
 suffix cases with `--platform`. No provider-only case contributes to
 common declaration coverage or appears in the pending list.
 Use bounded memory, swap, tasks, output and time for every build and run.
