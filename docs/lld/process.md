@@ -53,15 +53,18 @@ and cannot fail.
 
 ## Writes to a closed peer
 
-`pipe.mojo` comes from globals-mojo and owns the guard for process and
-file writes. Regular files cannot raise SIGPIPE and bypass the guard. A closed pipe reports `EPIPE` through the operation's error channel. A
-socket send uses `MSG_NOSIGNAL`. For a pipe or redirected standard output,
-the writing thread blocks `SIGPIPE` with `pthread_sigmask` and saves its
-previous mask. It checks whether a signal is already pending, performs the
-write and saves errno immediately. On EPIPE with no prior pending signal
-it consumes only the newly generated signal with a zero-timeout
-`sigtimedwait`, retrying an interruption. No pending signal is also valid
-when the caller ignores SIGPIPE. Every exit restores the saved mask. The
-operation preserves a previously pending signal and the process-wide
-disposition. A failure to establish protection prevents the write.
-Tests cover a closed reader, an initially blocked signal and a pending one.
+`pipe.mojo` comes from globals-mojo. Its
+[output design and measurements](https://github.com/tsoniclang/globals-mojo/blob/main/docs/lld/console.md#output)
+govern process and file writes. Both regular files and pipes use one
+`pwritev2` with offset −1 and `RWF_NOSIGNAL` (0x100) per attempt. Use
+`MSG_NOSIGNAL` on a socket. The helper retries interruptions and completes
+short writes. A failed operation reports its errno, including EPIPE.
+
+EOPNOTSUPP writes nothing. Use a SIGPIPE guard for that write only, with
+no capability cache or descriptor classification. Preserve the calling
+thread's prior mask and any pending SIGPIPE. Consume only a newly generated
+signal after EPIPE. Leave the process disposition alone. Test both paths
+with a closed reader, including a previously blocked and a previously
+pending signal for the fallback. The mask costs more than an unguarded
+write in a 23-byte Linux control, adding 1,286 ns on a pipe and 992 ns
+on a regular file. The direct operation avoids that cost.
