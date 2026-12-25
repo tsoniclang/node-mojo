@@ -6,6 +6,8 @@ from ..fstree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in,
 from ..fstree import scan_folder
 from ..syserror import EINTR, ENOENT, ENOTDIR, copied, errno, failure, terminated
 
+from .copy import CopyPolicy
+
 comptime AT_FDCWD = Int32(-100)
 
 
@@ -15,6 +17,13 @@ def statNumbers(path: String, follow: Bool) raises -> Array[Int64, 4]:
 
 
 def statOptional(path: String, follow: Bool, required: Bool) raises -> Optional[Array[Int64, 4]]:
+    var found = file_stat(path, follow, required, follow)
+    if not found:
+        return None
+    return snapshot(found.value())
+
+
+def file_stat(path: String, follow: Bool, required: Bool, missing_parent: Bool = False) raises -> Optional[StatBuffer]:
     var name = terminated(path)
     var info = StatBuffer(fill=0)
     var status: Int32
@@ -24,10 +33,14 @@ def statOptional(path: String, follow: Bool, required: Bool) raises -> Optional[
         status = external_call["lstat", Int32](name.unsafe_ptr(), info.unsafe_ptr())
     if status != 0:
         var code = errno()
-        if not required and (code == ENOENT or (follow and code == ENOTDIR)):
+        if not required and (code == ENOENT or (missing_parent and code == ENOTDIR)):
             return None
         var call: StaticString = "stat" if follow else "lstat"
         raise failure(call, path, code)
+    return info^
+
+
+def snapshot(info: StatBuffer) -> Array[Int64, 4]:
     var result = Array[Int64, 4](fill=0)
     result[0] = Int64(mode_of(info))
     result[1] = Int64(info[6])
@@ -116,17 +129,24 @@ def changeTimes(path: String, atime: Float64, mtime: Float64, follow: Bool) rais
     supplied[0] = atime
     supplied[1] = mtime
     var times = Array[Int64, 4](fill=0)
+    var now = Array[Int64, 2](fill=0)
+    if atime < 0 or mtime < 0:
+        if external_call["clock_gettime", Int32](Int32(0), now.unsafe_ptr()) != 0:
+            var code = errno()
+            raise failure("clock_gettime", code)
+        now[1] = (now[1] // 1000000) * 1000000
     for index in range(2):
         var seconds = supplied[index]
-        if seconds >= 9223372036854775808.0 or seconds < -9223372036854775808.0:
+        if seconds < 0:
+            times[2 * index] = now[0]
+            times[2 * index + 1] = now[1]
+            continue
+        if seconds >= 9223372036854775808.0:
             raise Error("ERR_OUT_OF_RANGE: The time in seconds is not representable")
         var whole = Int64(seconds)
         var fraction = seconds - Float64(whole)
         var nanos = Int64(fraction * 1000000000.0)
-        if nanos < 0:
-            whole -= 1
-            nanos += 1000000000
-        elif nanos >= 1000000000:
+        if nanos >= 1000000000:
             whole += 1
             nanos -= 1000000000
         times[2 * index] = whole
@@ -243,3 +263,11 @@ def removeFile(path: String) raises:
 
 def removeEntry(path: String, force: Bool, recursive: Bool) raises:
     remove_tree(path, force, recursive)
+
+
+def cpNative(
+    source: String, target: String, recursive: Bool, follow: Bool, force: Bool, error_on_exist: Bool,
+    timestamps: Bool, verbatim: Bool,
+) raises:
+    var policy = CopyPolicy(recursive, follow, force, error_on_exist, timestamps, verbatim)
+    policy.run(source, target, sync=True)

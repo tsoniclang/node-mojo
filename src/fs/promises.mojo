@@ -1,8 +1,9 @@
 # Each work item owns the arguments of one blocking call until the pool returns its result.
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
+from .copy import CopyPolicy
 from . import (
-    accessPath, changeMode, changeOwner, changeTimes, copyContents, fileSystemNumbers, listFolder, makeFolder,
+    accessPath, changeMode, changeOwner, changeTimes, copyContents, directoryKinds, fileSystemNumbers, listFolder, makeFolder,
     makeHardLink, makeLink, makeTemporary, readBytes, readLink, readText, removeEntry, removeFile,
     removeFolder, renameEntry, statNumbers, statOptional, truncateFile, writeBytes, writeText,
 )
@@ -185,3 +186,48 @@ def truncateFileTask(mut loop: Loop, path: String, length: Int64) -> Pending[Non
 
 def fileSystemNumbersTask(mut loop: Loop, path: String) -> Pending[Array[Int64, 7]]:
     return loop.work(_Path[Array[Int64, 7], fileSystemNumbers](path))
+
+
+@fieldwise_init
+struct DirectoryPage(Movable):
+    var _names: List[String]
+    var _kinds: List[UInt8]
+
+    def takeNames(mut self) -> List[String]:
+        var names = self._names^
+        self._names = []
+        return names^
+
+    def takeKinds(mut self) -> List[UInt8]:
+        var kinds = self._kinds^
+        self._kinds = []
+        return kinds^
+
+
+def _scan(path: String) raises -> DirectoryPage:
+    var kinds = List[UInt8]()
+    var names = directoryKinds(path, kinds)
+    return DirectoryPage(names^, kinds^)
+
+
+def directoryTask(mut loop: Loop, path: String) -> Pending[DirectoryPage]:
+    return loop.work(_Path[DirectoryPage, _scan](path))
+
+
+@fieldwise_init
+struct _CopyTree(Work):
+    comptime Result = NoneType
+    var source: String
+    var target: String
+    var policy: CopyPolicy
+
+    def run(deinit self) raises -> Self.Result:
+        return self.policy.run(self.source, self.target)
+
+
+def cpNative(
+    mut loop: Loop, source: String, target: String, recursive: Bool, follow: Bool,
+    force: Bool, error_on_exist: Bool, timestamps: Bool, verbatim: Bool,
+) -> Pending[NoneType]:
+    var policy = CopyPolicy(recursive, follow, force, error_on_exist, timestamps, verbatim)
+    return loop.work(_CopyTree(source, target, policy^))

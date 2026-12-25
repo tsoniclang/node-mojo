@@ -5,13 +5,32 @@
     ],
     "internal": [
         "fs/from-native",
+        "fs/handle",
         "fs/options",
         "fs/stats",
+        "fs/walk",
         "os/values",
         "path/glob",
         "path/lexical",
         "path/parts",
         "path/win32root",
-        "process/values"
+        "process/values",
+        "text/hex",
+        "text/utf16",
+        "text/utf8",
+        "url/authority",
+        "url/host",
+        "url/ipv4",
+        "url/ipv6",
+        "url/legacy",
+        "url/list",
+        "url/params",
+        "url/parser",
+        "url/parts",
+        "url/path",
+        "url/percent",
+        "url/query",
+        "url/record",
+        "url/setters"
     ]
 }

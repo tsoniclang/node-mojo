@@ -1,0 +1,134 @@
+# Only the program thread enters a method. No reference to the stored fields escapes.
+from std.memory import ArcPointer
+
+
+@fieldwise_init
+struct _Parameters(Movable):
+    var entries: List[String]
+    var changed: Bool
+
+
+struct URLSearchParamsHandle(ImplicitlyCopyable):
+    var _data: ArcPointer[_Parameters]
+
+    def __init__(out self, var entries: List[String]):
+        self._data = ArcPointer(_Parameters(entries^, False))
+
+    def count(self) -> UInt32:
+        return UInt32(len(self._data[].entries) // 2)
+
+    def name(self, index: UInt32) -> String:
+        return self._data[].entries[2 * Int(index)]
+
+    def value(self, index: UInt32) -> String:
+        return self._data[].entries[2 * Int(index) + 1]
+
+    def append(self, name: String, value: String):
+        var data = self._data
+        data[].entries.append(name)
+        data[].entries.append(value)
+        data[].changed = True
+
+    def replace(self, var entries: List[String], changed: Bool):
+        var data = self._data
+        data[].entries = entries^
+        data[].changed = changed
+
+    def changed(self) -> Bool:
+        return self._data[].changed
+
+
+struct _Parts(Movable):
+    var scheme: String
+    var username: String
+    var password: String
+    var host: Optional[String]
+    var port: Optional[Int32]
+    var path: String
+    var opaque: Bool
+    var query: Optional[String]
+    var fragment: Optional[String]
+    var parameters: URLSearchParamsHandle
+
+    def __init__(out self):
+        self.scheme = ""
+        self.username = ""
+        self.password = ""
+        self.host = None
+        self.port = None
+        self.path = ""
+        self.opaque = False
+        self.query = None
+        self.fragment = None
+        self.parameters = URLSearchParamsHandle(List[String]())
+
+
+struct URLHandle(ImplicitlyCopyable):
+    var _data: ArcPointer[_Parts]
+
+    def __init__(out self):
+        self._data = ArcPointer(_Parts())
+
+    def scheme(self) -> String:
+        return self._data[].scheme
+
+    def username(self) -> String:
+        return self._data[].username
+
+    def password(self) -> String:
+        return self._data[].password
+
+    def host(self) -> Optional[String]:
+        return self._data[].host
+
+    def port(self) -> Optional[Int32]:
+        return self._data[].port
+
+    def path(self) -> String:
+        return self._data[].path
+
+    def opaque(self) -> Bool:
+        return self._data[].opaque
+
+    def query(self) -> Optional[String]:
+        return self._data[].query
+
+    def fragment(self) -> Optional[String]:
+        return self._data[].fragment
+
+    def parameters(self) -> URLSearchParamsHandle:
+        return self._data[].parameters
+
+    def replace(
+        self, scheme: String, username: String, password: String, var host: Optional[String], port: Optional[Int32],
+        var path: String, opaque: Bool, var query: Optional[String], var fragment: Optional[String],
+        var entries: List[String]
+    ):
+        self.setAuthority(scheme, username, password, host^, port)
+        var data = self._data
+        data[].path = path^
+        data[].opaque = opaque
+        data[].query = query^
+        data[].fragment = fragment^
+        data[].parameters.replace(entries^, False)
+
+    def setAuthority(self, scheme: String, username: String, password: String, var host: Optional[String], port: Optional[Int32]):
+        var data = self._data
+        data[].scheme = scheme
+        data[].username = username
+        data[].password = password
+        data[].host = host^
+        data[].port = port
+
+    def setPath(self, var path: String):
+        var data = self._data
+        data[].path = path^
+
+    def setQuery(self, var query: Optional[String], var entries: List[String]):
+        var data = self._data
+        data[].query = query^
+        data[].parameters.replace(entries^, False)
+
+    def setFragment(self, var fragment: Optional[String]):
+        var data = self._data
+        data[].fragment = fragment^

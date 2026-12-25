@@ -1,7 +1,7 @@
 # The cases of node:fs, through the native functions that fs.ts calls.
 from check import check, section
 from tsonic_native.node_mojo.fs import (
-    copyContents, fullPath, listFolder, makeFolder, makeLink, makeTemporary, pathExists, readBytes, readText,
+    copyContents, cpNative, fullPath, listFolder, makeFolder, makeLink, makeTemporary, pathExists, readBytes, readLink, readText,
     removeFile, renameEntry, statNumbers, statOptional, writeBytes, writeText,
 )
 
@@ -156,6 +156,42 @@ def names_after_writing(folder: String) raises -> List[String]:
     return found^
 
 
+def rejects_copy(source: String, target: String, code: String, recursive: Bool = True) -> Bool:
+    try:
+        cpNative(source, target, recursive, False, True, False, False, False)
+    except error:
+        return String(error).startswith(code + ":")
+    return False
+
+
+def trees(root: String) raises:
+    var tree = root + "/tree"
+    var file = tree + "/name"
+    var alias = root + "/alias"
+    _ = makeFolder(tree, False)
+    write(file, "contents")
+    makeLink(tree, alias)
+    makeLink("name", tree + "/link")
+    makeLink("missing", tree + "/dangling")
+
+    check("copy-identical", rejects_copy(file, file, "ERR_FS_CP_EINVAL"))
+    check("copy-below", rejects_copy(tree, tree + "/some/folder", "ERR_FS_CP_EINVAL"))
+    check("copy-through-alias", rejects_copy(tree, alias + "/some/folder", "ERR_FS_CP_EINVAL"))
+    check("copy-guard", not pathExists(tree + "/some"))
+    check("copy-file-over-dir", rejects_copy(file, tree, "ERR_FS_CP_NON_DIR_TO_DIR"))
+    check("copy-dir-over-file", rejects_copy(tree, file, "ERR_FS_CP_DIR_TO_NON_DIR"))
+    check("copy-nonrecursive", rejects_copy(tree, root + "/other", "ERR_FS_EISDIR", False))
+    check("copy-dangling-root", rejects_copy(tree + "/dangling", root + "/other", "ENOENT"))
+    cpNative(tree, root + "/tree-copy", True, False, True, False, False, False)
+    check("copy-link", readLink(root + "/tree-copy/link") == file)
+    check("copy-dangling", readLink(root + "/tree-copy/dangling") == tree + "/missing")
+    cpNative(tree + "/link", root + "/resolved", False, True, True, False, False, False)
+    check("copy-dereference", readText(root + "/resolved") == "contents")
+    write(file, "new")
+    cpNative(file, root + "/resolved", False, False, False, False, False, False)
+    check("copy-preserve", readText(root + "/resolved") == "contents")
+
+
 def main() raises:
     # A new folder below the working folder, which the runner puts into .temp/. It stays there.
     var root = makeTemporary("node-mojo-")
@@ -164,3 +200,4 @@ def main() raises:
     errors(root)
     links(root)
     more(root)
+    trees(root)

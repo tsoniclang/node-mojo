@@ -51,7 +51,7 @@ def _masked(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
     return -Int(status) if status != 0 else sent
 
 
-def _attempt(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
+def write_once(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
     var sent = external_call["pwritev2", Int](
         descriptor, vectors.unsafe_ptr(), count, Int64(-1), _RWF_NOSIGNAL
     )
@@ -70,7 +70,7 @@ def write_all(descriptor: Int32, data: Span[UInt8, _], newline: Bool = False) ->
     var count = Int32(2) if newline else Int32(1)
     var remaining = len(data) + Int(newline)
     while remaining > 0:
-        var sent = _attempt(descriptor, Span(vectors), count)
+        var sent = write_once(descriptor, Span(vectors), count)
         if sent > 0:
             remaining -= sent
             if remaining == 0:

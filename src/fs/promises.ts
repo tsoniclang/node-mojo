@@ -1,6 +1,8 @@
-import { toStats } from "./from-native";
+import { Walk } from "./walk";
+import { FileHandleHandle } from "./handle";
+import { dirent, toStats } from "./from-native";
 import { validateLength, validateTime } from "./options";
-import { MakeDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
+import { CopyOptions, Dirent, FileHandle, GlobOptions, OpenOptions, MakeDirectoryOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
 
 declare function statNumbersTask(path: string, follow: boolean): Task<int64[4]>;
 declare function statOptionalTask(path: string, follow: boolean, required: boolean): Task<int64[4] | null>;
@@ -8,6 +10,16 @@ declare function readBytesTask(path: string): Task<uint8[]>;
 declare function readTextTask(path: string): Task<string>;
 declare function writeBytesTask(path: string, data: owned<uint8[]>, append: boolean): Task<void>;
 declare function writeTextTask(path: string, data: string, append: boolean): Task<void>;
+declare function cpNative(
+    from: string,
+    to: string,
+    recursive: boolean,
+    dereference: boolean,
+    force: boolean,
+    errorOnExist: boolean,
+    preserveTimestamps: boolean,
+    verbatimSymlinks: boolean
+): Task<void>;
 declare function copyContentsTask(source: string, target: string): Task<void>;
 declare function makeFolderTask(path: string, parents: boolean): Task<string | null>;
 declare function makeTemporaryTask(prefix: string): Task<string>;
@@ -37,6 +49,32 @@ export async function chmod(path: string, mode: uint32): Task<void> {
 }
 
 export function chown(path: string, uid: int32, gid: int32): Task<void> { return changeOwnerTask(path, uid, gid, true); }
+export async function cp(from: string, to: string): Task<void> {
+    await cp(from, to, new CopyOptions());
+}
+
+export async function cp(from: string, to: string, options: CopyOptions): Task<void> {
+    const recursive = options.recursive ?? false;
+    const dereference = options.dereference ?? false;
+    const force = options.force ?? true;
+    const errorOnExist = options.errorOnExist ?? false;
+    const preserveTimestamps = options.preserveTimestamps ?? false;
+    const verbatimSymlinks = options.verbatimSymlinks ?? false;
+    if (dereference && verbatimSymlinks) {
+        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
+    }
+    await cpNative(
+        from,
+        to,
+        recursive,
+        dereference,
+        force,
+        errorOnExist,
+        preserveTimestamps,
+        verbatimSymlinks
+    );
+}
+
 export function copyFile(from: string, to: string): Task<void> { return copyContentsTask(from, to); }
 export function lchown(path: string, uid: int32, gid: int32): Task<void> { return changeOwnerTask(path, uid, gid, false); }
 export function link(existing: string, path: string): Task<void> { return makeHardLinkTask(existing, path); }
@@ -106,3 +144,94 @@ export async function utimes(path: string, atimeSeconds: float64, mtimeSeconds: 
 
 export function writeFile(path: string, data: string): Task<void> { return writeTextTask(path, data, false); }
 export function writeFile(path: string, data: owned<uint8[]>): Task<void> { return writeBytesTask(path, move(data), false); }
+
+declare class DirectoryPage {
+    private constructor();
+    takeNames(this: mut<DirectoryPage>): string[];
+    takeKinds(this: mut<DirectoryPage>): uint8[];
+}
+
+declare function directoryTask(path: string): Task<DirectoryPage>;
+
+async function* directory(path: owned<string>, recursive: owned<boolean>): AsyncSequence<Dirent> {
+    let walk = new Walk(path, recursive);
+    while (true) {
+        const parent = walk.next();
+        if (parent === null) break;
+        let page = await directoryTask(walk.path(parent));
+        const names = page.takeNames();
+        const kinds = page.takeKinds();
+        for (let j: uint32 = 0; j < names.count; j += 1) {
+            walk.include(parent, names[j], kinds[j], null);
+            yield dirent(names[j], walk.path(parent), kinds[j]);
+        }
+    }
+}
+
+export function opendir(path: string): AsyncSequence<Dirent> { return directory(path, false); }
+
+export function readdirEntries(path: string): Task<Dirent[]> {
+    return readdirEntries(path, new ReadDirectoryEntriesOptions());
+}
+
+export async function readdirEntries(path: string, options: ReadDirectoryEntriesOptions): Task<Dirent[]> {
+    let result: Dirent[] = [];
+    for await (const entry of directory(path, options.recursive ?? false)) result.add(move(entry));
+    return move(result);
+}
+
+async function* paths(walk: owned<Walk>, exclude: owned<string[] | null>): AsyncSequence<string> {
+    while (true) {
+        const parent = walk.next();
+        if (parent === null) break;
+        let kinds: uint8[] = [];
+        let names: string[] = [];
+        try {
+            let page = await directoryTask(walk.path(parent));
+            names = page.takeNames();
+            kinds = page.takeKinds();
+        } catch (error) {
+            if (walk.ignore(error.message)) continue;
+            throw move(error);
+        }
+        if (walk.rootMatch(parent)) yield parent.isEmpty ? "." : parent;
+        for (let j: uint32 = 0; j < names.count; j += 1) {
+            const name = walk.include(parent, names[j], kinds[j], exclude);
+            if (name !== null) yield name;
+        }
+    }
+}
+
+export async function readdir(path: string, options: ReadDirectoryOptions): Task<string[]> {
+    if (!(options.recursive ?? false)) return await listFolderTask(path);
+    let result: string[] = [];
+    for await (const name of paths(new Walk(path, true), null)) result.add(name);
+    return move(result);
+}
+
+export function glob(pattern: string): AsyncSequence<string> { return paths(new Walk(".", pattern, null), null); }
+
+export function glob(pattern: string, options: owned<GlobOptions>): AsyncSequence<string> {
+    const { cwd, exclude } = move(options);
+    const walk = new Walk(cwd ?? ".", pattern, exclude);
+    return paths(move(walk), move(exclude));
+}
+
+export function open(path: string): Task<FileHandle> {
+    return openTask(path, "r", false, 0);
+}
+
+export function open(path: string, options: OpenOptions): Task<FileHandle> {
+    const mode = options.mode;
+    if (mode !== null) {
+        return openTask(path, options.flags, true, mode);
+    }
+    return openTask(path, options.flags, false, 0);
+}
+
+
+async function openTask(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandle> {
+    if (hasMode && mode > 4095) throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
+    const handle = await FileHandleHandle.openTask(path, flags, hasMode, mode);
+    return new FileHandle(move(handle));
+}

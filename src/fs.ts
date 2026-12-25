@@ -1,9 +1,10 @@
-import { toStats } from "./fs/from-native";
+import { Walk } from "./fs/walk";
+import { FileHandleHandle } from "./fs/handle";
+import { dirent, toStats } from "./fs/from-native";
 import {
     CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions,
     RmOptions, StatOptions, validateLength, validatePosition, validateTime
 } from "./fs/options";
-import { join } from "./path";
 import { Dirent, StatFs, Stats } from "./fs/stats";
 
 export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
@@ -19,6 +20,16 @@ declare function readBytes(path: string): uint8[];
 declare function readText(path: string): string;
 declare function writeBytes(path: string, data: Slice<uint8>, append: boolean): void;
 declare function writeText(path: string, data: string, append: boolean): void;
+declare function cpNative(
+    from: string,
+    to: string,
+    recursive: boolean,
+    dereference: boolean,
+    force: boolean,
+    errorOnExist: boolean,
+    preserveTimestamps: boolean,
+    verbatimSymlinks: boolean
+): void;
 declare function copyContents(source: string, target: string): void;
 declare function makeFolder(path: string, parents: boolean): string | null;
 declare function makeTemporary(prefix: string): string;
@@ -93,6 +104,30 @@ export function appendFileSync(path: string, data: string): void { writeText(pat
 
 export function appendFileSync(path: string, data: Slice<uint8>): void { writeBytes(path, data, true); }
 
+export function cpSync(from: string, to: string): void { cpSync(from, to, new CopyOptions()); }
+
+export function cpSync(from: string, to: string, options: CopyOptions): void {
+    const recursive = options.recursive ?? false;
+    const dereference = options.dereference ?? false;
+    const force = options.force ?? true;
+    const errorOnExist = options.errorOnExist ?? false;
+    const preserveTimestamps = options.preserveTimestamps ?? false;
+    const verbatimSymlinks = options.verbatimSymlinks ?? false;
+    if (dereference && verbatimSymlinks) {
+        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
+    }
+    cpNative(
+        from,
+        to,
+        recursive,
+        dereference,
+        force,
+        errorOnExist,
+        preserveTimestamps,
+        verbatimSymlinks
+    );
+}
+
 export function copyFileSync(from: string, to: string): void { copyContents(from, to); }
 
 export function existsSync(path: string): boolean { return pathExists(path); }
@@ -158,19 +193,16 @@ export function symlinkSync(target: string, path: string, type: string): void {
     makeLink(target, path);
 }
 
-function dirent(name: string, parent: string, kind: uint8): Dirent {
-    return new Dirent(name, parent, kind === 8, kind === 4, kind === 10, kind === 1, kind === 12, kind === 6, kind === 2);
-}
-
 function* directory(path: owned<string>, recursive: owned<boolean>): Sequence<Dirent> {
-    let pending: string[] = [path];
-    for (let i: uint32 = 0; i < pending.count; i += 1) {
-        const parent = pending[i];
+    let walk = new Walk(path, recursive);
+    while (true) {
+        const parent = walk.next();
+        if (parent === null) break;
         let kinds: uint8[] = [];
-        const names = directoryKinds(parent, kinds);
+        const names = directoryKinds(walk.path(parent), kinds);
         for (let j: uint32 = 0; j < names.count; j += 1) {
-            if (recursive && kinds[j] === 4) pending.add(join(parent, names[j]));
-            yield dirent(names[j], parent, kinds[j]);
+            walk.include(parent, names[j], kinds[j], null);
+            yield dirent(names[j], walk.path(parent), kinds[j]);
         }
     }
 }
@@ -187,19 +219,151 @@ export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOp
     return move(result);
 }
 
-export function readdirSync(path: string, options: ReadDirectoryOptions): string[] {
-    if (!(options.recursive ?? false)) return listFolder(path);
+function paths(walk: owned<Walk>, exclude: string[] | null): string[] {
     let result: string[] = [];
-    let pending: string[] = [""];
-    for (let i: uint32 = 0; i < pending.count; i += 1) {
-        const parent = pending[i];
+    while (true) {
+        const parent = walk.next();
+        if (parent === null) break;
         let kinds: uint8[] = [];
-        const names = directoryKinds(join(path, parent), kinds);
+        let names: string[] = [];
+        try {
+            names = directoryKinds(walk.path(parent), kinds);
+        } catch (error) {
+            if (walk.ignore(error.message)) continue;
+            throw move(error);
+        }
+        if (walk.rootMatch(parent)) result.add(parent.isEmpty ? "." : parent);
         for (let j: uint32 = 0; j < names.count; j += 1) {
-            const relative = join(parent, names[j]);
-            result.add(relative);
-            if (kinds[j] === 4) pending.add(relative);
+            const name = walk.include(parent, names[j], kinds[j], exclude);
+            if (name !== null) result.add(name);
         }
     }
     return move(result);
+}
+
+export function readdirSync(path: string, options: ReadDirectoryOptions): string[] {
+    if (!(options.recursive ?? false)) return listFolder(path);
+    return paths(new Walk(path, true), null);
+}
+
+export function globSync(pattern: string): string[] { return globSync(pattern, new GlobOptions()); }
+
+export function globSync(pattern: string, options: GlobOptions): string[] {
+    return paths(new Walk(options.cwd ?? ".", pattern, options.exclude), options.exclude);
+}
+
+export class FileHandle {
+    private readonly handle: FileHandleHandle;
+
+    constructor(handle: owned<FileHandleHandle>) {
+        this.handle = move(handle);
+    }
+
+    async read(position: int64 | null, length: uint32): Task<uint8[]> {
+        validatePosition(position);
+        return await this.handle.readAsync(position, length);
+    }
+
+    async write(data: owned<uint8[]>, position: int64 | null): Task<uint32> {
+        validatePosition(position);
+        return await this.handle.writeAsync(move(data), position);
+    }
+
+    async write(data: string, position: int64 | null): Task<uint32> {
+        validatePosition(position);
+        return await this.handle.writeTextAsync(data, position);
+    }
+
+    async stat(): Task<Stats> {
+        const found = await this.handle.statAsync();
+        return toStats(found);
+    }
+
+    async truncate(length: int64): Task<void> {
+        validateLength(length);
+        await this.handle.truncateAsync(length);
+    }
+
+    sync(): Task<void> {
+        return this.handle.syncAsync();
+    }
+
+    close(): Task<void> {
+        return this.handle.closeAsync();
+    }
+
+    readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32 {
+        validatePosition(position);
+        return this.handle.read(position, buffer);
+    }
+
+    writeSync(data: Slice<uint8>, position: int64 | null): uint32 {
+        validatePosition(position);
+        return this.handle.write(data, position);
+    }
+
+    writeSync(data: string, position: int64 | null): uint32 {
+        validatePosition(position);
+        return this.handle.writeText(data, position);
+    }
+
+    closeSync(): void {
+        this.handle.closeSync();
+    }
+
+    isClosed(): boolean {
+        return this.handle.isClosed();
+    }
+
+    @drop
+    release(this: mut<FileHandle>): void {
+        this.handle.closeQuietly();
+    }
+}
+
+export function closeSync(file: FileHandle): void {
+    file.closeSync();
+}
+
+export function openSync(path: string): FileHandle {
+    return openWithFlags(path, "r", false, 0);
+}
+
+export function openSync(path: string, options: OpenOptions): FileHandle {
+    const mode = options.mode;
+    if (mode !== null) {
+        if (mode > 4095) {
+            throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
+        }
+        return openWithFlags(path, options.flags, true, mode);
+    }
+    return openWithFlags(path, options.flags, false, 0);
+}
+
+export function readSync(
+    file: FileHandle,
+    buffer: mut<Slice<uint8>>,
+    position: int64 | null
+): uint32 {
+    return file.readSync(buffer, position);
+}
+
+export function writeSync(
+    file: FileHandle,
+    data: Slice<uint8>,
+    position: int64 | null
+): uint32 {
+    return file.writeSync(data, position);
+}
+
+export function writeSync(
+    file: FileHandle,
+    data: string,
+    position: int64 | null
+): uint32 {
+    return file.writeSync(data, position);
+}
+
+function openWithFlags(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandle {
+    return new FileHandle(FileHandleHandle.open(path, flags, hasMode, mode));
 }

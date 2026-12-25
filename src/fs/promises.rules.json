@@ -5,6 +5,7 @@
     "readTextTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "writeBytesTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "writeTextTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "cpNative": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}]},
     "copyContentsTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "makeFolderTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "makeTemporaryTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
@@ -21,5 +22,10 @@
     "readLinkTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "removeFolderTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "truncateFileTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
-    "fileSystemNumbersTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+    "fileSystemNumbersTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "DirectoryPage": {"category": "owner", "release": "platform"},
+    "DirectoryPage.constructor": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "DirectoryPage.takeNames": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "DirectoryPage.takeKinds": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "directoryTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
 }
