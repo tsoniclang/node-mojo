@@ -85,7 +85,14 @@ Dispatch one request at a time, preserving the unconsumed bytes for the
 next head. A handler failure sends 500 if the final head was not sent,
 otherwise ends that transport. Report it through the server without
 stopping the listener. On close, end idle connections and wait for active
-responses. Transfer an upgraded duplex and all read-ahead to its handler.
+responses. A handler can return before the response ends. After the
+request body, retain a single read of at most 16 KiB while waiting for
+the end. Preserve its bytes for the next head. EOF or close ends the
+wait. If read-ahead is already present, wait for the output or explicit
+closure without reading again. Transfer an upgraded duplex and all
+read-ahead to its handler. A client error listener receives control
+of its duplex. A failing response handler closes the affected exchange,
+then the remaining listeners still observe any later handler failure.
 
 One deadline covers each head and a second covers the request including
 that head. Never renew either on an incoming byte. Enforce the 16 KiB byte
