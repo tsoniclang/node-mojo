@@ -4,6 +4,8 @@ declare function workingFolder(): string;
 declare function variable(name: string): string | null;
 declare function onFirstThread(): boolean;
 declare function endProgram(code: int32): never;
+declare function programStatus(): int32 | null;
+declare function setProgramStatus(code: int32 | null): void;
 declare function processNumber(): int32;
 
 export class WriteStream {
@@ -36,3 +38,19 @@ export function platform(): string { return "linux"; }
 export function stderr(): WriteStream { return new WriteStream(true); }
 
 export function stdout(): WriteStream { return new WriteStream(false); }
+
+export function exitCode(): int32 | null { return programStatus(); }
+
+export function setExitCode(code: int32 | null): void { setProgramStatus(code); }
+
+const interfaceVersion = "26.13.1";
+
+export function version(): string { return "v" + interfaceVersion; }
+
+export function versions(): Map<string, string> {
+    let result = new Map<string, string>();
+    result.set("node", interfaceVersion);
+    return move(result);
+}
+
+export function release(): string { return "node"; }

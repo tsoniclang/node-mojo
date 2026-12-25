@@ -5,8 +5,8 @@
 // The tree-removal client creates only isolated test folders in .temp/.
 // MOJO is the command of Mojo 1.3.0, else "mojo". NODE_JS is the folder of node-js, else the one beside this repository.
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), wanted = process.argv.slice(2);
@@ -21,6 +21,14 @@ const work = mkdtempSync(join(root, ".temp/native-"));
 const native = join(work, "modules/tsonic_native/node_mojo");
 mkdirSync(dirname(native), { recursive: true });
 symlinkSync(join(root, "src"), native, "dir");
+const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
+const runtime = resolve(dirname(driver), "../../dist/mojo/tsonic_runtime");
+const modules = join(work, "modules/tsonic_runtime");
+mkdirSync(modules);
+writeFileSync(join(modules, "__init__.mojo"), "");
+for (const file of readdirSync(runtime)) {
+    if (file.endsWith(".mojo") && file !== "__init__.mojo") symlinkSync(join(runtime, file), join(modules, file));
+}
 const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0",
     "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout"];
 

@@ -2,6 +2,8 @@
 from std.ffi import external_call
 from std.sys import argv, exit
 
+from tsonic_runtime.loop import Loop
+
 from .pipe import write_all
 from .syserror import copied, errno, failure, terminated
 
@@ -51,3 +53,11 @@ def endProgram(code: Int32) -> Never:
 
 def processNumber() -> Int32:
     return external_call["getpid", Int32]()
+
+
+def programStatus(mut loop: Loop) -> Optional[Int32]:
+    return loop.status
+
+
+def setProgramStatus(mut loop: Loop, code: Optional[Int32]):
+    loop.status = code
