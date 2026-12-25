@@ -22,6 +22,15 @@ and negotiated parameters from that session. A requested client
 certificate and required authentication are independent options.
 Timeout, shutdown and explicit destroy share the transport lifetime.
 
+`getTicketKeys` returns an owned opaque copy, valid on another server
+of the same provider. `setTicketKeys` validates the length before changing
+state and names the expected byte count on failure. The length is the
+result of SSL_CTX_ctrl with SSL_CTRL_GET_TLSEXT_TICKET_KEYS and a null
+destination. Use the corresponding get and set operations. Never
+reimplement ticket protection in the library. HTTPS uses the same
+context operations. Check transfer to another server, resumption and
+a wrong length.
+
 ## Native rules and proof
 
 OpenSSL calls and stored session inspections follow the shared rules.

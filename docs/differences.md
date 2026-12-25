@@ -7,6 +7,7 @@ numbers and the wire formats of protocols still apply.
 
 | Subject | Mojo on Linux x86-64 | JavaScript |
 | --- | --- | --- |
+| TLS ticket keys | Opaque bytes of the length reported by OpenSSL. | Node supplies 48 opaque bytes. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
 | File sizes, lengths and positions | Nonnegative int64, also above 2⁵³. The filesystem can refuse a value. | A Node Number must remain an exact integer. |
 | Permission modes | Pass uint32 to the Linux mode_t operation. | Node accepts a signed 32-bit range. |
