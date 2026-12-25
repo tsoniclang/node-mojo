@@ -53,7 +53,8 @@ and cannot fail.
 
 ## Writes to a closed peer
 
-`pipe.mojo` owns the guard for process and file writes. A closed pipe reports `EPIPE` through the operation's error channel. A
+`pipe.mojo` comes from globals-mojo and owns the guard for process and
+file writes. Regular files cannot raise SIGPIPE and bypass the guard. A closed pipe reports `EPIPE` through the operation's error channel. A
 socket send uses `MSG_NOSIGNAL`. For a pipe or redirected standard output,
 the writing thread blocks `SIGPIPE` with `pthread_sigmask` and saves its
 previous mask. It checks whether a signal is already pending, performs the

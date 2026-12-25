@@ -34,7 +34,8 @@ owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
 `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
-Correct them there only. The public classes follow [node:url](lld/url.md).
+The same source owns `src/pipe.mojo`, which protects pipe writes.
+Correct all these files in globals-mojo only. The public classes follow [node:url](lld/url.md).
 The installed packages have no runtime dependency on each other.
 
 ## 3. Layers
@@ -100,9 +101,7 @@ The tree lists the current groups and the package layout for phase A.
         native/<module>.mojo    native clients
         native/fsremove.mojo    isolated tree-removal test
         native/check.mojo       shared test operations
-        language.mjs            Tsonic tests with Node stand-ins
-        language/<module>.mjs   stand-ins
-        paths.mjs               comparisons with Node for both path syntaxes
+        language.mjs            invokes the reference scope and client checks
 
 ## 5. Resources and errors
 
@@ -152,5 +151,6 @@ including every overload, field order, access, ownership, origins and
 abilities. Compare path syntax, files, results and error codes with Node.
 Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
-Stand-ins can exercise portable code but cannot verify the linked program.
+node-js `test/paths.mjs` supplies both generated path comparisons. The
+installed runner exercises the real package without stand-ins.
 Use bounded memory, swap, tasks, output and time for every build and run.

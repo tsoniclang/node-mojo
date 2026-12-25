@@ -31,7 +31,7 @@ UTF-16 units uses ordinary basename. For a longer suffix ending in the
 entire component, Node keeps the component and any trailing separators.
 This includes a path of separators, after the drive prefix on Windows.
 For example, `basename("b/", "ab")` gives `"b/"`. The differential cases in
-`test/paths.mjs` check both path syntaxes, including supplementary characters.
+node-js `test/paths.mjs` check both path syntaxes, including supplementary characters.
 
 ## Windows rules
 
