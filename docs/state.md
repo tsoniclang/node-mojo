@@ -1,39 +1,30 @@
-# State
+# Implementation status
 
-Work is paused. This is the state of the branch `first-version`.
+[Coverage and phases](HLD.md#6-coverage) defines the remaining groups.
 
-## What is there
+| Group | Available evidence |
+| --- | --- |
+| Paths | The Tsonic implementation has Linux paths and private Windows helpers. The standalone language harness compares them with Node on both syntaxes. |
+| Process and OS | The basic calls have a native client in `test/native/process.mojo`. |
+| Files | Synchronous calls have a native client in `test/native/fs.mojo`. Tree removal has a separate opt-in fixture in `test/native/fsremove.mojo`. |
+| Crypto | The one-shot digest and random operations have a client in `test/native/crypto.mojo`. |
 
-| Module | Files | Tested |
-| --- | --- | --- |
-| `node:path` | `src/path.ts`, `src/path/parts.ts` | Tsonic code on Node with `tsonic-js`: the cases of node-js, and generated inputs against `path.posix` |
-| rules of Windows for paths (internal) | `src/path/win32.ts`, `src/path/win32root.ts` | the same way, against `path.win32` |
-| `node:os` | `src/os.ts`, `src/os.mojo` | Mojo program in `test/native/process.mojo` |
-| `node:process` | `src/process.ts`, `src/process.mojo` | the same program |
-| `node:fs` | `src/fs.ts`, `src/fs/stats.ts`, `src/fs.mojo`, `src/fsfile.mojo`, `src/fstree.mojo` | `test/native/fs.mojo` |
-| `node:crypto` | `src/crypto.ts`, `src/crypto.mojo` | `test/native/crypto.mojo` |
-| system errors | `src/syserror.mojo` | through the programs above |
+## Open work
 
-## What is not tested
-
-- `rmSync`, `removeEntry` and the removal of folder trees (`test/native/fsremove.mojo`) have never run. It runs only with `node test/run.mjs fsremove`.
-- No module was built by the Mojo backend of Tsonic. That the declarations in the `.ts` files fit the functions of the `.mojo` files is not proved. The Mojo programs call the functions directly, and the Tsonic code was run on Node with stand-ins for the native files.
-
-## What is missing
-
-- `fs/promises`, `timers/promises` and `internal/wake` (`lld/tasks.md`).
-- `child_process`, signals and `readline`: each needs its design first.
-- `url`, `querystring`, `util`, `buffer`, `string_decoder`, `assert`, `perf_hooks`. Files that are written in the language alone are copied from node-js and not written here (`HLD.md`).
-- The further functions of `fs` and `os` in the form that node-js is finishing.
-- The network modules are written on the branch `network`.
-
-## What comes next
-
-1. `fs/promises` and `timers/promises` with `loop.work` and `loop.sleep`.
-2. Take the final form of node-js from its branch `complete`: overloads in place of names such as `writeText`, rest inputs for `join` and `resolve`, `node:path/posix` and `node:path/win32`, and the copy list in `form.json`.
-3. Build the library with the Mojo backend.
-
-## Waiting
-
-- Backend (tsonic-mojo): the runtime files `loop`, `pool` and `task`, and a build of libraries with native files.
-- Codex (node-js): the declaration of `internal/wake`, the final form of the modules, and platform-free files for the classes that `src/fs.ts`, `src/fs/stats.ts` and `src/process.ts` write out now.
+- Phase A packages the native files for the Mojo backend. The source has
+  `fs.mojo` and no package initializer. The standalone runner flattens paths.
+  The linked build requires the directory layout in the HLD.
+- The copy list is empty. Phase A refreshes the pinned source, copies shared
+  classes and moves local helpers away from shared paths. The current code
+  places Stats and options in `fs.ts` and the stat conversion in `fs/stats.ts`.
+- Phase A covers the remaining path modules and rest inputs, process and OS
+  operations, EPIPE handling and the missing file operations including the
+  result of recursive mkdir, byte append and promise forms. Handles and
+  watchers depend on the shared stream and event work in phase B.
+- Phase A includes a default removal test confined to a new directory
+  under `.temp/`. The standalone removal fixture has no passing result on
+  record. It requires explicit selection in the current runner.
+- Phase B includes timers, Wake and networking. No network module exists.
+- A build of an installed client with the Mojo backend, the scope comparison
+  and the shared cases are outstanding. Neither the JavaScript stand-ins nor
+  direct native calls verify the native declaration links.
