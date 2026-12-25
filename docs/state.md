@@ -26,7 +26,7 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 | Streams | Check the 20 in-memory clients, including early close, canceled operations, transfer chains, final output and sink completion before EOF. The descriptor checks cover a slow pipe, a terminal, both pending directions and the last worker lease. |
 | Buffers | Check byte operations, invalid input, base64 and text codecs including incremental decoding across split characters. |
 
-The form check compares 64 files with the commits in
+The form check compares the shared files with the commits in
 [form.json](../form.json), including the shared URL sources and pipe
 writer. The native suite runs the seven clients and a combined program
 importing the runtime and both providers by default. Three

@@ -1,9 +1,11 @@
-declare class NativeSignal implements ImplicitlyCopyable {
+// One operation owns one wait. The loop always resumes it on this thread.
+export declare class NativeSignal implements ImplicitlyCopyable {
+    private constructor();
 }
 
-declare function nativeSignal(): NativeSignal;
-declare function nativeWait(handle: NativeSignal): Task<void>;
-declare function nativeWake(handle: NativeSignal): void;
+export declare function nativeSignal(): NativeSignal;
+export declare function nativeWait(signal: NativeSignal): Task<void>;
+export declare function nativeWake(signal: NativeSignal): void;
 
 class WakeState {
     signaled: boolean;

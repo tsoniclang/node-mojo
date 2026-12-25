@@ -34,7 +34,8 @@ def runtime() raises rt_fault.Failure:
     _ = rt_pattern_search.after("text".as_bytes(), 0)
     _ = rt_pattern_steps.lineend(10)
     _ = rt_place.lend(values)
-    _ = rt_poller.lasterror()
+    if rt_poller.Watch().known:
+        raise rt_fault.Failure("Expected an unarmed descriptor", "modules.mojo")
     _ = rt_pool.Queue()
     _ = rt_position.textstart("text")
     rt_slice.checkindex(0, 1, "check")
@@ -61,10 +62,10 @@ def check_web(mut loop: rt_loop.Loop) raises:
     _ = web_network_tls.tlsSession(context, False)
     _ = web_number.nativeIsFinite(3.0)
     var timeline = web_performance.Timeline()
-    _ = web_performance.nativeCount(timeline)
+    _ = web_performance.nativeCount(web_performance.nativeTimeline(timeline))
     _ = web_streams_compression.nativeCodec(15, False)
-    var signal = web_streams_wait.nativeSignal(loop)
-    web_streams_wait.nativeWait(signal).close(loop)
+    var signal = web_events_wake.nativeSignal(loop)
+    web_events_wake.nativeWait(signal).close(loop)
     var report = web_subscriptions_report.Uncaught(None)
     try:
         report^.end(loop)
@@ -73,6 +74,8 @@ def check_web(mut loop: rt_loop.Loop) raises:
     var bytes = List[UInt8]()
     web_text_base64.decode_buffer("AA==".as_bytes(), bytes)
     _ = web_text_cstring.c_string("text".as_bytes())
+    var parts: List[List[UInt8]] = [[1], [2]]
+    _ = web_text_join.joinBytes(Span(parts))
     var timer = web_timers.nativeSetTimeout(loop, Callback(), 100)
     timer.cancel(loop)
     web_timers_handles.schedule(loop, Callback(), 0, False).cancel(loop)
@@ -110,6 +113,8 @@ def check_node(mut loop: rt_loop.Loop) raises:
     node_text_base64.decode_buffer("AA==".as_bytes(), bytes)
     _ = node_text_cstring.c_string("bytes".as_bytes())
     _ = node_text_bytes.utf8_width("bytes".as_bytes(), 0)
+    var parts: List[List[UInt8]] = [[1], [2]]
+    _ = node_text_join.joinBytes(Span(parts))
     var timer = node_timers.setTimeoutNative(loop, Callback(), 100, False)
     _ = node_timers_tokens.ImmediateHandle(timer.timer)
     node_timers.clearTimeoutNative(loop, timer)
@@ -148,6 +153,26 @@ def crypto(mut loop: rt_loop.Loop) raises:
     _ = web_crypto_oaep.oaep(library.crypto(), key, [], [42], True)
 
 
+def intl() raises:
+    var state = web_intl_icu.Services()
+    var service = web_intl_icu.intl(state)
+    var locale = web_intl_tags.canonical(service.get().uc, "en-US")
+    _ = web_intl_locale.nativeLanguage(service, locale)
+    _ = web_intl_collator.nativeCollator(service, locale, "sort", None)
+    _ = web_intl_display.nativeNames(service, locale, "long", "dialect")
+    var options = web_intl_patterns.system_zone(service.get(), String("UTC"))
+    _ = web_intl_dates.nativeStyle(service, locale, options, "short", "short")
+    var items: List[String] = ["one", "two"]
+    var result = web_intl_lists.nativeList(service, locale, "conjunction", "long", Span(items))
+    if web_intl_parts.nativePartsCount(result) == 0:
+        raise Error("Empty list")
+    _ = web_intl_numbers.nativeCurrencyDigits(service, "USD")
+    _ = web_intl_plurals.nativePluralLocale(service, locale)
+    _ = web_intl_relative.nativeRelative(service, locale, "long")
+    _ = web_intl_segmenter.nativeSegments(service, locale, "word", "one two")
+    web_intl_values.validate_unit("meter")
+
+
 def main() raises:
     var loop = rt_loop.Loop()
     try:
@@ -159,6 +184,7 @@ def main() raises:
         except error:
             raise Error(error.text)
         check_web(loop)
+        intl()
         check_node(loop)
         crypto(loop)
     finally:

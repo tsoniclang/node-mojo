@@ -43,6 +43,7 @@
         "stream/writable-core",
         "system/context",
         "text/hex",
+        "text/join",
         "text/utf8",
         "timers/tokens",
         "timers/wait",

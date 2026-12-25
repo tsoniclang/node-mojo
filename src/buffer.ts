@@ -1,3 +1,4 @@
+import { joinBytes } from "./text/join";
 import { normalizeEncoding } from "./buffer/encoding";
 declare function byteLengthText(text: string, encoding: string): uint32;
 declare function encodeText(text: string, encoding: string): uint8[];
@@ -39,15 +40,7 @@ export class Buffer {
     }
 
     static concat(chunks: Slice<uint8[]>): uint8[] {
-        let size: uint64 = 0;
-        for (const chunk of chunks) size += uint64(chunk.count);
-        checkSize(size);
-        let result: uint8[] = [];
-        result.reserve(uint32(size));
-        for (const chunk of chunks) {
-            for (const byte of chunk) result.add(byte);
-        }
-        return move(result);
+        return joinBytes(chunks);
     }
 
     static equals(a: Slice<uint8>, b: Slice<uint8>): boolean {
@@ -55,10 +48,7 @@ export class Buffer {
     }
 
     static from(data: Slice<uint8>): uint8[] {
-        let result: uint8[] = [];
-        result.reserve(data.count);
-        for (const byte of data) result.add(byte);
-        return move(result);
+        return [...data];
     }
 
     static from(text: string): uint8[] {

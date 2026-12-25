@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "4778408f77589c2718682176be90363c674ca6e0",
+    "commit": "7abcf1c85db5695e576b7b962763612c428c2908",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -46,19 +46,19 @@
     ]
   },
   "globals-mojo": {
-    "commit": "a8e33533d002614d2e9559a0b944428e8189ece1",
+    "commit": "63f833596da50873f861262b90e829f95c404ae2",
     "files": [
       "src/console/pipe.mojo",
+      "src/events/wake.mojo",
       "src/intl/icu.mojo",
       "src/network/__init__.mojo",
       "src/network/errors.mojo",
-      [
-        "src/streams/wait.mojo",
-        "src/events/wake.mojo"
-      ],
       "src/text/base64.mojo",
       "src/text/cstring.mojo",
       "src/text/hex.ts",
+      "src/text/join.mojo",
+      "src/text/join.rules.json",
+      "src/text/join.ts",
       "src/text/utf8.ts",
       "src/timers/handles.mojo",
       "src/url/__init__.mojo",

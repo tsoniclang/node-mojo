@@ -15,10 +15,6 @@ function isSlash(c: uint32, special: boolean): boolean {
     return c === "/".code || (special && c === "\\".code);
 }
 
-function copyPath(url: mut<UrlRecord>, base: UrlRecord): void {
-    for (const segment of base.segments) url.segments.add(segment);
-}
-
 // A URL without a scheme, or with that of its base and without "//", for a base that is not a file.
 function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32>, start: uint32): boolean {
     const special = isSpecial(url.scheme);
@@ -36,7 +32,7 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
         parsePath(url, input, start + 1, false);
         return true;
     }
-    copyPath(url, base);
+    url.segments = [...base.segments];
     if (start >= input.count) {
         url.query = base.query;
     } else if (c === "?".code) {
@@ -85,7 +81,7 @@ function parseFileSlash(url: mut<UrlRecord>, base: UrlRecord | null, input: Slic
 // A file URL that is relative to a file URL and does not begin with a slash.
 function parseInFolder(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32>, start: uint32): void {
     url.host = base.host;
-    copyPath(url, base);
+    url.segments = [...base.segments];
     url.query = base.query;
     if (start >= input.count) return;
     const c = input[start];

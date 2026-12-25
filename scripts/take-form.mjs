@@ -12,16 +12,15 @@ export const files = new Map();
 for (const [source, { commit, files: paths }] of Object.entries(forms)) {
     const override = source === "node-js" ? process.env.FORM_SOURCE : process.env.GLOBALS_MOJO;
     const folder = resolve(override ?? join(root, "..", source));
-    for (const entry of paths) {
-        const [original, path] = typeof entry === "string" ? [entry, entry] : entry;
+    for (const path of paths) {
         if (files.has(path)) throw new Error("Duplicate copied file " + path);
-        files.set(path, { folder, commit, original });
+        files.set(path, { folder, commit });
     }
 }
 
 export function taken(path) {
-    const { folder, commit, original } = files.get(path);
-    return execFileSync("git", ["-C", folder, "show", `${commit}:${original}`], { maxBuffer: 16 * 1024 * 1024 });
+    const { folder, commit } = files.get(path);
+    return execFileSync("git", ["-C", folder, "show", `${commit}:${path}`], { maxBuffer: 16 * 1024 * 1024 });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
