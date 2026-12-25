@@ -12,7 +12,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | --- | --- |
 | `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null for both calls. ENOTDIR returns null for statSync only. Read the saved errno directly, before formatting any error. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: the size stays int64 and `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
 | `existsSync` | One `access(F_OK)` follows links. A path with NUL or a failed query gives false. |
-| `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Encodings other than `utf8` are refused in `fs.ts`. |
+| `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Use the same encoding names as Node for both file read forms. |
 | `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](../host/process.md#writes-to-a-closed-peer) on closed peers. |
 | `copyFileSync` | the target gets the mode of the source. The same file twice does nothing. `copy_file_range`, and `read` with `write` where the file systems do not allow it. |
 | `mkdirSync` | `mkdir` with mode 0777 before the mask. With `recursive`: parents first; an existing folder is no error, an existing file is `EEXIST`. The options form gives the first directory created recursively, otherwise null. No check before creation. |
@@ -75,7 +75,13 @@ during the call. No native operation invokes the program.
 
 `fstat` after open reserves a buffer for file contents using the opened
 descriptor. A separate access query would race the open. Convert a byte
-buffer to text once, replacing invalid UTF-8. Copy file bytes directly
+buffer to text once, replacing invalid UTF-8. The checked text forms
+use `fs/from-native.ts` to validate a nonempty text encoding through
+`buffer/encoding.ts`. Map an unknown name to ERR_INVALID_ARG_VALUE,
+as required for a file option. The native read decodes UTF-8 directly.
+Use the same `NativeDecoder` as `node:string_decoder` for every other
+encoding, passing the file as one final chunk. Decode a task result on
+the worker. Copy file bytes directly
 between descriptors where possible. A test removes only its own temporary
 tree under `.temp` and checks that a link into an adjacent tree is removed
 without touching its target.
