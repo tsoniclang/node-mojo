@@ -23,6 +23,10 @@ for it. A response can emit information before its final headers.
 An aborted, timed-out or malformed message invalidates its connection.
 Preserve the first cause while releasing input, output and queued work.
 
+An `Agent` is a `Copyable` handle to a mutable connection pool. Use
+`copy(agent)` to share it with request options while retaining the
+original handle. Both refer to the same pool.
+
 ## Native rules and proof
 
 All parsing, policy and events stay in Tsonic. Native calls use the

@@ -31,7 +31,10 @@ errors. Its work runs on the program thread with the registration.
 `src/events/__init__.mojo` establishes the package.
 `src/events/wake.mojo` and `src/events/wake.rules.json` implement the
 [pending wait](tasks.md#eventswake). Copies of the handle share the same
-Signal. The private creator constructs it on the current loop and the
+Signal. The native `WakeHandle` implements `Identifiable` through the
+Signal token, including both slot and turn. The creator, waiter and
+waker are limited to the program thread, so their tokens share a loop.
+The private creator constructs it on the current loop and the
 only waiter takes its pending value. A wake before attachment stays
 in the Tsonic state. Registration, wake and release are total under
 that protocol. Only the owner loop can change the Signal. The
@@ -42,6 +45,10 @@ Observe the task on the originating thread. Release the failure callback
 both after invoking it and after successful task completion. End it when
 registration fails. Preserve the original error as the source's event.
 A native callback cannot hold a task or an application argument.
+A reconnectable socket or server keeps its registrations through close.
+The final wrapper release ends them. Keep error listeners until every
+active handler task settles, even after source release. Explicit removal
+always prevents later calls.
 
 ## Checks
 

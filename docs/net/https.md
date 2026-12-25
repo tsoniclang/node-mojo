@@ -19,6 +19,10 @@ A secure server ends listening through the HTTP server's close path.
 Active sockets retain their TLS session through HTTP body completion.
 Upgrade ownership includes the secure channel and any read-ahead.
 
+An `Agent` is a `Copyable` handle to a mutable connection pool. Use
+`copy(agent)` to share it with request options while retaining the
+original handle. Both refer to the same pool.
+
 ## Native rules and proof
 
 There is no separate native HTTPS file. TLS owns handshake and shutdown

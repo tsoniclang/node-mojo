@@ -8,6 +8,11 @@ encoding and domain conversion. `src/url/parts.ts` comes from node-js.
 
 ## Identity and mutation
 
+The `node:url` classes `URL` and `URLSearchParams` are `Copyable` handles
+to shared mutable data, while the `js:` classes with the same names own
+their data uniquely. Use `copy` to make an alias. Check mutations through
+a copied handle and the live view after replacing a query.
+
 `url/params.ts` owns the private handles. Copies of a URL or parameter
 handle share the same mutable contents. A URL keeps one parameter list
 for its lifetime. Mutating that list updates the query, and replacing
