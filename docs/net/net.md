@@ -84,8 +84,18 @@ bound address, including a port selected by the kernel. Accept only
 when a client can be given to the receiver. A failed delivery releases
 the accepted connection. Stop accepting before waiting for live clients
 when the server closes. Clean up an owned filesystem entry once.
+An implicit host tries `::` first and `0.0.0.0` on EAFNOSUPPORT
+or EADDRNOTAVAIL. A named host never falls back to a wildcard. The
+[shared accept](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/socket.md)
+retries a lost client immediately. On EMFILE, ENFILE, ENOBUFS or ENOMEM
+report the failure, wait 100 ms on the owning loop and accept again.
+Close interrupts the service. An option or name failure after accept
+closes only that client and reports the error.
 A socket's byte source and sink share its lifetime. End performs a
-write half-close after buffered data. Destroy rejects outstanding work
+write half-close after buffered data. Reject further writes as soon
+as output end is requested. Only a sent end, after flushing a TLS close
+alert if applicable, together with input EOF completes the socket.
+Either direction can finish first. Destroy rejects outstanding work
 and stops future events. Use a loop timer for changed idle deadlines.
 
 The loop which owns the socket invokes each listener.
@@ -107,3 +117,10 @@ cancellation and a listener which fails or closes the server.
 calling close while a handler is blocked reading from its socket. Verify
 that the callback's captured owner is released once, the handler is
 cancelled and the peer sees EOF. Repeat under address checking.
+
+Install `test/network/pressure.ts` once. End a socket with 50,000,000 bytes
+while the peer sends EOF before reading. Verify all bytes arrive and both
+directions finish. Run the same executable in two isolated Linux services
+for a restricted descriptor limit and an unavailable IPv6 family. Exhaust
+descriptors, release them on the first EMFILE and verify a second client
+receives data. Without IPv6 require an implicit bind to 0.0.0.0.
