@@ -37,9 +37,26 @@ function create(options: Options, server: boolean, request: boolean, strict: boo
     return tlsContext(server, request, strict, version(options.minVersion, 0x303), version(options.maxVersion, 0x304));
 }
 
+function algorithms(options: Options, context: NativeContext): void {
+    const names = options.ciphers ?? "";
+    let older: string[] = [];
+    let suites: string[] = [];
+    if (!names.isEmpty) {
+        for (const name of names.split(":")) {
+            if (name.isEmpty) continue;
+            if (name.startsWith("TLS_") || name.startsWith("!TLS_")) suites.add(name);
+            else older.add(name);
+        }
+        if (older.count === 0 && suites.count === 0) {
+            throw new Error("ERR_INVALID_ARG_VALUE: Empty list of ciphers");
+        }
+    }
+    contextAlgorithms(context, older.join(":"), suites.join(":"), options.sigalgs ?? "", options.ecdhCurve ?? "");
+}
+
 export function prepare(options: Options, server: boolean, request: boolean, strict: boolean): NativeContext {
     const context = create(options, server, request, strict);
-    contextAlgorithms(context, options.ciphers ?? "", options.sigalgs ?? "", options.ecdhCurve ?? "");
+    algorithms(options, context);
     if (options.ca !== null) contextCertificates(context, options.ca, true);
     else if (!server || request) contextSystem(context);
     if (options.cert !== null) contextCertificates(context, options.cert, false);

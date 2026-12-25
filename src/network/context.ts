@@ -12,7 +12,9 @@ export declare function contextAlpn(context: NativeContext, names: owned<uint8[]
 export declare function contextCertificates(context: NativeContext, text: string, authority: boolean): void;
 export declare function contextKey(context: NativeContext, text: string, passphrase: string): void;
 export declare function contextPfx(context: NativeContext, data: Slice<uint8>, passphrase: string): void;
-export declare function contextAlgorithms(context: NativeContext, ciphers: string, sigalgs: string, groups: string): void;
+export declare function contextAlgorithms(
+    context: NativeContext, ciphers: string, suites: string, sigalgs: string, groups: string
+): void;
 export declare function contextTickets(context: NativeContext): uint8[];
 export declare function setContextTickets(context: NativeContext, bytes: Slice<uint8>): void;
 

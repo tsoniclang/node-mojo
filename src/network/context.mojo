@@ -73,6 +73,8 @@ struct Context(Movable):
     def check(mut self, ok: Bool, name: StaticString) raises:
         if not ok:
             var code = take_error(self.library.crypto())
+            if code >> 23 == 20 and (code & 0x7fffff) == 185:  # SSL_R_NO_CIPHER_MATCH
+                raise Error("ERR_SSL_NO_CIPHER_MATCH: No cipher match")
             if _no_start_line(code):
                 raise Error("ERR_OSSL_PEM_NO_START_LINE: Invalid PEM text")
             var reason = self.library.crypto().get_function[Int]("ERR_reason_error_string")
@@ -324,9 +326,23 @@ def _configure(mut state: Context, key: Int32, list: String) raises:
     state.check(ok == 1, "TLS algorithm list")
 
 
-def contextAlgorithms(context: NativeContext, ciphers: String, sigalgs: String, groups: String) raises:
+def configure_suites(mut state: Context, suites: String) raises:
+    var names = _terminated(suites)
+    var select = state.library.tls().get_function[Int32]("SSL_CTX_set_ciphersuites")
+    var ok = select(state.pointer, names.as_bytes().unsafe_ptr())
+    state.check(ok == 1, "SSL_CTX_set_ciphersuites")
+
+
+def contextAlgorithms(
+    context: NativeContext, ciphers: String, suites: String, sigalgs: String, groups: String
+) raises:
     ref state = context.state[]
     clear_errors(state.library.crypto())
+    if suites:
+        configure_suites(state, suites)
+        if not ciphers:
+            state.policy.minimum = _TLS13
+            state.check(state.control(state.pointer, 123, Int(_TLS13), 0) == 1, "minVersion")
     if ciphers:
         var list = _terminated(ciphers)
         var set = state.library.tls().get_function[Int32]("SSL_CTX_set_cipher_list")

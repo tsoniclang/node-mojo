@@ -1,4 +1,4 @@
-from ..network.context import NativeContext, tlsContext, Get
+from ..network.context import NativeContext, tlsContext, Get, configure_suites
 from ..network.openssl import symbol
 from ..network.tls import NativeSession
 from ..text.cstring import copied
@@ -66,11 +66,9 @@ def _include_ccm(context: NativeContext) raises:
     ref state = context.state[]
     var suites = String(
         "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:",
-        "TLS_AES_128_CCM_SHA256:TLS_AES_128_CCM_8_SHA256\0",
+        "TLS_AES_128_CCM_SHA256:TLS_AES_128_CCM_8_SHA256",
     )
-    var select = state.library.tls().get_function[Int32]("SSL_CTX_set_ciphersuites")
-    var ok = select(state.pointer, suites.as_bytes().unsafe_ptr())
-    state.check(ok == 1, "SSL_CTX_set_ciphersuites")
+    configure_suites(state, suites)
 
 
 def _ciphers(context: NativeContext) raises -> List[String]:

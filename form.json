@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "c35afa97eb86632bf7c0dd5a1f8061b934c18166",
+    "commit": "ba8b87a320964877fe63f8d24aa6d4b135d0cc54",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -50,7 +50,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "bdbdea1273d0111e8373f9c388b601534e16f558",
+    "commit": "e02ed9ff56336f009f9f06198d4286e3a85e633d",
     "files": [
       "src/console/pipe.mojo",
       "src/events/wake.mojo",
