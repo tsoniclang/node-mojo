@@ -88,7 +88,6 @@ The tree lists the current groups and the package layout for phase A.
         fs/from-native.ts       conversion from Linux stat fields
         url.ts                  URL classes and conversions
         url/parts.ts            common Node value classes
-        url/params.ts           private shared handles
         url/params.ts, url/params.mojo, url/params.rules.json    shared URL handles
         url/legacy.ts           legacy URL operations
         crypto.ts, crypto.mojo, crypto.rules.json

@@ -29,6 +29,21 @@ identity, credentials, executable, release, signal and mask operations
 from the host. Keep results independent of subsequent calls. The exit
 code belongs to the program and a null value clears it.
 
+`version` names the supported Node interface. One version constant
+supplies `v26.13.1` and `versions().get("node")` without its `v`.
+The full suite requires the same Node version. `release` returns `node`.
+No Node runtime runs in this program. Report versions of other components
+only when they are actually loaded. A native executable has no separate
+interpreter flags.
+
+The main thread's `Loop.status` holds the optional signed exit code.
+`programStatus` and `setProgramStatus` have the loop as their only
+implicit input. They read and write the field directly, with no system
+call or failure. Only the program thread uses it. The target owns the
+exit from a normal main and the handling of an uncaught failure. The
+installed clients verify the status on normal return, after an await,
+after a clear and after a throw, along with full pipe output.
+
 The text sink borrows the process descriptor. The shared byte streams,
 listeners, resize and subscription behavior depend on the stream and
 event groups. No separate adapter implements those groups here.
@@ -48,7 +63,7 @@ snapshot is taken once per call, with public conversion in Tsonic.
 | `cpuNumbers(thread: boolean): int64[2]` | getrusage for the calling thread or process, user and system microseconds |
 | `resourceNumbers(): int64[16]` | getrusage for the process in ResourceUsage constructor order |
 | `memoryNumbers(): int64[5]` | resident bytes from /proc/self/statm, allocator bytes from mallinfo2. A native heap has no separately accounted V8 external storage or ArrayBuffers. |
-| `memoryLimit(): int64`, `availableBytes(): int64` | Read effective memory constraint and usage from cgroup files and free bytes from sysinfo. No limit gives zero for the constraint. Cap available bytes at physical free memory. |
+| `memoryLimit(): int64`, `availableBytes(): int64` | Read effective memory constraint and usage from cgroup files and the free bytes of node:os. Resolve the mount root from /proc/self/mountinfo. Apply finite cgroup v1 or v2 limits along the visible ancestor chain and account for usage at each level. No limit gives zero for the constraint. Cap available bytes at physical free memory. |
 
 All process records and system query results use local storage. They may
 run on any thread. Except for the total operations above, propagate
