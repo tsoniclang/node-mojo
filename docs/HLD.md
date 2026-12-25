@@ -174,6 +174,8 @@ The module pages name additions and the paths of private files.
         network/pressure.ts     installed half-close and listener checks
         network/pressure.mjs    Linux limits and TLS identities for the listener checks
         network/tls.ts          installed TLS half-close and context replacement
+        network/http.ts         pipelining, deadlines, limits and failure isolation
+        network/https.ts        handshake counts and agent policy separation
         native/<module>.mojo    native clients
         native/fsremove.mojo    isolated tree-removal test
         native/codecs.mojo      encoding vectors and split inputs
@@ -242,7 +244,9 @@ node-js `test/support/paths.mjs` supplies both generated path comparisons. The
 installed runner exercises the real package without stand-ins. It runs
 the provider's `test/platform/numbers.ts` and `test/platform/socket-lifetime.ts` plus generated supplementary
 suffix cases with `--platform`. `test/language.mjs` also runs
-`test/network/pressure.mjs` for the Linux [listener checks](net/net.md#proof).
+`test/network/pressure.mjs` for the Linux [listener checks](net/net.md#proof)
+and the installed [HTTP](net/http.md#native-rules-and-proof) and
+[HTTPS](net/https.md#native-rules-and-proof) clients.
 The two restricted processes use systemd's per-service descriptor and
 address family limits. No settings change outside the test processes. No provider-only case contributes to
 common declaration coverage or appears in the pending list.

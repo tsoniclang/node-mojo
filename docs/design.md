@@ -112,8 +112,6 @@ as an incomplete heading. The signature inventory and use inventory
 are independent. Native checks do not count as declaration uses.
 
 `test/native/callback.mojo` exercises the C callback ABI of c-ares
-and nghttp2 under optimization and AddressSanitizer. `test/contract/structure.mjs`
-checks paths, directory and function limits and the named public input
-exceptions. Check each shared file at its exact source commit. Measure
+and nghttp2 under optimization and AddressSanitizer. Check each shared file at its exact source commit. Measure
 common operations against handwritten Mojo using the same inputs,
 compiler options and host.
