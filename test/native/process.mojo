@@ -1,13 +1,43 @@
 # The cases of node:process and node:os, through the native functions that process.ts and os.ts call.
 from check import check, section
+from tsonic_native.node_mojo.cgroup import hierarchy
+from tsonic_native.node_mojo.fs import makeFolder, writeText
+from tsonic_native.node_mojo.account import username, account_id
 from tsonic_native.node_mojo.os import accountFolder, targetArchitecture, machineName, processors
 from tsonic_native.node_mojo.process import (
+    parentNumber, userNumber, groupNumber, groupNumbers, processAge, monotonicTime, resourceNumbers,
+    cpuNumbers, memoryNumbers, memoryLimit, availableBytes,
     onFirstThread, processNumber, programArguments, variable, workingFolder, writeDescriptor,
 )
 
 
 def shown(value: Optional[String]) -> String:
     return value.value() if value else String("null")
+
+
+def controllers() raises:
+    var root = workingFolder() + "/limited"
+    var child = root + "/child"
+    _ = makeFolder(child, True)
+    var mount = "10 9 0:1 /tenant " + root + " rw - "
+    var v2 = mount + "cgroup2 cgroup rw"
+    var group = String("0::/tenant/child")
+    writeText(child + "/memory.max", "1024", False)
+    writeText(child + "/memory.high", "512", False)
+    writeText(child + "/memory.current", "100", False)
+    writeText(root + "/memory.max", "600", False)
+    writeText(root + "/memory.high", "max", False)
+    writeText(root + "/memory.current", "500", False)
+    check("child soft limit", hierarchy(group, v2, False) == 512)
+    check("ancestor usage", hierarchy(group, v2, True) == 100)
+    var v1 = mount + "cgroup cgroup rw,memory"
+    group = "7:cpu,memory:/tenant/child"
+    writeText(child + "/memory.limit_in_bytes", "4096", False)
+    writeText(child + "/memory.soft_limit_in_bytes", "3072", False)
+    writeText(child + "/memory.usage_in_bytes", "3584", False)
+    writeText(root + "/memory.limit_in_bytes", "9223372036854771712", False)
+    check("legacy soft limit", hierarchy(group, v1, False) == 3072)
+    check("over soft limit", hierarchy(group, v1, True) == 0)
 
 
 def main() raises:
@@ -23,6 +53,17 @@ def main() raises:
     check("env-set", shown(variable("NODE_MOJO_SET")) == "x=y é")
     check("env-empty", shown(variable("NODE_MOJO_EMPTY")) == "")
     check("first-thread", onFirstThread())
+    check("ppid", parentNumber() > 0)
+    check("age", processAge() >= 0)
+    check("clock", monotonicTime() > 0)
+    check("rss", memoryNumbers()[0] > 0 and resourceNumbers()[2] > 0)
+    check("heap", memoryNumbers()[2] <= memoryNumbers()[1])
+    check("cpu", cpuNumbers(False)[0] >= 0 and cpuNumbers(True)[1] >= 0)
+    controllers()
+    check("uid", account_id(username(userNumber(False)), True) == userNumber(False))
+    check("groups", groupNumber(True) in groupNumbers())
+    var bound = memoryLimit()
+    check("bound", bound == 0 or availableBytes() <= bound)
     check("pid", processNumber() > 0)
     check("arch", targetArchitecture() == "x64" or targetArchitecture() == "arm64")
     check("processors", processors() > 0)

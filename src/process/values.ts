@@ -152,3 +152,17 @@ export function validateEnvironmentValue(value: string): void {
         throw new Error("ERR_INVALID_ARG_VALUE: The environment variable value must not contain null bytes");
     }
 }
+
+export function isKnownSignal(signal: string): boolean {
+    return signal === "SIGINT"
+        || signal === "SIGTERM"
+        || signal === "SIGKILL"
+        || signal === "SIGHUP"
+        || signal === "SIGQUIT"
+        || signal === "SIGUSR1"
+        || signal === "SIGUSR2"
+        || signal === "SIGBREAK"
+        || signal === "SIGWINCH"
+        || signal === "SIGSTOP"
+        || signal === "SIGCONT";
+}

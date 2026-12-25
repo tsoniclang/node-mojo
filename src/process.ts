@@ -1,3 +1,9 @@
+import {
+    CpuUsage, MemoryUsage, ResourceUsage, WarningOptions, isKnownSignal, validateEnvironmentName, validateEnvironmentValue
+} from "./process/values";
+import { arch as architecture, constants } from "./os";
+export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
+
 declare function writeDescriptor(descriptor: int32, text: string): void;
 declare function programArguments(): string[];
 declare function workingFolder(): string;
@@ -7,6 +13,34 @@ declare function endProgram(code: int32): never;
 declare function programStatus(): int32 | null;
 declare function setProgramStatus(code: int32 | null): void;
 declare function processNumber(): int32;
+
+declare function parentNumber(): int32;
+declare function userNumber(effective: boolean): uint32;
+declare function groupNumber(effective: boolean): uint32;
+declare function groupNumbers(): uint32[];
+declare function monotonicTime(): int64;
+declare function processAge(): float64;
+declare function cpuNumbers(thread: boolean): int64[2];
+declare function resourceNumbers(): int64[16];
+declare function memoryNumbers(): int64[5];
+declare function memoryLimit(): int64;
+declare function availableBytes(): int64;
+declare function executablePath(): string;
+declare function changeDirectory(path: string): void;
+declare function environmentNames(): string[];
+declare function setVariable(name: string, value: string): void;
+declare function unsetVariable(name: string): void;
+declare function currentTitle(): string;
+declare function updateTitle(text: string): void;
+declare function abortProgram(): never;
+declare function signalProcess(pid: int32, number: int32): boolean;
+declare function readMask(): uint32;
+declare function writeMask(mask: uint32): uint32;
+declare function accountNumber(name: string, user: boolean): uint32;
+declare function accountName(number: uint32): string;
+declare function setNumber(user: boolean, effective: boolean, number: uint32): void;
+declare function setSupplementary(groups: uint32[]): void;
+declare function initializeGroups(user: string, group: uint32): void;
 
 export class WriteStream {
     private readonly error: boolean;
@@ -22,7 +56,36 @@ export function argv(): string[] { return programArguments(); }
 
 export function cwd(): string { return workingFolder(); }
 
-export function env(name: string): string | null { return variable(name); }
+function usable(name: string): boolean {
+    validateEnvironmentName(name);
+    return !name.isEmpty && !name.contains("=");
+}
+
+export function env(name: string): string | null { return usable(name) ? variable(name) : null; }
+
+class ProcessEnvHandle {
+    constructor() {}
+}
+
+export class ProcessEnv {
+    constructor(handle: owned<ProcessEnvHandle>) {}
+
+    get(name: string): string | null { return env(name); }
+    has(name: string): boolean { return env(name) !== null; }
+
+    set(name: string, value: string): void {
+        validateEnvironmentValue(value);
+        if (usable(name)) setVariable(name, value);
+    }
+
+    unset(name: string): void {
+        if (usable(name)) unsetVariable(name);
+    }
+
+    names(): string[] { return environmentNames(); }
+}
+
+export function environment(): ProcessEnv { return new ProcessEnv(new ProcessEnvHandle()); }
 
 export function exit(code: int32): never {
     if (!onFirstThread()) {
@@ -54,3 +117,110 @@ export function versions(): Map<string, string> {
 }
 
 export function release(): string { return "node"; }
+
+export function execArgv(): string[] { return []; }
+export function execPath(): string { return executablePath(); }
+export function chdir(directory: string): void { changeDirectory(directory); }
+export function ppid(): int32 { return parentNumber(); }
+export function arch(): string { return architecture(); }
+export function title(): string { return currentTitle(); }
+export function setTitle(title: string): void { updateTitle(title); }
+export function uptime(): float64 { return processAge(); }
+export function hrtime(): int64 { return monotonicTime(); }
+
+export function memoryUsage(): MemoryUsage {
+    const values = memoryNumbers();
+    return new MemoryUsage(values[0], values[1], values[2], values[3], values[4]);
+}
+
+function times(thread: boolean, user: int64, system: int64): CpuUsage {
+    if (user < 0 || user > 9007199254740991 || system < 0 || system > 9007199254740991) {
+        throw new Error("ERR_INVALID_ARG_VALUE: Invalid previous CPU time");
+    }
+    const now = cpuNumbers(thread);
+    return new CpuUsage(now[0] - user, now[1] - system);
+}
+
+export function cpuUsage(): CpuUsage { return times(false, 0, 0); }
+export function cpuUsage(previous: CpuUsage): CpuUsage { return times(false, previous.user, previous.system); }
+export function threadCpuUsage(): CpuUsage { return times(true, 0, 0); }
+export function threadCpuUsage(previous: CpuUsage): CpuUsage { return times(true, previous.user, previous.system); }
+
+export function resourceUsage(): ResourceUsage {
+    const v = resourceNumbers();
+    return new ResourceUsage(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7],
+        v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]);
+}
+
+export function availableMemory(): int64 { return availableBytes(); }
+export function constrainedMemory(): int64 { return memoryLimit(); }
+
+function warningLine(message: string, name: string, code: string | null, detail: string | null): void {
+    const label = code === null ? "" : "[" + code + "] ";
+    const extra = detail === null ? "" : "\n" + detail;
+    writeDescriptor(2, `(node:${pid()}) ${label}${name}: ${message}${extra}\n`);
+}
+
+export function emitWarning(warning: string): void { warningLine(warning, "Warning", null, null); }
+export function emitWarning(warning: string, type: string): void { warningLine(warning, type, null, null); }
+export function emitWarning(warning: string, type: string, code: string): void { warningLine(warning, type, code, null); }
+
+export function emitWarning(warning: string, options: WarningOptions): void {
+    warningLine(warning, options.type ?? "Warning", options.code, options.detail);
+}
+
+export function emitWarning(warning: Error): void { warningLine(warning.message, "Error", null, null); }
+
+export function emitWarning(warning: Error, options: WarningOptions): void {
+    warningLine(warning.message, "Error", null, options.detail);
+}
+
+export function abort(): never {
+    if (!onFirstThread()) {
+        throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the first thread of the program can abort it");
+    }
+    abortProgram();
+}
+
+export function getuid(): uint32 { return userNumber(false); }
+export function geteuid(): uint32 { return userNumber(true); }
+export function getgid(): uint32 { return groupNumber(false); }
+export function getegid(): uint32 { return groupNumber(true); }
+export function getgroups(): uint32[] { return groupNumbers(); }
+
+export function setuid(id: uint32): void { setNumber(true, false, id); }
+export function setuid(user: string): void { setuid(accountNumber(user, true)); }
+export function seteuid(id: uint32): void { setNumber(true, true, id); }
+export function seteuid(user: string): void { seteuid(accountNumber(user, true)); }
+export function setgid(id: uint32): void { setNumber(false, false, id); }
+export function setgid(group: string): void { setgid(accountNumber(group, false)); }
+export function setegid(id: uint32): void { setNumber(false, true, id); }
+export function setegid(group: string): void { setegid(accountNumber(group, false)); }
+
+export function setgroups(groups: uint32[]): void { setSupplementary(groups); }
+
+export function setgroups(groups: string[]): void {
+    let ids: uint32[] = [];
+    ids.reserve(groups.count);
+    for (const name of groups) ids.add(accountNumber(name, false));
+    setSupplementary(ids);
+}
+
+export function initgroups(user: string, extraGroup: uint32): void { initializeGroups(user, extraGroup); }
+export function initgroups(user: string, extraGroup: string): void { initializeGroups(user, accountNumber(extraGroup, false)); }
+export function initgroups(user: uint32, extraGroup: uint32): void { initializeGroups(accountName(user), extraGroup); }
+export function initgroups(user: uint32, extraGroup: string): void {
+    initializeGroups(accountName(user), accountNumber(extraGroup, false));
+}
+
+export function umask(): uint32 { return readMask(); }
+export function umask(mask: uint32): uint32 { return writeMask(mask); }
+
+export function kill(pid: int32, signal: string): boolean {
+    if (!isKnownSignal(signal)) {
+        throw new Error("ERR_INVALID_ARG_VALUE: The signal is not supported: " + signal);
+    }
+    const number = constants().signals.get(signal);
+    if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
+    return signalProcess(pid, number);
+}
