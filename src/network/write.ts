@@ -3,32 +3,81 @@ import { headLimit, fieldLimit, checkSize } from "./framing";
 import { Connection } from "./connection";
 import { hexDigit } from "../text/hex";
 
-function append(bytes: mut<uint8[]>, value: string): void {
-    for (const code of value) {
-        checkSize(bytes.count + 1, headLimit);
-        bytes.add(uint8(code));
+class HeadText {
+    private text: string;
+    private count: uint32;
+
+    constructor(line: string) {
+        checkSize(line.byteCount, headLimit * 2);
+        this.text = line + "\r\n";
+        this.count = 0;
+    }
+
+    field(this: mut<HeadText>, name: string, value: string): void {
+        this.count += 1;
+        checkSize(this.count, fieldLimit);
+        // A Latin-1 character takes at most two UTF-8 bytes. Check the exact wire size at the end.
+        checkSize(name.byteCount, headLimit);
+        checkSize(value.byteCount, headLimit * 2);
+        checkSize(this.text.byteCount + name.byteCount + value.byteCount + 4, headLimit * 2);
+        this.text += name;
+        this.text += ": ";
+        this.text += value;
+        this.text += "\r\n";
+    }
+
+    bytes(this: mut<HeadText>): uint8[] {
+        this.text += "\r\n";
+        const length = this.text.characterCount;
+        checkSize(length, headLimit);
+        if (length === this.text.byteCount) return this.text.toBytes();
+        let bytes: uint8[] = [];
+        for (const code of this.text) bytes.add(uint8(code));
+        return move(bytes);
     }
 }
 
-function crlf(bytes: mut<uint8[]>): void {
-    checkSize(bytes.count + 2, headLimit);
-    bytes.add(13);
-    bytes.add(10);
+export class Reply {
+    readonly legacy: boolean;
+    readonly date: string | null;
+    readonly keep: boolean;
+    readonly timeout: uint32;
+    readonly size: uint32 | null;
+
+    constructor(legacy: boolean, date: string | null, keep: boolean, timeout: uint32, size: uint32 | null) {
+        this.legacy = legacy;
+        this.date = date;
+        this.keep = keep;
+        this.timeout = timeout;
+        this.size = size;
+    }
 }
 
-function headBytes(line: string, fields: Header[]): uint8[] {
-    checkSize(fields.count, fieldLimit);
-    let bytes: uint8[] = [];
-    append(bytes, line);
-    crlf(bytes);
+function headBytes(
+    line: string, fields: Header[], format: Format, reply: Reply | null, chunked: boolean
+): uint8[] {
+    let head = new HeadText(line);
     for (const entry of fields) {
-        append(bytes, entry.name);
-        append(bytes, ": ");
-        append(bytes, entry.value);
-        crlf(bytes);
+        if (reply !== null && !reply.keep && entry.name.lower() === "connection") continue;
+        head.field(entry.name, entry.value);
     }
-    crlf(bytes);
-    return move(bytes);
+    if (reply !== null) {
+        if (reply.size !== null && format.length === null && !format.transfer) {
+            head.field("content-length", `${reply.size ?? 0}`);
+        }
+        if (reply.date !== null) {
+            if (!format.date) head.field("date", reply.date);
+            if (!reply.keep) head.field("connection", "close");
+            else if (!format.connection) {
+                head.field("connection", "keep-alive");
+                if (reply.timeout > 0 && !format.keepAlive) {
+                    head.field("keep-alive", `timeout=${reply.timeout / 1000}`);
+                }
+            }
+        }
+    }
+    if (chunked && !format.chunked) head.field("Transfer-Encoding", "chunked");
+    return head.bytes();
 }
 
 export class Output {
@@ -37,29 +86,32 @@ export class Output {
     readonly length: uint64 | null;
     readonly persistent: boolean;
 
-    constructor(line: string, headers: owned<Header[]>, stream: boolean, request: boolean, legacy: boolean) {
+    constructor(line: string, headers: Header[], stream: boolean, reply: Reply | null) {
         const format = new Format(headers);
         if (format.transfer && !format.chunked) {
             throw new Error("HPE_INVALID_TRANSFER_ENCODING: Expected final chunked coding");
         }
-        const length = format.length;
-        if (request && !stream && length !== null && length !== 0) {
+        let length = format.length;
+        if (reply === null && !stream && length !== null && length !== 0) {
             throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Missing body");
         }
+        if (reply !== null && reply.size !== null && length === null && !format.transfer) {
+            length = uint64(reply.size ?? 0);
+        }
+        const legacy = reply !== null && reply.legacy;
         this.chunked = !legacy && (format.chunked || (stream && length === null));
-        if (this.chunked && !format.chunked) headers.add(new Header("Transfer-Encoding", "chunked"));
-        this.length = request || stream ? length : null;
-        this.persistent = !format.close && !(legacy && stream && length === null);
-        this.head = headBytes(line, headers);
+        this.length = reply === null || stream ? length : null;
+        this.persistent = (reply === null || reply.keep) && !format.close && !(legacy && stream && length === null);
+        this.head = headBytes(line, headers, format, reply, this.chunked);
     }
 }
 
 export function outgoing(method: string, target: string, headers: owned<Header[]>, stream: boolean): Output {
-    return new Output(requestLine(method, target, "HTTP/1.1"), move(headers), stream, true, false);
+    return new Output(requestLine(method, target, "HTTP/1.1"), headers, stream, null);
 }
 
-export function answer(status: uint32, reason: string, headers: owned<Header[]>, stream: boolean, legacy: boolean): Output {
-    return new Output(statusLine(status, reason, "HTTP/1.1"), move(headers), stream, false, legacy);
+export function answer(status: uint32, reason: string, headers: owned<Header[]>, stream: boolean, reply: Reply): Output {
+    return new Output(statusLine(status, reason, "HTTP/1.1"), headers, stream, reply);
 }
 
 function chunk(bytes: Slice<uint8>): uint8[] {
@@ -104,7 +156,7 @@ export class Payload {
         if (this.remaining !== 0) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too few bytes");
         if (!this.chunked) return [];
         for (const entry of trailers) checkTrailer(entry.name);
-        return headBytes("0", trailers);
+        return headBytes("0", trailers, new Format(trailers), null, false);
     }
 }
 

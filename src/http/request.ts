@@ -4,7 +4,7 @@ import { Decoder, fieldLimit } from "../network/framing";
 import { Connection } from "../network/connection";
 import { Head } from "../network/headers";
 import type { Duplex } from "../stream";
-import { Exchange, Input, IncomingMessageHandle, notify, headersOf } from "./handles";
+import { Exchange, Input, IncomingMessageHandle, notify, report, headersOf } from "./handles";
 import { Headers } from "./headers";
 import { IncomingMessage } from "./incoming";
 import { Lease } from "./agent";
@@ -44,13 +44,13 @@ export class Request {
     }
 
     report(error: Error): void {
-        if (this.writer.value.exchange.value.closed.load()) emitError(this.writer.value.exchange.value.errors, error);
+        if (this.writer.value.exchange.value.closed.load()) report(this.writer.value.exchange.value.errors, error);
         else this.writer.value.exchange.value.fail(error);
     }
 
     watch(task: owned<Task<void>>): void {
         const owner = this.writer.value.exchange.weak();
-        const errors = copy(this.writer.value.exchange.value.errors);
+        const errors = this.writer.value.exchange.value.errors.active();
         this.writer.value.exchange.value.deliveries.start(move(task), move((error: Error): void => {
             const live = owner.upgrade();
             if (live === null || live.value.closed.load()) emitError(errors, error);
@@ -154,7 +154,7 @@ export class ClientRequestHandle {
     constructor(writer: owned<Shared<Writer>>) {
         const request = new Shared<Request>(new Request(copy(writer)));
         const weak = request.weak();
-        writer.value.exchange.value.timeout.add(move((): void => {
+        writer.value.exchange.value.timeout.active().add(move((): void => {
             const active = weak.upgrade();
             if (active !== null) active.value.timeout();
         }));

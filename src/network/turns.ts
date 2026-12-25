@@ -14,10 +14,12 @@ class Ticket {
 
 class Queue {
     next: uint64;
+    active: uint64 | null;
     items: Ticket[];
 
     constructor() {
         this.next = 0;
+        this.active = null;
         this.items = [];
     }
 }
@@ -31,21 +33,22 @@ export class Turns implements Copyable {
 
     idle(): boolean {
         using guard = this.queue.value.lock();
-        return guard.value.items.count === 0;
+        return guard.value.active === null;
     }
 
     join(): uint64 {
         using guard = this.queue.value.lock();
         const id = guard.value.next;
         guard.value.next += 1;
-        guard.value.items.add(new Ticket(id));
+        if (guard.value.active === null) guard.value.active = id;
+        else guard.value.items.add(new Ticket(id));
         return id;
     }
 
     wait(id: uint64): Task<void> | null {
         using guard = this.queue.value.lock();
-        if (guard.value.items[0].number === id) return null;
-        let i: uint32 = 1;
+        if (guard.value.active !== null && guard.value.active === id) return null;
+        let i: uint32 = 0;
         while (i < guard.value.items.count) {
             if (guard.value.items[i].number === id) return guard.value.items[i].ready.next();
             i += 1;
@@ -55,11 +58,19 @@ export class Turns implements Copyable {
 
     leave(id: uint64): void {
         using guard = this.queue.value.lock();
+        if (guard.value.active !== null && guard.value.active === id) {
+            if (guard.value.items.count === 0) guard.value.active = null;
+            else {
+                const next = guard.value.items.remove(0);
+                guard.value.active = next.number;
+                next.ready.wake();
+            }
+            return;
+        }
         let i: uint32 = 0;
         while (i < guard.value.items.count) {
             if (guard.value.items[i].number === id) {
                 guard.value.items.remove(i);
-                if (i === 0 && guard.value.items.count > 0) guard.value.items[0].ready.wake();
                 return;
             }
             i += 1;

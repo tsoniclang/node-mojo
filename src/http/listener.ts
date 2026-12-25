@@ -1,11 +1,10 @@
 import { Deliveries, Entry, Listeners, emitError } from "../events/transport";
 import { SocketHandle } from "../net/socket";
 import { Decoder } from "../network/framing";
-import { Format } from "../network/headers";
 import { interruptible } from "../network/turns";
 import type { Duplex } from "../stream";
 import { Deadline } from "./deadline";
-import { Exchange, Input, IncomingMessageHandle, headersOf } from "./handles";
+import { Exchange, Input, IncomingMessageHandle } from "./handles";
 import { Headers } from "./headers";
 import { IncomingMessage } from "./incoming";
 import { Writer, Reply, write, inform } from "./outgoing";
@@ -21,12 +20,14 @@ type ClientError = (error: Error, socket: Duplex) => void;
 class Peer {
     readonly id: uint64;
     readonly socket: SocketHandle;
+    readonly keep: Deadline;
     readonly idle: Atomic<boolean>;
     readonly upgraded: Atomic<boolean>;
 
     constructor(socket: owned<SocketHandle>, id: uint64) {
         this.id = id;
         this.socket = move(socket);
+        this.keep = new Deadline();
         this.idle = new Atomic<boolean>(true);
         this.upgraded = new Atomic<boolean>(false);
     }
@@ -103,11 +104,16 @@ export class Registry {
     }
 }
 
-function arm(clock: Deadline, milliseconds: uint32, peer: Shared<Peer>): void {
+function arm(milliseconds: uint32, peer: Shared<Peer>): void {
+    if (milliseconds === 0) {
+        peer.value.keep.stop();
+        return;
+    }
+    if (peer.value.keep.renew(milliseconds)) return;
     const owner = peer.weak();
-    clock.set(milliseconds, move((): void => {
+    peer.value.keep.set(milliseconds, move((): void => {
         const live = owner.upgrade();
-        if (live !== null) live.value.socket.close();
+        if (live !== null && live.value.idle.load()) live.value.socket.close();
     }));
 }
 
@@ -122,9 +128,11 @@ function limit(clock: Deadline, milliseconds: uint32, state: Shared<Exchange>): 
 }
 
 function idleTimer(exchange: Exchange, peer: Shared<Peer>, registry: Registry): void {
+    const delay = registry.timeout.load();
+    if (delay === 0) return;
     const owner = peer.weak();
     const listeners = copy(registry.timeouts);
-    exchange.idle.set(registry.timeout.load(), move((): void => {
+    exchange.idle.set(delay, move((): void => {
         const live = owner.upgrade();
         if (live === null) return;
         const snapshot = listeners.snapshot();
@@ -139,34 +147,37 @@ async function receive(
     registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, state: owned<Shared<Exchange>>,
     previous: owned<uint8[]>, subsequent: boolean
 ): Task<Shared<Input> | null> {
-    const wire = copy(peer.value.socket.wire().value.connection);
+    const wire = peer.value.socket.wire();
     let decoder = new Decoder(false, "", registry.value.fields.load());
     const header = new Deadline();
-    const keep = new Deadline();
     if (subsequent && previous.count === 0) {
-        arm(keep, registry.value.keepAlive.load(), peer);
-        const bytes = await wire.read(16384);
-        keep.stop();
+        arm(registry.value.keepAlive.load(), peer);
+        const bytes = await wire.value.connection.read(16384);
         if (bytes === null) return null;
         previous = move(bytes);
     }
-    limit(header, registry.value.headers.load(), state);
-    limit(state.value.request, registry.value.request.load(), state);
+    if (subsequent) peer.value.idle.store(false);
+    let armed = false;
     idleTimer(state.value, peer, registry.value);
     if (previous.count > 0) decoder.put(move(previous));
     while (true) {
         const head = decoder.head();
         if (head !== null) {
-            header.stop();
+            if (armed) header.stop();
+            else if (!decoder.done()) limit(state.value.request, registry.value.request.load(), state);
             peer.value.idle.store(false);
-            const format = new Format(head.headers);
-            state.value.persistent.store(!format.close && (head.version === "HTTP/1.1" || format.keep));
+            state.value.persistent.store(!head.format.close && (head.version === "HTTP/1.1" || head.format.keep));
             const input = new Shared<Input>(new Input(move(state), move(head), move(decoder)));
             input.value.finish();
             return move(input);
         }
+        if (!armed) {
+            limit(header, registry.value.headers.load(), state);
+            limit(state.value.request, registry.value.request.load(), state);
+            armed = true;
+        }
         const next = await interruptible<uint8[] | null>(
-            wire.read(16384), copy(state.value.changed), copy(state.value.expired)
+            wire.value.connection.read(16384), copy(state.value.changed), copy(state.value.expired)
         );
         if (next === null) return null;
         state.value.idle.touch();
@@ -234,39 +245,39 @@ function upgrade(
     pending.close();
 }
 
-async function handle(
-    registry: owned<Shared<Registry>>, input: owned<Shared<Input>>, output: owned<Shared<Writer>>, expect: string | null
-): Task<void> {
+function handle(
+    registry: Registry, input: Shared<Input>, output: owned<Shared<Writer>>, expect: string | null
+): Task<void> | null {
     if (expect !== null) {
         if (expect.lower() === "100-continue") {
-            if (registry.value.continues.snapshot().count > 0) {
-                dispatch(registry.value.continues, input, output, registry.value.errors);
-                return;
+            if (registry.continues.snapshot().count > 0) {
+                dispatch(registry.continues, input, output, registry.errors);
+                return null;
             }
             inform(output, 100, new Headers());
         } else {
-            if (registry.value.expectations.snapshot().count > 0) {
-                dispatch(registry.value.expectations, input, output, registry.value.errors);
+            if (registry.expectations.snapshot().count > 0) {
+                dispatch(registry.expectations, input, output, registry.errors);
             } else {
                 output.value.status(417);
-                await write(move(output), [], true);
+                return write(move(output), [], true);
             }
-            return;
+            return null;
         }
     }
-    dispatch(registry.value.requests, input, output, registry.value.errors);
+    dispatch(registry.requests, input, output, registry.errors);
+    return null;
 }
 
 async function serve(
     registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, input: owned<Shared<Input>>
 ): Task<void> {
-    const fields = headersOf(input.value.head.headers);
     const method = input.value.head.method;
     const version = input.value.head.version;
     const exchange = copy(input.value.exchange);
     const settings = new Reply(version, registry.value.keepAlive.load());
     const output = new Shared<Writer>(new Writer(copy(exchange), method, "", new Headers(), move(settings)));
-    if (version === "HTTP/1.1" && !fields.has("host")) {
+    if (version === "HTTP/1.1" && !input.value.head.format.host) {
         exchange.value.persistent.store(false);
         output.value.status(400);
         await write(move(output), [], true);
@@ -278,16 +289,17 @@ async function serve(
         else upgrade(list, peer, input, registry.value.errors);
         return;
     }
-    if (fields.has("upgrade") && registry.value.upgrades.snapshot().count > 0) {
-        const format = new Format(input.value.head.headers);
-        if (format.upgrade) {
-            upgrade(registry.value.upgrades, peer, input, registry.value.errors);
-            return;
-        }
+    if (input.value.head.format.offered && input.value.head.format.upgrade &&
+        registry.value.upgrades.snapshot().count > 0) {
+        upgrade(registry.value.upgrades, peer, input, registry.value.errors);
+        return;
     }
-    const expect = version === "HTTP/1.0" ? null : fields.get("expect");
-    await handle(copy(registry), copy(input), move(output), expect);
-    await waitForOutput(copy(input), copy(peer), copy(registry));
+    const expect = version === "HTTP/1.0" ? null : input.value.head.format.expect;
+    const rejection = handle(registry.value, input, move(output), expect);
+    if (rejection !== null) await move(rejection);
+    if (!exchange.value.closed.load() && !exchange.value.ended.load()) {
+        await waitForOutput(copy(input), copy(peer), copy(registry));
+    }
     if (exchange.value.closed.load() || !exchange.value.persistent.load()) return;
     if (!input.value.done()) {
         const message = new IncomingMessage(new IncomingMessageHandle(copy(input)));
@@ -332,10 +344,9 @@ async function waitForOutput(
     if (exchange.value.ended.load() && exchange.value.persistent.load() &&
         ahead !== null && !registry.value.closing.load()) {
         peer.value.idle.store(true);
-        const keep = new Deadline();
-        arm(keep, registry.value.keepAlive.load(), peer);
+        arm(registry.value.keepAlive.load(), peer);
         await move(ahead);
-        keep.stop();
+        peer.value.idle.store(false);
     }
 }
 
@@ -371,8 +382,8 @@ async function conversations(registry: owned<Shared<Registry>>, peer: owned<Shar
     let count: uint32 = 0;
     while (!registry.value.closing.load()) {
         peer.value.idle.store(true);
-        const wire = copy(peer.value.socket.wire().value.connection);
-        const state = new Shared<Exchange>(new Exchange(null, copy(wire)));
+        const wire = peer.value.socket.wire();
+        const state = new Shared<Exchange>(new Exchange(null, copy(wire.value.connection)));
         let input: Shared<Input> | null = null;
         try {
             input = await receive(copy(registry), copy(peer), copy(state), move(pending), count > 0);
@@ -392,7 +403,7 @@ async function conversations(registry: owned<Shared<Registry>>, peer: owned<Shar
             return;
         }
         if (!state.value.persistent.load()) {
-            if (!wire.closed()) await wire.close();
+            if (!wire.value.connection.closed()) await wire.value.connection.close();
             return;
         }
         if (input === null || !input.value.done() || !state.value.ended.load()) return;

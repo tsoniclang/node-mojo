@@ -1,9 +1,8 @@
 import type { ReadableSource, StreamCompletion } from "../stream/contracts";
 import { valuesOf } from "../stream/values";
 import { EventSubscription } from "../events";
-import { emitError } from "../events/transport";
 import { Headers } from "./headers";
-import { IncomingMessageHandle, Input, headersOf, premature, setIdle } from "./handles";
+import { IncomingMessageHandle, Input, headersOf, report, premature, setIdle } from "./handles";
 
 async function read(input: owned<Shared<Input>>): Task<uint8[] | null> {
     const number = input.value.readers.join();
@@ -30,7 +29,7 @@ async function read(input: owned<Shared<Input>>): Task<uint8[] | null> {
         const exchange = copy(input.value.exchange);
         if (exchange.value.lease === null && error.message.startsWith("HPE_")) exchange.value.reject(error);
         else input.value.abort();
-        emitError(input.value.errors, error);
+        report(input.value.errors, error);
         throw move(error);
     } finally {
         input.value.readers.leave(number);
@@ -79,19 +78,19 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
     setTimeout(milliseconds: uint32): void { setIdle(this.handle.input.value.exchange, milliseconds); }
 
     onAborted(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.handle.input.value.aborted.add(move(handler));
+        return this.handle.input.value.aborted.active().add(move(handler));
     }
 
     onTimeout(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.handle.input.value.exchange.value.timeout.add(move(handler));
+        return this.handle.input.value.exchange.value.timeout.active().add(move(handler));
     }
 
     onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        return this.handle.input.value.errors.add(move(handler));
+        return this.handle.input.value.errors.active().add(move(handler));
     }
 
     onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.handle.input.value.closed.add(move(handler));
+        return this.handle.input.value.closed.active().add(move(handler));
     }
 
     values(): AsyncSequence<uint8[]> { return valuesOf(new IncomingMessage(copy(this.handle))); }

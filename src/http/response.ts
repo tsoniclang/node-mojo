@@ -30,11 +30,11 @@ export class ServerResponse implements WritableSink, StreamCompletion {
     close(): void { this.handle.writer.value.exchange.value.end(false, false); }
 
     onFinish(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.handle.writer.value.exchange.value.finish.add(move(handler));
+        return this.handle.writer.value.exchange.value.finish.active().add(move(handler));
     }
 
     onTimeout(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.handle.writer.value.exchange.value.timeout.add(move(handler));
+        return this.handle.writer.value.exchange.value.timeout.active().add(move(handler));
     }
 
     setHeader(name: string, value: string): void { this.handle.writer.value.set(name, value); }
@@ -55,10 +55,10 @@ export class ServerResponse implements WritableSink, StreamCompletion {
     setTimeout(milliseconds: uint32): void { setIdle(this.handle.writer.value.exchange, milliseconds); }
 
     onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        return this.handle.writer.value.exchange.value.errors.add(move(handler));
+        return this.handle.writer.value.exchange.value.errors.active().add(move(handler));
     }
     onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.handle.writer.value.exchange.value.close.add(move(handler));
+        return this.handle.writer.value.exchange.value.close.active().add(move(handler));
     }
 
     finished(): Task<void> { return finished(copy(this.handle.writer.value.exchange)); }

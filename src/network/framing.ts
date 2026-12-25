@@ -45,7 +45,9 @@ export class Decoder {
         this.offset = 0;
         this.cr = false;
         this.used = 0;
-        this.line = [];
+        let line: uint8[] = [];
+        line.reserve(64);
+        this.line = move(line);
         this.start = "";
         this.entries = [];
         this.remaining = 0;
@@ -105,8 +107,7 @@ export class Decoder {
         this.entries.add(field(line, this.state === trailing));
     }
 
-    private choose(this: mut<Decoder>, head: Head): void {
-        const format = new Format(head.headers);
+    private choose(this: mut<Decoder>, head: Head, format: Format): void {
         if (format.transfer && head.version === "HTTP/1.0") {
             throw new Error("HPE_INVALID_TRANSFER_ENCODING: No transfer coding on HTTP/1.0");
         }
@@ -147,7 +148,7 @@ export class Decoder {
                     this.state = fields;
                 } else if (line.isEmpty) {
                     const result = new Head(this.start, this.response, replace(this.entries, []));
-                    this.choose(result);
+                    this.choose(result, result.format);
                     return move(result);
                 } else {
                     this.addField(line);

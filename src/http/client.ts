@@ -61,10 +61,10 @@ export class ClientRequest implements WritableSink, StreamCompletion {
     setTimeout(milliseconds: uint32): void { setIdle(this.handle.writer.value.exchange, milliseconds); }
 
     onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        return this.handle.writer.value.exchange.value.errors.add(move(handler));
+        return this.handle.writer.value.exchange.value.errors.active().add(move(handler));
     }
     onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.handle.writer.value.exchange.value.close.add(move(handler));
+        return this.handle.writer.value.exchange.value.close.active().add(move(handler));
     }
 
     finished(): Task<void> { return finished(copy(this.handle.writer.value.exchange)); }

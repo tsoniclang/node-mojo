@@ -231,26 +231,45 @@ def socketWritable(mut loop: Loop, sock: NativeSocket) raises -> Pending[NoneTyp
     return loop.writable(sock.descriptor())
 
 
-def received(var data: List[UInt8], count: Int) -> List[UInt8]:
+struct StreamBuffer(Defaultable, Movable):
+    var data: List[UInt8]
+
+    def __init__(out self):
+        self.data = {}
+
+
+def received(mut data: List[UInt8], count: Int) -> List[UInt8]:
     var short = count * 2 < len(data)
     data.resize(unsafe_uninit_length=count)
     if short:
         var result = List[UInt8](capacity=count)
         result.extend(Span(data))
         return result^
-    return data^
+    var full = List[UInt8]()
+    swap(data, full)
+    return full^
 
 
-def socketRead(sock: NativeSocket, count: UInt32, closing: Bool = False) raises -> Optional[List[UInt8]]:
+def socketRead(
+    mut buffer: StreamBuffer, sock: NativeSocket, count: UInt32, closing: Bool = False
+) raises -> Optional[List[UInt8]]:
     var fd = sock.descriptor()
     if not count:
         raise Error("ERR_OUT_OF_RANGE: Read size must be positive")
-    var data = List[UInt8](capacity=Int(count))
-    data.resize(unsafe_uninit_length=Int(count))
+    if count > 65536:
+        var data = List[UInt8]()
+        return _read(data, fd, Int(count), closing)
+    return _read(buffer.data, fd, Int(count), closing)
+
+
+def _read(mut data: List[UInt8], fd: Int32, count: Int, closing: Bool) raises -> Optional[List[UInt8]]:
+    if data.capacity() != count:
+        data = List[UInt8](capacity=count)
+    data.resize(unsafe_uninit_length=count)
     while True:
         var got = external_call["recv", Int](fd, data.unsafe_ptr(), len(data), Int32(0))
         if got >= 0:
-            return received(data^, got)
+            return received(data, got)
         var saved = errno()
         if saved == _AGAIN:
             return None
@@ -420,7 +439,7 @@ def socketReceive(sock: NativeSocket) raises -> Optional[NativePacket]:
     var count = _receive(fd, bytes, sender)
     if count < 0:
         return None
-    var item = _Packet(NativeAddress(ArcPointer(sender^)), received(bytes^, count))
+    var item = _Packet(NativeAddress(ArcPointer(sender^)), received(bytes, count))
     return NativePacket(ArcPointer(item^))
 
 

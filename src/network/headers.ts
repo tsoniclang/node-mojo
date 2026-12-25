@@ -107,6 +107,7 @@ export class Head {
     readonly status: uint32;
     readonly reason: string;
     readonly headers: Header[];
+    readonly format: Format;
 
     constructor(line: string, response: boolean, fields: owned<Header[]>) {
         const a = line.find(" ");
@@ -124,6 +125,7 @@ export class Head {
         this.reason = response ? last : "";
         if (response) checkStatus(this.status, this.reason, this.version);
         else checkRequest(this.method, this.target, this.version);
+        this.format = new Format(fields);
         this.headers = move(fields);
     }
 }
@@ -223,6 +225,12 @@ export class Format {
     keep: boolean;
     upgrade: boolean;
     close: boolean;
+    host: boolean;
+    offered: boolean;
+    expect: string | null;
+    date: boolean;
+    connection: boolean;
+    keepAlive: boolean;
 
     constructor(fields: Header[]) {
         this.length = null;
@@ -231,6 +239,12 @@ export class Format {
         this.keep = false;
         this.upgrade = false;
         this.close = false;
+        this.host = false;
+        this.offered = false;
+        this.expect = null;
+        this.date = false;
+        this.connection = false;
+        this.keepAlive = false;
         for (const header of fields) {
             const name = header.name.lower();
             if (name === "content-length") {
@@ -238,7 +252,14 @@ export class Format {
                 this.length = contentLength(header.value);
             } else if (name === "transfer-encoding") {
                 this.encodings(header.value);
-            } else if (name === "connection") {
+            } else if (name === "host") this.host = true;
+            else if (name === "upgrade") this.offered = true;
+            else if (name === "expect") {
+                this.expect = this.expect === null ? header.value : (this.expect ?? "") + ", " + header.value;
+            } else if (name === "date") this.date = true;
+            else if (name === "keep-alive") this.keepAlive = true;
+            else if (name === "connection") {
+                this.connection = true;
                 for (const part of header.value.lower().split(",")) {
                     const item = trimOWS(part);
                     if (item === "keep-alive") this.keep = true;

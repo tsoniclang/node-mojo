@@ -54,7 +54,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "e68e6e162d95156f45547d79c208fbbdac899473",
+    "commit": "930a7a6ac7726886b6556240cff57409ab1e7d3f",
     "files": [
       "src/events/wake.mojo",
       "src/intl/icu.mojo",

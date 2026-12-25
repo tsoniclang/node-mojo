@@ -30,13 +30,13 @@ export declare function tlsAuthorized(session: NativeSession): boolean;
 export declare function tlsAuthorizationError(session: NativeSession): string;
 export declare function tlsAlpn(session: NativeSession): string;
 
-export class Secure implements Copyable {
+export class Secure {
     readonly socket: NativeSocket;
     readonly session: NativeSession;
     readonly reading: Turns;
     readonly writing: Turns;
     readonly retired: Shared<Atomic<boolean>>;
-    readonly generation: Shared<Atomic<uint64>>;
+    readonly generation: Atomic<uint64>;
 
     constructor(socket: NativeSocket, session: NativeSession, retired: Shared<Atomic<boolean>>) {
         this.retired = copy(retired);
@@ -44,57 +44,57 @@ export class Secure implements Copyable {
         this.session = session;
         this.reading = new Turns();
         this.writing = new Turns();
-        this.generation = new Shared<Atomic<uint64>>(new Atomic<uint64>(0));
+        this.generation = new Atomic<uint64>(0);
     }
 }
 
-export function startSecure(socket: NativeSocket, options: TlsOptions, retired: Shared<Atomic<boolean>>): Secure {
+export function startSecure(socket: NativeSocket, options: TlsOptions, retired: Shared<Atomic<boolean>>): Shared<Secure> {
     const session = tlsSession(options.context, options.selector !== null);
     if (!options.identity.isEmpty) tlsName(session, options.identity, literal(options.identity, 0) !== null, options.sni);
-    return new Secure(socket, session, retired);
+    return new Shared<Secure>(new Secure(socket, session, retired));
 }
 
-async function flush(secure: owned<Secure>): Task<void> {
-    const data = tlsTake(secure.session);
-    if (data.count === 0 || secure.retired.value.load()) return;
-    const ticket = secure.writing.join();
+async function flush(secure: owned<Shared<Secure>>): Task<void> {
+    const data = tlsTake(secure.value.session);
+    if (data.count === 0 || secure.value.retired.value.load()) return;
+    const ticket = secure.value.writing.join();
     let sent = false;
     try {
-        const pending = secure.writing.wait(ticket);
+        const pending = secure.value.writing.wait(ticket);
         if (pending !== null) await move(pending);
-        if (!secure.retired.value.load()) await writeTo(secure.socket, move(data));
+        if (!secure.value.retired.value.load()) await writeTo(secure.value.socket, move(data));
         sent = true;
     } finally {
-        if (!sent) secure.retired.value.store(true);
-        secure.writing.leave(ticket);
+        if (!sent) secure.value.retired.value.store(true);
+        secure.value.writing.leave(ticket);
     }
 }
 
-async function obtain(secure: owned<Secure>, generation: uint64): Task<void> {
-    const ticket = secure.reading.join();
+async function obtain(secure: owned<Shared<Secure>>, generation: uint64): Task<void> {
+    const ticket = secure.value.reading.join();
     try {
-        const pending = secure.reading.wait(ticket);
+        const pending = secure.value.reading.wait(ticket);
         if (pending !== null) await move(pending);
-        if (secure.generation.value.load() !== generation) return;
-        const bytes = await readFrom(secure.socket, 16384);
-        if (bytes === null) tlsFeed(secure.session, []);
-        else tlsFeed(secure.session, bytes);
-        secure.generation.value.store(generation + 1);
+        if (secure.value.generation.load() !== generation) return;
+        const bytes = await readFrom(secure.value.socket, 16384);
+        if (bytes === null) tlsFeed(secure.value.session, []);
+        else tlsFeed(secure.value.session, bytes);
+        secure.value.generation.store(generation + 1);
     } finally {
-        secure.reading.leave(ticket);
+        secure.value.reading.leave(ticket);
     }
 }
 
-async function progress(secure: owned<Secure>, status: int32): Task<void> {
-    const generation = secure.generation.value.load();
+async function progress(secure: owned<Shared<Secure>>, status: int32): Task<void> {
+    const generation = secure.value.generation.load();
     await flush(copy(secure));
     if (status === 2) await obtain(copy(secure), generation);
 }
 
 async function choose(
-    secure: owned<Secure>, options: owned<TlsOptions>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>
+    secure: owned<Shared<Secure>>, options: owned<TlsOptions>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>
 ): Task<void> {
-    const session = secure.session;
+    const session = secure.value.session;
     const selector = copy(options.selector);
     if (selector === null) throw new Error("ERR_TLS_INVALID_STATE: Missing TLS selector");
     const offered = decodeProtocols(tlsOfferedProtocols(session));
@@ -106,17 +106,17 @@ async function choose(
 }
 
 export async function establish(
-    secure: owned<Secure>, options: owned<TlsOptions>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>
+    secure: owned<Shared<Secure>>, options: owned<TlsOptions>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>
 ): Task<void> {
     try {
-        while (!tlsHandshake(secure.session)) {
-            const status = tlsStatus(secure.session);
+        while (!tlsHandshake(secure.value.session)) {
+            const status = tlsStatus(secure.value.session);
             if (status === 11) {
                 try {
                     await choose(copy(secure), copy(options), copy(abort), copy(closed));
                 } catch (error) {
-                    tlsReject(secure.session);
-                    try { tlsHandshake(secure.session); } catch {}
+                    tlsReject(secure.value.session);
+                    try { tlsHandshake(secure.value.session); } catch {}
                     throw move(error);
                 }
             } else {
@@ -130,35 +130,35 @@ export async function establish(
     }
 }
 
-export async function readSecure(secure: owned<Secure>, count: uint32): Task<uint8[] | null> {
+export async function readSecure(secure: owned<Shared<Secure>>, count: uint32): Task<uint8[] | null> {
     while (true) {
-        const data = tlsRead(secure.session, count);
+        const data = tlsRead(secure.value.session, count);
         if (data !== null) {
             await flush(copy(secure));
             if (data.count === 0) return null;
             return move(data);
         }
-        await progress(copy(secure), tlsStatus(secure.session));
+        await progress(copy(secure), tlsStatus(secure.value.session));
     }
 }
 
-export async function writeSecure(secure: owned<Secure>, data: owned<uint8[]>): Task<void> {
+export async function writeSecure(secure: owned<Shared<Secure>>, data: owned<uint8[]>): Task<void> {
     let offset: uint32 = 0;
     while (offset < data.count) {
-        const count = tlsWrite(secure.session, data, offset);
+        const count = tlsWrite(secure.value.session, data, offset);
         offset += count;
-        await progress(copy(secure), tlsStatus(secure.session));
+        await progress(copy(secure), tlsStatus(secure.value.session));
     }
 }
 
-export function notify(secure: Secure): void {
-    tlsShutdown(secure.session);
-    const data = tlsTake(secure.session);
-    writeNow(secure.socket, data, 0);
+export function notify(secure: Shared<Secure>): void {
+    tlsShutdown(secure.value.session);
+    const data = tlsTake(secure.value.session);
+    writeNow(secure.value.socket, data, 0);
 }
 
-export async function closeSecure(secure: owned<Secure>): Task<boolean> {
-    const complete = tlsShutdown(secure.session);
+export async function closeSecure(secure: owned<Shared<Secure>>): Task<boolean> {
+    const complete = tlsShutdown(secure.value.session);
     await flush(copy(secure));
     return complete;
 }

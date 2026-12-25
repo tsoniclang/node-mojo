@@ -14,6 +14,36 @@ export class AgentSlot {
     constructor(value: owned<Shared<Manager>>) { this.value = move(value); }
 }
 
+// Allocate a subscription list only on registration. A delivery never holds the slot lock.
+class Slot<F> {
+    private readonly slot: Mutex<Listeners<F> | null>;
+
+    constructor() { this.slot = new Mutex<Listeners<F> | null>(null); }
+
+    current(): Listeners<F> | null {
+        using guard = this.slot.lock();
+        return copy(guard.value);
+    }
+
+    active(): Listeners<F> {
+        using guard = this.slot.lock();
+        if (guard.value !== null) return copy(guard.value);
+        const list = new Listeners<F>();
+        guard.value = copy(list);
+        return move(list);
+    }
+}
+
+export function fire(slot: Slot<() => void>): void {
+    const list = slot.current();
+    if (list !== null) notify(list);
+}
+
+export function report(slot: Slot<(error: Error) => void>, error: Error): void {
+    const list = slot.current();
+    if (list !== null) emitError(list, error);
+}
+
 export function notify(list: Listeners<() => void>): void {
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() !== 0) entry.value.handler();
@@ -41,10 +71,10 @@ export class Exchange {
     readonly persistent: Atomic<boolean>;
     readonly changed: Waiters;
     readonly failure: Mutex<string | null>;
-    readonly errors: Listeners<(error: Error) => void>;
-    readonly finish: Listeners<() => void>;
-    readonly close: Listeners<() => void>;
-    readonly timeout: Listeners<() => void>;
+    readonly errors: Slot<(error: Error) => void>;
+    readonly finish: Slot<() => void>;
+    readonly close: Slot<() => void>;
+    readonly timeout: Slot<() => void>;
     readonly idle: Deadline;
     readonly request: Deadline;
     readonly deliveries: Deliveries;
@@ -60,10 +90,10 @@ export class Exchange {
         this.persistent = new Atomic<boolean>(true);
         this.changed = new Waiters();
         this.failure = new Mutex<string | null>(null);
-        this.errors = new Listeners<(error: Error) => void>();
-        this.finish = new Listeners<() => void>();
-        this.close = new Listeners<() => void>();
-        this.timeout = new Listeners<() => void>();
+        this.errors = new Slot<(error: Error) => void>();
+        this.finish = new Slot<() => void>();
+        this.close = new Slot<() => void>();
+        this.timeout = new Slot<() => void>();
         this.idle = new Deadline();
         this.request = new Deadline();
         this.deliveries = new Deliveries();
@@ -104,7 +134,7 @@ export class Exchange {
         }
         this.changed.wake();
         this.deliveries.close();
-        notify(this.close);
+        fire(this.close);
     }
 
     reject(error: Error): void {
@@ -124,7 +154,7 @@ export class Exchange {
             if (guard.value !== null) return;
             guard.value = copy(error.message);
         }
-        try { emitError(this.errors, error); }
+        try { report(this.errors, error); }
         finally { this.end(false, false); }
     }
 
@@ -141,7 +171,7 @@ export function setIdle(exchange: Shared<Exchange>, delay: uint32): void {
     const owner = exchange.weak();
     exchange.value.idle.set(delay, move((): void => {
         const live = owner.upgrade();
-        if (live !== null && !live.value.closed.load()) notify(live.value.timeout);
+        if (live !== null && !live.value.closed.load()) fire(live.value.timeout);
     }));
 }
 
@@ -151,9 +181,9 @@ export class Input {
     readonly body: Mutex<Decoder>;
     readonly text: Mutex<StringDecoder>;
     readonly readers: Turns;
-    readonly aborted: Listeners<() => void>;
-    readonly closed: Listeners<() => void>;
-    readonly errors: Listeners<(error: Error) => void>;
+    readonly aborted: Slot<() => void>;
+    readonly closed: Slot<() => void>;
+    readonly errors: Slot<(error: Error) => void>;
 
     constructor(exchange: owned<Shared<Exchange>>, head: owned<Head>, body: owned<Decoder>) {
         this.exchange = move(exchange);
@@ -161,9 +191,9 @@ export class Input {
         this.body = new Mutex<Decoder>(move(body));
         this.text = new Mutex<StringDecoder>(new StringDecoder());
         this.readers = new Turns();
-        this.aborted = new Listeners<() => void>();
-        this.closed = new Listeners<() => void>();
-        this.errors = new Listeners<(error: Error) => void>();
+        this.aborted = new Slot<() => void>();
+        this.closed = new Slot<() => void>();
+        this.errors = new Slot<(error: Error) => void>();
     }
 
     rest(): uint8[] {
@@ -193,14 +223,14 @@ export class Input {
         if (this.exchange.value.lease !== null && !this.reusable()) this.exchange.value.persistent.store(false);
         this.exchange.value.changed.wake();
         this.exchange.value.complete();
-        notify(this.closed);
+        fire(this.closed);
     }
 
     abort(): void {
         if (this.done() || this.exchange.value.closed.load()) return;
         this.exchange.value.end(false, false);
-        notify(this.aborted);
-        notify(this.closed);
+        fire(this.aborted);
+        fire(this.closed);
     }
 }
 

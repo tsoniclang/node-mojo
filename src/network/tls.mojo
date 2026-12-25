@@ -354,7 +354,7 @@ def tlsRead(session: NativeSession, size: UInt32) raises -> Optional[List[UInt8]
         state.classify(result)
         if state.status != 6:
             return None
-    return received(data^, read)
+    return received(data, read)
 
 
 def tlsWrite(session: NativeSession, data: Span[UInt8, _], offset: UInt32) raises -> UInt32:

@@ -1,10 +1,10 @@
 import { Header } from "../network/headers";
 import { setImmediate } from "../timers";
 import { httpDate } from "./clock";
-import { Payload, answer, outgoing } from "../network/write";
+import { Payload, Reply as Defaults, answer, outgoing } from "../network/write";
 import { Turns } from "../network/turns";
 import { acquire } from "./agent";
-import { Exchange, notify, premature } from "./handles";
+import { Exchange, fire, premature } from "./handles";
 import { Headers, validateHeaderNameStrict } from "./headers";
 import { reason } from "./tables";
 
@@ -180,19 +180,14 @@ export class Writer {
         return this.reply !== null && (this.method === "HEAD" || code === 204 || code === 304);
     }
 
-    private defaults(packet: mut<Packet>, reply: Reply, stream: boolean): void {
-        if (!packet.fields.has("Date")) packet.fields.set("Date", httpDate());
+    private response(
+        packet: mut<Packet>, reply: Reply, stream: boolean, length: uint32 | null
+    ): Defaults {
         if (reply.legacy) {
             packet.fields.remove("Transfer-Encoding");
-            if (stream && !packet.fields.has("Content-Length")) this.exchange.value.persistent.store(false);
+            if (stream && length === null && !packet.fields.has("Content-Length")) this.exchange.value.persistent.store(false);
         }
-        if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
-        else if (!packet.fields.has("Connection")) {
-            packet.fields.set("Connection", "keep-alive");
-            if (reply.timeout > 0 && !packet.fields.has("Keep-Alive")) {
-                packet.fields.set("Keep-Alive", `timeout=${reply.timeout / 1000}`);
-            }
-        }
+        return new Defaults(reply.legacy, httpDate(), this.exchange.value.persistent.load(), reply.timeout, length);
     }
 
     private start(packet: mut<Packet>, final: boolean, count: uint32, omit: boolean): uint8[] {
@@ -202,14 +197,17 @@ export class Writer {
         }
         const stream = !omit && (!client || !final || count > 0 || this.method === "POST" ||
             this.method === "PUT" || this.method === "PATCH");
-        if (stream && final && !packet.fields.has("Content-Length") && !packet.fields.has("Transfer-Encoding")) {
-            packet.fields.set("Content-Length", `${count}`);
+        let defaults: Defaults | null = null;
+        if (this.reply !== null) defaults = this.response(packet, this.reply, stream, stream && final ? count : null);
+        else {
+            if (stream && final && !packet.fields.has("Content-Length") && !packet.fields.has("Transfer-Encoding")) {
+                packet.fields.set("Content-Length", `${count}`);
+            }
+            if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
         }
-        if (this.reply !== null) this.defaults(packet, this.reply, stream);
-        else if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
         const headers = fields(packet.fields);
-        const output = this.reply === null ? outgoing(this.method, this.target, move(headers), stream)
-            : answer(packet.code, reason(packet.code) ?? "unknown", move(headers), stream, this.reply.legacy);
+        const output = defaults === null ? outgoing(this.method, this.target, move(headers), stream)
+            : answer(packet.code, reason(packet.code) ?? "unknown", move(headers), stream, defaults);
         if (!output.persistent) this.exchange.value.persistent.store(false);
         packet.payload = new Payload(output.chunked, output.length);
         packet.sent = true;
@@ -270,7 +268,7 @@ async function send(writer: owned<Shared<Writer>>, pending: owned<Batch>): Task<
         if (final) {
             exchange.value.ended.store(true);
             exchange.value.changed.wake();
-            notify(exchange.value.finish);
+            fire(exchange.value.finish);
             exchange.value.complete();
         }
     } catch (error) {
@@ -303,7 +301,7 @@ export function deferHead(writer: Shared<Writer>): void {
 }
 
 export function inform(writer: Shared<Writer>, code: uint32, headers: Headers): void {
-    const { head } = answer(code, reason(code) ?? "unknown", fields(headers), false, false);
+    const { head } = answer(code, reason(code) ?? "unknown", fields(headers), false, new Defaults(false, null, true, 0, null));
     let batch = new Batch(false);
     batch.head = move(head);
     enqueue(writer, move(batch));
