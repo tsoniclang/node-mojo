@@ -21,7 +21,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | `realpathSync` | `realpath` resolves parent links and gives an absolute path |
 | `renameSync`, `symlinkSync`, `unlinkSync` | `rename` reports EXDEV across volumes. Use `symlink` and `unlink` directly and report a missing path at unlink. |
 | `accessSync`, `chmodSync`, `linkSync`, `readlinkSync`, `rmdirSync`, `truncateSync` | Use the corresponding Linux operation after validating mode or length. Readlink grows its buffer only on a full read. |
-| `chownSync`, `lchownSync`, `utimesSync`, `lutimesSync` | Preserve the follow-link choice for ownership changes and `utimensat`. Reject nonfinite times. |
+| `chownSync`, `lchownSync`, `utimesSync`, `lutimesSync` | Preserve the follow-link choice for ownership changes and `utimensat`. Reject nonfinite times. A negative value selects the current wall clock in whole milliseconds. Read CLOCK_REALTIME once if either input is negative. |
 | `statfsSync` | One statfs call, with the exact counts in the shared StatFs snapshot. |
 | `readdirEntriesSync`, `opendirSync` | Use the same directory traversal and keep entry names and kinds. Resolve an unknown kind by a relative stat. Close the directory on failure, exhaustion and early exit. Recursive results retain their relative paths. |
 | `cpSync` | Honor recursion, symlink, timestamp and overwrite options. Reject conflicting link policies before copying. |

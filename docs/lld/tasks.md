@@ -33,3 +33,15 @@ byte lists and ordinary scalar fields cross threads. Move an owned input
 once. A worker holds no program loan, calls no program code and never uses
 a loop. A cancelled wait releases any late result, including an opened
 descriptor. Tests separate the call from awaiting a failure.
+
+## Directory entries
+
+One pool job reads a directory with the synchronous `directoryKinds`
+primitive. A private native `DirectoryPage` in `fs/promises` owns the
+parallel name and kind lists until the caller takes them. Its two
+mutating methods exchange the owned list with an empty list. These
+moves use no system call, keep no input and cannot fail. Each page
+belongs to one thread at a time and can be moved between threads.
+The worker closes the directory before publishing a result. A
+cancelled iteration drops all unused data and leaves no descriptor
+open. The caller makes a `Dirent` for each name and kind in order.
