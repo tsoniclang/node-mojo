@@ -85,7 +85,11 @@ lookups with call-local scratch storage. Missing names and user ids give
 `ERR_UNKNOWN_CREDENTIAL`. Resolve every name before changing groups.
 Run process credential and mask changes only on the program thread.
 Read the mask from `/proc/self/status` so a query never changes it.
-Translate only the documented signals. Linux lacks `SIGBREAK`.
+The shared `isKnownSignal` in `process/values.ts` validates signal names.
+Read their numbers from the same table as `node:os`. Linux lacks `SIGBREAK`.
+The Linux program query tests compare ids and groups with Node. They check
+the process directory, a live environment, titles, memory limits, mask
+round trips, invalid signal names and account lookup failure.
 
 The executable path resolves `/proc/self/exe`. The title begins with
 the first program argument. A title update sets the Linux thread name
