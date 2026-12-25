@@ -17,6 +17,7 @@
         "fs/walk",
         "http/agent",
         "http/client",
+        "http/clock",
         "http/deadline",
         "http/handles",
         "http/headers",

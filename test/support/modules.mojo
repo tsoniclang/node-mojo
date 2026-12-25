@@ -50,6 +50,7 @@ def check_web(mut loop: rt_loop.Loop) raises:
     web_console.nativeAssert(state, True)
     _ = web_system_write.write_all(1, "".as_bytes())
     _ = web_date.nativeNow()
+    _ = web_text_clock.utc_text(0)
     _ = web_fetch_blob.storeBytes("a".as_bytes(), "")
     var services = web_intl_icu.Services()
     var common = web_intl_icu.common(services)
@@ -97,10 +98,31 @@ def check_web(mut loop: rt_loop.Loop) raises:
     _ = web_url_host.nativeDomainToAscii(domains, common, "example.com")
 
 
-def check_node(mut loop: rt_loop.Loop) raises:
+def check_node_network(mut loop: rt_loop.Loop) raises:
+    var cache = node_http_clock.DateCache()
+    if not node_http_clock.httpDate(cache) or not node_text_clock.utc_text(0):
+        raise Error("HTTP date")
     var agents = node_http_pool.Globals()
     var agent = node_http_pool.globalPool(agents, False)
     node_network_pool.clearIdle(loop, node_http_pool.idlePool(agent))
+    _ = node_network_address.numericAddress("127.0.0.1", 0, 0)
+    var context = node_network_context.tlsContext(False, False, True, 0x303, 0x304)
+    _ = node_network_openssl.OpenSSL()
+    _ = node_network_selection.Hello(False, [])
+    var sock = node_network_socket.socketOpen(4, False)
+    node_network_socket.socketClose(loop, sock)
+    _ = node_network_tls.tlsSession(context, False)
+    _ = node_tls_handles.prepared(node_tls_handles.SecureContext(context))
+    if not node_tls.nativeCiphers():
+        raise Error("Missing TLS ciphers")
+    if node_tls_peer._quoted("subject") != '\"subject\"':
+        raise Error("TLS name encoding")
+    var network_defaults = node_net_options.Defaults()
+    _ = node_net_options.defaultFamily(network_defaults)
+
+
+def check_node(mut loop: rt_loop.Loop) raises:
+    check_node_network(loop)
     _ = node._linux()
     _ = node_buffer.maxLengthNative()
     _ = node_system_write.write_all(1, "".as_bytes())
@@ -119,20 +141,6 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node_fs_tree.parent_of("a/b")
     var services = node_intl_icu.Services()
     var common = node_intl_icu.common(services)
-    _ = node_network_address.numericAddress("127.0.0.1", 0, 0)
-    var context = node_network_context.tlsContext(False, False, True, 0x303, 0x304)
-    _ = node_network_openssl.OpenSSL()
-    _ = node_network_selection.Hello(False, [])
-    var sock = node_network_socket.socketOpen(4, False)
-    node_network_socket.socketClose(loop, sock)
-    _ = node_network_tls.tlsSession(context, False)
-    _ = node_tls_handles.prepared(node_tls_handles.SecureContext(context))
-    if not node_tls.nativeCiphers():
-        raise Error("Missing TLS ciphers")
-    if node_tls_peer._quoted("subject") != '\"subject\"':
-        raise Error("TLS name encoding")
-    var network_defaults = node_net_options.Defaults()
-    _ = node_net_options.defaultFamily(network_defaults)
     _ = node_os.totalMemory()
     _ = node_process.processNumber()
     _ = node_process_account.username(0)

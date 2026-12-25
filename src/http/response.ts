@@ -2,7 +2,7 @@ import { EventSubscription } from "../events";
 import type { WritableSink, StreamCompletion } from "../stream/contracts";
 import { Headers } from "./headers";
 import { finished, setIdle } from "./handles";
-import { Writer, write, flush, inform } from "./outgoing";
+import { Writer, write, flush, inform, deferHead } from "./outgoing";
 
 export class ServerResponseHandle {
     readonly writer: Shared<Writer>;
@@ -21,7 +21,7 @@ export class ServerResponse implements WritableSink, StreamCompletion {
 
     writeHead(statusCode: uint32, headers: Headers): void {
         this.handle.writer.value.head(statusCode, headers);
-        this.flushHeaders();
+        deferHead(this.handle.writer);
     }
 
     writeHead(statusCode: uint32): void { this.writeHead(statusCode, new Headers()); }

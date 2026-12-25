@@ -122,7 +122,7 @@ export function build(
     }
     const lease = new Shared<Lease>(new Lease(move(pool), move(peer)));
     const state = new Shared<Exchange>(new Exchange(move(lease), null));
-    const writer = new Shared<Writer>(new Writer(copy(state), method, path.isEmpty ? "/" : path, move(headers)));
+    const writer = new Shared<Writer>(new Writer(copy(state), method, path.isEmpty ? "/" : path, move(headers), null));
     const client = new ClientRequest(new ClientRequestHandle(move(writer)));
     if (options.timeout !== null) client.setTimeout(options.timeout);
     return move(client);

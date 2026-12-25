@@ -27,7 +27,9 @@ async function read(input: owned<Shared<Input>>): Task<uint8[] | null> {
             else guard.value.put(move(bytes));
         }
     } catch (error) {
-        input.value.abort();
+        const exchange = copy(input.value.exchange);
+        if (exchange.value.lease === null && error.message.startsWith("HPE_")) exchange.value.reject(error);
+        else input.value.abort();
         emitError(input.value.errors, error);
         throw move(error);
     } finally {

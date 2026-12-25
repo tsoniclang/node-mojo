@@ -2,14 +2,16 @@ import { Deliveries, Entry, Listeners, emitError } from "../events/transport";
 import { SocketHandle } from "../net/socket";
 import { Decoder } from "../network/framing";
 import { Format } from "../network/headers";
+import { interruptible } from "../network/turns";
 import type { Duplex } from "../stream";
 import { Deadline } from "./deadline";
 import { Exchange, Input, IncomingMessageHandle, headersOf } from "./handles";
 import { Headers } from "./headers";
 import { IncomingMessage } from "./incoming";
-import { Writer, write, inform } from "./outgoing";
+import { Writer, Reply, write, inform } from "./outgoing";
 import { ServerResponse, ServerResponseHandle } from "./response";
 import { ServerOptions } from "./options";
+import { reason } from "./tables";
 import { asDuplex } from "./upgrade";
 
 type Request = (request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>;
@@ -109,6 +111,16 @@ function arm(clock: Deadline, milliseconds: uint32, peer: Shared<Peer>): void {
     }));
 }
 
+function limit(clock: Deadline, milliseconds: uint32, state: Shared<Exchange>): void {
+    const owner = state.weak();
+    clock.set(milliseconds, move((): void => {
+        const live = owner.upgrade();
+        if (live === null || live.value.closed.load()) return;
+        live.value.expired.value.store(true);
+        live.value.reject(new Error("ERR_HTTP_REQUEST_TIMEOUT: Request timeout"));
+    }));
+}
+
 function idleTimer(exchange: Exchange, peer: Shared<Peer>, registry: Registry): void {
     const owner = peer.weak();
     const listeners = copy(registry.timeouts);
@@ -124,10 +136,10 @@ function idleTimer(exchange: Exchange, peer: Shared<Peer>, registry: Registry): 
 }
 
 async function receive(
-    registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, previous: owned<uint8[]>, subsequent: boolean
+    registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, state: owned<Shared<Exchange>>,
+    previous: owned<uint8[]>, subsequent: boolean
 ): Task<Shared<Input> | null> {
     const wire = copy(peer.value.socket.wire().value.connection);
-    const state = new Shared<Exchange>(new Exchange(null, copy(wire)));
     let decoder = new Decoder(false, "", registry.value.fields.load());
     const header = new Deadline();
     const keep = new Deadline();
@@ -138,8 +150,8 @@ async function receive(
         if (bytes === null) return null;
         previous = move(bytes);
     }
-    arm(header, registry.value.headers.load(), peer);
-    arm(state.value.request, registry.value.request.load(), peer);
+    limit(header, registry.value.headers.load(), state);
+    limit(state.value.request, registry.value.request.load(), state);
     idleTimer(state.value, peer, registry.value);
     if (previous.count > 0) decoder.put(move(previous));
     while (true) {
@@ -153,7 +165,9 @@ async function receive(
             input.value.finish();
             return move(input);
         }
-        const next = await wire.read(16384);
+        const next = await interruptible<uint8[] | null>(
+            wire.read(16384), copy(state.value.changed), copy(state.value.expired)
+        );
         if (next === null) return null;
         state.value.idle.touch();
         decoder.put(move(next));
@@ -163,8 +177,7 @@ async function receive(
 type Errors = Listeners<(error: Error) => void>;
 
 async function invoke(
-    entry: owned<Shared<Entry<Request>>>, input: owned<Shared<Input>>, output: owned<Shared<Writer>>,
-    active: owned<Shared<Atomic<uint32>>>, errors: owned<Errors>
+    entry: owned<Shared<Entry<Request>>>, input: owned<Shared<Input>>, output: owned<Shared<Writer>>, errors: owned<Errors>
 ): Task<void> {
     const exchange = copy(input.value.exchange);
     try {
@@ -173,36 +186,25 @@ async function invoke(
         await entry.value.handler(move(request), move(response));
     } catch (error) {
         emitError(errors, error);
-        if (exchange.value.closed.load()) return;
+        if (exchange.value.closed.load() || exchange.value.ended.load()) return;
+        exchange.value.persistent.store(false);
         if (!output.value.sent()) {
-            exchange.value.persistent.store(false);
-            output.value.status(500);
+            output.value.failed();
             await write(move(output), [], true);
         }
-        exchange.value.end(false, false);
-    } finally {
-        active.value.store(active.value.load() - 1);
-        exchange.value.changed.wake();
+        exchange.value.end(false, true);
     }
 }
 
-async function dispatch(
-    list: owned<Listeners<Request>>, input: owned<Shared<Input>>, output: owned<Shared<Writer>>, errors: owned<Errors>
-): Task<void> {
-    const active = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+function dispatch(list: Listeners<Request>, input: Shared<Input>, output: Shared<Writer>, errors: Errors): void {
     const pending = new Deliveries();
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() === 0) continue;
-        active.value.store(active.value.load() + 1);
-        const task = invoke(copy(entry), copy(input), copy(output), copy(active), copy(errors));
+        const task = invoke(copy(entry), copy(input), copy(output), copy(errors));
         const failed = copy(errors);
         pending.start(move(task), move((error: Error): void => { emitError(failed, error); }));
     }
     pending.close();
-    const exchange = copy(input.value.exchange);
-    while (active.value.load() !== 0 && !exchange.value.closed.load() && !exchange.value.ended.load()) {
-        await exchange.value.changed.next();
-    }
 }
 
 function upgrade(
@@ -238,13 +240,13 @@ async function handle(
     if (expect !== null) {
         if (expect.lower() === "100-continue") {
             if (registry.value.continues.snapshot().count > 0) {
-                await dispatch(copy(registry.value.continues), move(input), move(output), copy(registry.value.errors));
+                dispatch(registry.value.continues, input, output, registry.value.errors);
                 return;
             }
             inform(output, 100, new Headers());
         } else {
             if (registry.value.expectations.snapshot().count > 0) {
-                await dispatch(copy(registry.value.expectations), move(input), move(output), copy(registry.value.errors));
+                dispatch(registry.value.expectations, input, output, registry.value.errors);
             } else {
                 output.value.status(417);
                 await write(move(output), [], true);
@@ -252,7 +254,7 @@ async function handle(
             return;
         }
     }
-    await dispatch(copy(registry.value.requests), move(input), move(output), copy(registry.value.errors));
+    dispatch(registry.value.requests, input, output, registry.value.errors);
 }
 
 async function serve(
@@ -260,24 +262,36 @@ async function serve(
 ): Task<void> {
     const fields = headersOf(input.value.head.headers);
     const method = input.value.head.method;
-    if (method === "CONNECT" || fields.has("upgrade")) {
-        const list = method === "CONNECT" ? copy(registry.value.tunnels) : copy(registry.value.upgrades);
-        upgrade(list, peer, input, registry.value.errors);
+    const version = input.value.head.version;
+    const exchange = copy(input.value.exchange);
+    const settings = new Reply(version, registry.value.keepAlive.load());
+    const output = new Shared<Writer>(new Writer(copy(exchange), method, "", new Headers(), move(settings)));
+    if (version === "HTTP/1.1" && !fields.has("host")) {
+        exchange.value.persistent.store(false);
+        output.value.status(400);
+        await write(move(output), [], true);
         return;
     }
-    const exchange = copy(input.value.exchange);
-    const output = new Shared<Writer>(new Writer(copy(exchange), method, "", new Headers()));
-    try {
-        await handle(copy(registry), copy(input), copy(output), fields.get("expect"));
-        if (exchange.value.closed.load()) return;
-        if (!input.value.done()) {
-            const message = new IncomingMessage(new IncomingMessageHandle(copy(input)));
-            while (await message.read() !== null) {}
+    if (method === "CONNECT") {
+        const list = copy(registry.value.tunnels);
+        if (list.snapshot().count === 0) exchange.value.end(false, false);
+        else upgrade(list, peer, input, registry.value.errors);
+        return;
+    }
+    if (fields.has("upgrade") && registry.value.upgrades.snapshot().count > 0) {
+        const format = new Format(input.value.head.headers);
+        if (format.upgrade) {
+            upgrade(registry.value.upgrades, peer, input, registry.value.errors);
+            return;
         }
-    } catch (error) {
-        if (exchange.value.closed.load() && !exchange.value.ended.load()) return;
-        emitError(registry.value.errors, error);
-        peer.value.socket.close();
+    }
+    const expect = version === "HTTP/1.0" ? null : fields.get("expect");
+    await handle(copy(registry), copy(input), move(output), expect);
+    await waitForOutput(copy(input), copy(peer), copy(registry));
+    if (exchange.value.closed.load() || !exchange.value.persistent.load()) return;
+    if (!input.value.done()) {
+        const message = new IncomingMessage(new IncomingMessageHandle(copy(input)));
+        while (await message.read() !== null) {}
     }
 }
 
@@ -287,6 +301,7 @@ async function readAhead(input: owned<Shared<Input>>): Task<void> {
     try {
         const ahead = await wire.read(16384);
         if (ahead === null) {
+            input.value.exchange.value.persistent.store(false);
             input.value.exchange.value.end(false, false);
             return;
         }
@@ -297,18 +312,58 @@ async function readAhead(input: owned<Shared<Input>>): Task<void> {
     }
 }
 
-async function waitForOutput(input: owned<Shared<Input>>, peer: owned<Shared<Peer>>): Task<void> {
+async function waitForOutput(
+    input: owned<Shared<Input>>, peer: owned<Shared<Peer>>, registry: owned<Shared<Registry>>
+): Task<void> {
     const exchange = copy(input.value.exchange);
     const wire = peer.value.socket.wire();
     let ahead: Task<void> | null = null;
-    if (input.value.reusable()) ahead = readAhead(copy(input));
     while (!exchange.value.closed.load() && !exchange.value.ended.load()) {
         if (wire.value.destroyed.load()) {
             exchange.value.end(false, false);
             return;
         }
+        if (ahead === null && input.value.done() && !input.value.buffered()) {
+            ahead = readAhead(copy(input));
+            if (exchange.value.closed.load()) break;
+        }
         await exchange.value.changed.either(wire.value.changed);
     }
+    if (exchange.value.ended.load() && exchange.value.persistent.load() &&
+        ahead !== null && !registry.value.closing.load()) {
+        peer.value.idle.store(true);
+        const keep = new Deadline();
+        arm(keep, registry.value.keepAlive.load(), peer);
+        await move(ahead);
+        keep.stop();
+    }
+}
+
+function deliverError(registry: Registry, peer: Peer, error: Error): boolean {
+    const listeners = registry.clientErrors.snapshot();
+    if (listeners.count === 0) return false;
+    const duplex = asDuplex(peer.socket);
+    for (const entry of listeners) {
+        if (entry.value.id.load() !== 0) entry.value.handler(error, duplex);
+    }
+    // A throw leaves the socket with accept's finally block.
+    peer.upgraded.store(true);
+    return true;
+}
+
+async function rejected(
+    registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, state: owned<Shared<Exchange>>, error: owned<Error>
+): Task<void> {
+    const wire = copy(peer.value.socket.wire().value.connection);
+    if (wire.closed() || deliverError(registry.value, peer.value, error)) return;
+    if (state.value.committed.load()) return;
+    let code: uint32 = 400;
+    if (error.message.startsWith("HPE_HEADER_OVERFLOW:")) code = 431;
+    else if (error.message.startsWith("ERR_HTTP_REQUEST_TIMEOUT:")) code = 408;
+    else if (!error.message.startsWith("HPE_")) return;
+    const status = reason(code) ?? "Bad Request";
+    await wire.write(`HTTP/1.1 ${code} ${status}\r\nConnection: close\r\n\r\n`.toBytes());
+    await wire.close();
 }
 
 async function conversations(registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>): Task<void> {
@@ -316,16 +371,31 @@ async function conversations(registry: owned<Shared<Registry>>, peer: owned<Shar
     let count: uint32 = 0;
     while (!registry.value.closing.load()) {
         peer.value.idle.store(true);
-        const input = await receive(copy(registry), copy(peer), move(pending), count > 0);
-        if (input === null) return;
-        count += 1;
-        const limit = registry.value.maximum.load();
-        if (limit !== 0 && count >= limit) input.value.exchange.value.persistent.store(false);
-        await serve(copy(registry), copy(peer), copy(input));
-        if (peer.value.upgraded.load()) return;
-        if (!input.value.exchange.value.ended.load()) await waitForOutput(copy(input), copy(peer));
-        if (!input.value.exchange.value.persistent.load()) return;
-        if (!input.value.done() || !input.value.exchange.value.ended.load()) return;
+        const wire = copy(peer.value.socket.wire().value.connection);
+        const state = new Shared<Exchange>(new Exchange(null, copy(wire)));
+        let input: Shared<Input> | null = null;
+        try {
+            input = await receive(copy(registry), copy(peer), copy(state), move(pending), count > 0);
+            if (input === null) return;
+            count += 1;
+            const limit = registry.value.maximum.load();
+            if (limit !== 0 && count >= limit) state.value.persistent.store(false);
+            await serve(copy(registry), copy(peer), copy(input));
+            if (peer.value.upgraded.load()) return;
+            if (state.value.closed.load() && !state.value.ended.load()) throw state.value.failureOrClosed();
+        } catch (error) {
+            if (state.value.expired.value.load()) {
+                await rejected(copy(registry), copy(peer), copy(state), state.value.failureOrClosed());
+            } else {
+                await rejected(copy(registry), copy(peer), copy(state), move(error));
+            }
+            return;
+        }
+        if (!state.value.persistent.load()) {
+            if (!wire.closed()) await wire.close();
+            return;
+        }
+        if (input === null || !input.value.done() || !state.value.ended.load()) return;
         pending = input.value.rest();
         if (!input.value.reusable()) return;
     }
@@ -338,15 +408,6 @@ export async function accept(registry: owned<Shared<Registry>>, socket: owned<So
     registry.value.enter(peer);
     try {
         await conversations(copy(registry), copy(peer));
-    } catch (error) {
-        if (!peer.value.socket.wire().value.connection.closed()) {
-            const duplex = asDuplex(peer.value.socket);
-            for (const entry of registry.value.clientErrors.snapshot()) {
-                if (entry.value.id.load() === 0) continue;
-                peer.value.upgraded.store(true);
-                entry.value.handler(error, duplex);
-            }
-        }
     } finally {
         registry.value.leave(peer);
         if (!peer.value.upgraded.load()) peer.value.socket.close();

@@ -221,6 +221,7 @@ export class Format {
     transfer: boolean;
     chunked: boolean;
     keep: boolean;
+    upgrade: boolean;
     close: boolean;
 
     constructor(fields: Header[]) {
@@ -228,6 +229,7 @@ export class Format {
         this.transfer = false;
         this.chunked = false;
         this.keep = false;
+        this.upgrade = false;
         this.close = false;
         for (const header of fields) {
             const name = header.name.lower();
@@ -240,6 +242,7 @@ export class Format {
                 for (const part of header.value.lower().split(",")) {
                     const item = trimOWS(part);
                     if (item === "keep-alive") this.keep = true;
+                    if (item === "upgrade") this.upgrade = true;
                     if (item === "close") this.close = true;
                 }
             }

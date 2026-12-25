@@ -35,6 +35,8 @@ export class Exchange {
     readonly connected: Mutex<Connection | null>;
     readonly closed: Atomic<boolean>;
     readonly ended: Atomic<boolean>;
+    readonly committed: Atomic<boolean>;
+    readonly expired: Shared<Atomic<boolean>>;
     readonly received: Atomic<boolean>;
     readonly persistent: Atomic<boolean>;
     readonly changed: Waiters;
@@ -52,6 +54,8 @@ export class Exchange {
         this.connected = new Mutex<Connection | null>(move(connection));
         this.closed = new Atomic<boolean>(false);
         this.ended = new Atomic<boolean>(false);
+        this.committed = new Atomic<boolean>(false);
+        this.expired = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
         this.received = new Atomic<boolean>(false);
         this.persistent = new Atomic<boolean>(true);
         this.changed = new Waiters();
@@ -101,6 +105,16 @@ export class Exchange {
         this.changed.wake();
         this.deliveries.close();
         notify(this.close);
+    }
+
+    reject(error: Error): void {
+        if (this.closed.load()) return;
+        {
+            using guard = this.failure.lock();
+            guard.value = copy(error.message);
+        }
+        // The server must still be able to send its error response.
+        this.end(false, true);
     }
 
     fail(error: Error): void {
@@ -155,6 +169,11 @@ export class Input {
     rest(): uint8[] {
         using guard = this.body.lock();
         return guard.value.rest();
+    }
+
+    buffered(): boolean {
+        using guard = this.body.lock();
+        return guard.value.buffered();
     }
 
     reusable(): boolean {

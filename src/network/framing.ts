@@ -59,7 +59,8 @@ export class Decoder {
 
     done(): boolean { return this.state === complete; }
     upgraded(): boolean { return this.upgrade; }
-    reusable(): boolean { return this.done() && this.keep && !this.upgrade && this.offset === this.input.count; }
+    buffered(): boolean { return this.offset < this.input.count; }
+    reusable(): boolean { return this.done() && this.keep && !this.upgrade && !this.buffered(); }
 
     put(this: mut<Decoder>, bytes: owned<uint8[]>): void {
         this.check();

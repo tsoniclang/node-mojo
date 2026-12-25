@@ -1,4 +1,6 @@
 import { Header } from "../network/headers";
+import { setImmediate } from "../timers";
+import { httpDate } from "./clock";
 import { Payload, answer, outgoing } from "../network/write";
 import { Turns } from "../network/turns";
 import { acquire } from "./agent";
@@ -26,6 +28,7 @@ class Packet {
     fields: Headers;
     code: uint32;
     sent: boolean;
+    pending: uint8[];
     ended: boolean;
     trailers: Header[];
     payload: Payload;
@@ -34,6 +37,7 @@ class Packet {
         this.fields = move(initial);
         this.code = 200;
         this.sent = false;
+        this.pending = [];
         this.ended = false;
         this.trailers = [];
         this.payload = new Payload(false, null);
@@ -63,16 +67,30 @@ class Batch {
     }
 }
 
+export class Reply {
+    readonly legacy: boolean;
+    readonly timeout: uint32;
+
+    constructor(version: string, timeout: uint32) {
+        this.legacy = version === "HTTP/1.0";
+        this.timeout = timeout;
+    }
+}
+
 export class Writer {
     readonly exchange: Shared<Exchange>;
     readonly method: string;
     readonly target: string;
     readonly turns: Turns;
+    private readonly reply: Reply | null;
     private readonly packet: Mutex<Packet>;
 
-    constructor(exchange: owned<Shared<Exchange>>, method: string, target: string, headers: owned<Headers>) {
+    constructor(
+        exchange: owned<Shared<Exchange>>, method: string, target: string, headers: owned<Headers>, reply: owned<Reply | null>
+    ) {
         this.exchange = move(exchange);
         this.method = method;
+        this.reply = move(reply);
         this.target = target;
         this.turns = new Turns();
         this.packet = new Mutex<Packet>(new Packet(move(headers)));
@@ -124,12 +142,24 @@ export class Writer {
 
     status(code: uint32): void {
         using guard = this.packet.lock();
+        guard.value.check();
         guard.value.code = code;
     }
 
     sent(): boolean {
         using guard = this.packet.lock();
         return guard.value.sent;
+    }
+
+    pendingHead(): boolean {
+        using guard = this.packet.lock();
+        return !guard.value.sent || guard.value.pending.count > 0;
+    }
+
+    failed(): void {
+        using guard = this.packet.lock();
+        guard.value.fields = new Headers();
+        guard.value.code = 500;
     }
 
     ended(): boolean {
@@ -142,6 +172,27 @@ export class Writer {
         guard.value.check();
         guard.value.code = code;
         merge(guard.value.fields, headers);
+        const head = this.start(guard.value, false, 0, this.omit(code));
+        guard.value.pending = move(head);
+    }
+
+    private omit(code: uint32): boolean {
+        return this.reply !== null && (this.method === "HEAD" || code === 204 || code === 304);
+    }
+
+    private defaults(packet: mut<Packet>, reply: Reply, stream: boolean): void {
+        if (!packet.fields.has("Date")) packet.fields.set("Date", httpDate());
+        if (reply.legacy) {
+            packet.fields.remove("Transfer-Encoding");
+            if (stream && !packet.fields.has("Content-Length")) this.exchange.value.persistent.store(false);
+        }
+        if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
+        else if (!packet.fields.has("Connection")) {
+            packet.fields.set("Connection", "keep-alive");
+            if (reply.timeout > 0 && !packet.fields.has("Keep-Alive")) {
+                packet.fields.set("Keep-Alive", `timeout=${reply.timeout / 1000}`);
+            }
+        }
     }
 
     private start(packet: mut<Packet>, final: boolean, count: uint32, omit: boolean): uint8[] {
@@ -149,18 +200,20 @@ export class Writer {
         if (!client && (packet.code < 100 || packet.code > 999)) {
             throw new Error("ERR_HTTP_INVALID_STATUS_CODE: Invalid status code");
         }
-        if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
         const stream = !omit && (!client || !final || count > 0 || this.method === "POST" ||
             this.method === "PUT" || this.method === "PATCH");
         if (stream && final && !packet.fields.has("Content-Length") && !packet.fields.has("Transfer-Encoding")) {
             packet.fields.set("Content-Length", `${count}`);
         }
+        if (this.reply !== null) this.defaults(packet, this.reply, stream);
+        else if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
         const headers = fields(packet.fields);
-        const output = client ? outgoing(this.method, this.target, move(headers), stream)
-            : answer(packet.code, reason(packet.code) ?? "unknown", move(headers), stream);
+        const output = this.reply === null ? outgoing(this.method, this.target, move(headers), stream)
+            : answer(packet.code, reason(packet.code) ?? "unknown", move(headers), stream, this.reply.legacy);
         if (!output.persistent) this.exchange.value.persistent.store(false);
         packet.payload = new Payload(output.chunked, output.length);
         packet.sent = true;
+        this.exchange.value.committed.store(true);
         const { head } = move(output);
         return move(head);
     }
@@ -177,8 +230,9 @@ export class Writer {
         }
         let result = new Batch(final);
         const code = guard.value.code;
-        const omit = this.exchange.value.lease === null && (this.method === "HEAD" || code === 204 || code === 304);
+        const omit = this.omit(code);
         if (!guard.value.sent) result.head = this.start(guard.value, final, data.count, omit);
+        else result.head = replace(guard.value.pending, []);
         if (!omit && data.count > 0) result.body = guard.value.payload.piece(move(data));
         if (final) {
             guard.value.ended = true;
@@ -204,9 +258,14 @@ async function send(writer: owned<Shared<Writer>>, pending: owned<Batch>): Task<
         }
         if (wire === null) throw premature();
         const { head, body, tail, final } = move(pending);
-        if (head.count > 0) await wire.write(move(head));
-        if (body.count > 0) await wire.write(move(body));
-        if (tail.count > 0) await wire.write(move(tail));
+        const parts = (head.count > 0 && (body.count > 0 || tail.count > 0)) || (body.count > 0 && tail.count > 0);
+        if (parts && body.count <= 16384 && head.count + body.count + tail.count <= 16384) {
+            await wire.write([...head, ...body, ...tail]);
+        } else {
+            if (head.count > 0) await wire.write(move(head));
+            if (body.count > 0) await wire.write(move(body));
+            if (tail.count > 0) await wire.write(move(tail));
+        }
         exchange.value.idle.touch();
         if (final) {
             exchange.value.ended.store(true);
@@ -233,11 +292,18 @@ function enqueue(writer: Shared<Writer>, batch: owned<Batch>): void {
 }
 
 export function flush(writer: Shared<Writer>): void {
-    if (!writer.value.sent()) enqueue(writer, writer.value.prepare([], false));
+    if (writer.value.pendingHead()) enqueue(writer, writer.value.prepare([], false));
+}
+
+export function deferHead(writer: Shared<Writer>): void {
+    const active = copy(writer);
+    setImmediate(move((): void => {
+        if (!active.value.exchange.value.closed.load()) flush(active);
+    }));
 }
 
 export function inform(writer: Shared<Writer>, code: uint32, headers: Headers): void {
-    const { head } = answer(code, reason(code) ?? "unknown", fields(headers), false);
+    const { head } = answer(code, reason(code) ?? "unknown", fields(headers), false, false);
     let batch = new Batch(false);
     batch.head = move(head);
     enqueue(writer, move(batch));

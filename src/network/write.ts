@@ -37,29 +37,29 @@ export class Output {
     readonly length: uint64 | null;
     readonly persistent: boolean;
 
-    constructor(line: string, headers: owned<Header[]>, stream: boolean) {
+    constructor(line: string, headers: owned<Header[]>, stream: boolean, request: boolean, legacy: boolean) {
         const format = new Format(headers);
         if (format.transfer && !format.chunked) {
             throw new Error("HPE_INVALID_TRANSFER_ENCODING: Expected final chunked coding");
         }
         const length = format.length;
-        if (!stream && length !== null && length !== 0) {
+        if (request && !stream && length !== null && length !== 0) {
             throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Missing body");
         }
-        this.chunked = format.chunked || (stream && length === null);
+        this.chunked = !legacy && (format.chunked || (stream && length === null));
         if (this.chunked && !format.chunked) headers.add(new Header("Transfer-Encoding", "chunked"));
-        this.length = length;
-        this.persistent = !format.close;
+        this.length = request || stream ? length : null;
+        this.persistent = !format.close && !(legacy && stream && length === null);
         this.head = headBytes(line, headers);
     }
 }
 
 export function outgoing(method: string, target: string, headers: owned<Header[]>, stream: boolean): Output {
-    return new Output(requestLine(method, target, "HTTP/1.1"), move(headers), stream);
+    return new Output(requestLine(method, target, "HTTP/1.1"), move(headers), stream, true, false);
 }
 
-export function answer(status: uint32, reason: string, headers: owned<Header[]>, stream: boolean): Output {
-    return new Output(statusLine(status, reason, "HTTP/1.1"), move(headers), stream);
+export function answer(status: uint32, reason: string, headers: owned<Header[]>, stream: boolean, legacy: boolean): Output {
+    return new Output(statusLine(status, reason, "HTTP/1.1"), move(headers), stream, false, legacy);
 }
 
 function chunk(bytes: Slice<uint8>): uint8[] {
