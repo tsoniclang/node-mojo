@@ -31,7 +31,9 @@ errors. Its work runs on the program thread with the registration.
 `src/events/__init__.mojo` establishes the package.
 `src/events/wake.mojo` and `src/events/wake.rules.json` implement the
 [pending wait](tasks.md#eventswake). Copies of the handle share the same
-Signal. The native `WakeHandle` implements `Identifiable` through the
+Signal. The [shared signal adapter](../HLD.md#2-shared-files) takes care
+of nativeSignal, nativeWait and nativeWake. The native `NativeSignal`
+implements `Identifiable` through the
 Signal token, including both slot and turn. The creator, waiter and
 waker are limited to the program thread, so their tokens share a loop.
 The private creator constructs it on the current loop and the

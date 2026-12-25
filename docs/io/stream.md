@@ -46,9 +46,44 @@ and detachment only change in-memory state. System operations report
 their errors, including premature close. Deliver task failures at await.
 No native operation borrows an input across a wait or executes a listener.
 
+## Descriptor lifetime
+
+A NativeStream shares one owner through an ArcPointer. A NativePort
+holds that stream, whether the adoption owns its close, and its pause
+and closed flags. Access stays on the registering loop. Use the socket
+owner for socket I/O. Create owned sockets and pipes nonblocking.
+Never change O_NONBLOCK on a borrowed or inherited descriptor. Such
+changes also affect other processes with the same open file.
+
+For borrowed input, poll with timeout zero before each read, including
+a retry after a wake. A pending reader uses loop.readable on an empty
+pipe or socket. A paused reader waits on a Signal. The portable queue
+already controls demand and the order of writers. The active writer
+owns one byte array and its current offset. Advance after each short
+write. Retry EINTR. On EAGAIN await loop.writable. Blocking output on
+an inherited descriptor retains its blocking behavior. Use MSG_NOSIGNAL
+for socket writes and the shared pipe operation for other descriptors.
+Count bytes actually accepted, even if a later write fails. Complete
+the callback once with the outcome of the entire operation.
+
+Close marks the adoption closed before calling loop.interrupt for a
+pending descriptor wait. The loop detaches both directions. A wake
+can indicate progress, cancellation or neither. Recheck closed before
+retrying, including when closing one direction wakes the other.
+Interrupted operations on a closed adoption report premature close.
+A borrowed adoption leaves the descriptor open. Work on a regular file
+runs in the pool with an owned reference. Defer the actual close until
+the last such reference goes away, including after task cancellation.
+
 ## Checks
 
 Exercise empty chunks, busy reads, close before wake, early sequence
 exit, writes blocked on a slow sink, final flush, failed transform
 construction, completed pipelines, a sink failure and a borrowed process
 descriptor still usable after closing a wrapper.
+
+In both builds and with thread checking, write 1 MiB to a pipe
+with a slow reader. Read terminal and regular file input. Close during
+a pending read and a pending write. Close during a slow pool job and
+open a new file before completion. Its descriptor cannot be the one
+still held by the job. Verify that no borrowed descriptor flag changes.

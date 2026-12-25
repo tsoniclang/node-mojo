@@ -36,7 +36,11 @@ owns the private URL parser and domain conversion. Take
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
 `src/intl/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
 The same source owns `src/console/pipe.mojo`, which protects pipe writes,
-and `src/timers/handles.mojo`, the callback timer and registration code.
+`src/timers/handles.mojo`, the callback timer and registration code,
+and `src/streams/wait.mojo`, the loop signal adapter. The last file
+is installed as `src/events/wake.mojo` beside its declaration. A pair
+of paths in `form.json` gives the source and destination in that order.
+Single paths are the same in both repositories.
 Correct all these files in globals-mojo only. The public classes follow [node:url](host/url.md).
 The installed packages have no runtime dependency on each other.
 
