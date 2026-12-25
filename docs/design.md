@@ -100,6 +100,13 @@ primitives, never a fallible lazy load.
 | Zstandard | libzstd.so.1 | 1.5.7 |
 | Domain names and text | libicuuc.so.78 through .74 | 78.2 |
 
+The root `recipe.yaml` declares the native packages and their version
+ranges for the conda package. It reads the package name, version, files
+and license from `package.json`. The installed library consists of the
+source tree, native files and `tsonic.json` under
+`share/tsonic/node-mojo`. The release check in `tsonic-mojo` installs
+both providers with pixi and compiles one program that uses both.
+
 ## 6. Tests
 
 Keep all public clients and their expected results with node-js.
