@@ -1,23 +1,5 @@
+from .text.base64 import encode64
 from .text.bytes import append_utf8, hexadecimal, utf8_width, utf16_width, utf16_value
-
-
-def _group(data: Span[UInt8, _], i: Int, url: Bool, mut result: List[UInt8]):
-    var digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
-    if url:
-        digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".as_bytes()
-    var a = Int(data[i])
-    var b = Int(data[i + 1]) if i + 1 < len(data) else 0
-    var c = Int(data[i + 2]) if i + 2 < len(data) else 0
-    result.append(digits[a >> 2])
-    result.append(digits[((a & 3) << 4) | (b >> 4)])
-    if i + 1 < len(data):
-        result.append(digits[((b & 15) << 2) | (c >> 6)])
-    elif not url:
-        result.append(61)
-    if i + 2 < len(data):
-        result.append(digits[c & 63])
-    elif not url:
-        result.append(61)
 
 
 # Consume one sequence, or leave an incomplete suffix for the next call.
@@ -41,22 +23,15 @@ def _next(data: Span[UInt8, _], i: Int, utf8: Bool, final: Bool, mut result: Lis
 
 
 def _consume(encoding: String, data: Span[UInt8, _], final: Bool, mut result: List[UInt8]) -> Int:
-    var i = 0
     if encoding == "base64" or encoding == "base64url":
-        var url = encoding == "base64url"
-        while i + 2 < len(data):
-            _group(data, i, url, result)
-            i += 3
-        if final and i < len(data):
-            _group(data, i, url, result)
-            return len(data)
-    else:
-        var utf8 = encoding == "utf8"
-        while i < len(data):
-            var width = _next(data, i, utf8, final, result)
-            if width == 0:
-                break
-            i += width
+        return encode64(data, encoding == "base64url", final, result)
+    var i = 0
+    var utf8 = encoding == "utf8"
+    while i < len(data):
+        var width = _next(data, i, utf8, final, result)
+        if width == 0:
+            break
+        i += width
     return i
 
 

@@ -4,6 +4,7 @@ from std.os import getuid
 from std.pwd import getpwuid
 
 from .fs.file import O_CLOEXEC, close_descriptor, read_from, read_whole
+from .network.errors import c_string
 from .system.errors import EINTR, ENOENT, clear_errno, copied, errno, failure, path_failure
 
 comptime AF_INET = UInt16(2)
@@ -16,13 +17,6 @@ comptime IFF_LOOPBACK = UInt32(8)
 @fieldwise_init
 struct AddressSlot(TrivialRegisterPassable):
     var value: Int
-
-
-def c_string(buffer: Span[UInt8, _]) -> String:
-    var end = 0
-    while end < len(buffer) and buffer[end] != 0:
-        end += 1
-    return String(from_utf8_lossy=buffer[0:end])
 
 
 def begins(data: Span[UInt8, _], at: Int, end: Int, word: StaticString) -> Bool:

@@ -1,3 +1,4 @@
+from .text.base64 import decode_buffer
 from .text.bytes import append_utf8, utf8_width, utf8_value, utf16_width, utf16_value
 
 
@@ -51,44 +52,6 @@ def _hex_nibble(b: UInt8) -> Int:
     if b >= 0x61 and b <= 0x66:
         return Int(b) - 0x57
     return -1
-
-
-def _b64_value(b: UInt8) -> Int:
-    if b >= 0x41 and b <= 0x5A:
-        return Int(b) - 0x41
-    if b >= 0x61 and b <= 0x7A:
-        return Int(b) - 0x61 + 26
-    if b >= 0x30 and b <= 0x39:
-        return Int(b) - 0x30 + 52
-    if b == 0x2B or b == 0x2D:
-        return 62
-    if b == 0x2F or b == 0x5F:
-        return 63
-    return -1
-
-def _decode_base64(bytes: Span[UInt8, _], mut result: List[UInt8]):
-    var count = 0
-    var acc = 0
-    for i in range(len(bytes)):
-        var b = bytes[i]
-        if b == 0x3D:
-            break
-        var v = _b64_value(b)
-        if v < 0:
-            continue
-        acc = (acc << 6) | v
-        count += 1
-        if count == 4:
-            result.append(UInt8((acc >> 16) & 0xFF))
-            result.append(UInt8((acc >> 8) & 0xFF))
-            result.append(UInt8(acc & 0xFF))
-            count = 0
-            acc = 0
-    if count == 2:
-        result.append(UInt8((acc >> 4) & 0xFF))
-    elif count == 3:
-        result.append(UInt8((acc >> 10) & 0xFF))
-        result.append(UInt8((acc >> 2) & 0xFF))
 
 
 def _append_utf16le(cp: Int, mut result: List[UInt8]):
@@ -205,7 +168,7 @@ def encodeText(text: String, encoding: String) -> List[UInt8]:
                 break
             result.append(UInt8((hi << 4) | lo))
     else:
-        _decode_base64(data, result)
+        decode_buffer(data, result)
     return result^
 
 

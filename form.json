@@ -46,7 +46,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "4de46b0157100c53a028fd3b770d46086d68527a",
+    "commit": "d90be2f269c66cf1b45482e6ec880b8f5cd903d1",
     "files": [
       "src/console/pipe.mojo",
       "src/intl/icu.mojo",
@@ -56,6 +56,7 @@
         "src/streams/wait.mojo",
         "src/events/wake.mojo"
       ],
+      "src/text/base64.mojo",
       "src/text/hex.ts",
       "src/text/utf8.ts",
       "src/timers/handles.mojo",

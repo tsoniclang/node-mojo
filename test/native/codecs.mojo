@@ -45,6 +45,10 @@ def main() raises:
     encoded("FbFF", "hex", [251, 255])
     encoded("+/8=", "base64", [251, 255])
     encoded("-_8", "base64url", [251, 255])
+    var mixed: List[UInt8] = [251, 255]
+    check("mixed base64", encodeText(" +!_8=sentinel", "base64") == mixed)
+    check("mixed base64url", encodeText("- /8=sentinel", "base64url") == mixed)
+    check("incomplete sextet", len(encodeText("Z", "base64")) == 0)
     var prefix: List[UInt8] = [97]
     check("invalid hex", encodeText("610Z78", "hex") == prefix)
     var bytes: List[UInt8] = [255, 226, 130, 172, 255]
