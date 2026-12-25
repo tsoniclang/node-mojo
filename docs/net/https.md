@@ -21,6 +21,12 @@ settings in reuse decisions. Never reuse an authenticated connection
 under a different trust policy. Secure settings are prepared before
 a message is written. An unsuccessful handshake delivers no request.
 
+Project the request into the HTTP message record and supply the TLS
+destination separately. Store agent TLS defaults in a `ConnectOptions`
+record with no destination yet. Apply only the supplied policy fields,
+leaving the address and port to the request. The dependency runs from
+HTTPS to HTTP.
+
 Reuse belongs to the selected agent only. Identify the peer by hostname
 and port and include the effective SNI, ordered ALPN, protocol and
 version bounds, cipher, signature and curve settings, verification
