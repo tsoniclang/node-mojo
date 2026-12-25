@@ -16,7 +16,7 @@ function imports(packageName, source, prefix, body) {
         const use = new RegExp(`\\b${name}(?:\\.\\w+)+(?:\\[[^\\]\\n]+\\])?\\(`);
         const used = /^(?:def|struct) /m.test(text) ? use.test(body) : body.includes(name + ".");
         if (/^(?:def|struct|trait) /m.test(text) && !used) {
-            throw new Error(`Exercise ${path} in test/modules.mojo`);
+            throw new Error(`Exercise ${path} in test/support/modules.mojo`);
         }
     }
     return names;
@@ -25,7 +25,7 @@ function imports(packageName, source, prefix, body) {
 export function combined(work, root, runtime) {
     const globals = join(process.env.GLOBALS_MOJO ?? join(root, "../globals-mojo"), "src");
     symlinkSync(globals, join(work, "modules/tsonic_native/globals_mojo"), "dir");
-    const body = readFileSync(join(root, "test/modules.mojo"), "utf8");
+    const body = readFileSync(join(root, "test/support/modules.mojo"), "utf8");
     const lines = [
         ...imports("tsonic_runtime", runtime, "rt", body),
         ...imports("tsonic_native.globals_mojo", globals, "web", body),

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const source = resolve(process.env.NODE_JS ?? join(root, "../node-js"));
 const env = { ...process.env, TSONIC_PROVIDER: root,
     TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };

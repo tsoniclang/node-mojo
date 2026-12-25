@@ -1,7 +1,7 @@
 // Builds each Mojo program of test/native against the native files and compares its output. A part "== path/name" of
 // the output must be what the case of that name in node-js prints. The part "== own" must be empty: a check prints only
 // if it fails.
-//   node test/run.mjs [NAME…]
+//   node test/support/run.mjs [NAME…]
 // The tree-removal client creates only isolated test folders in .temp/.
 // MOJO is the command of Mojo 1.3.0, else "mojo". NODE_JS is the folder of node-js, else the one beside this repository.
 import { combined } from "./modules.mjs";
@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFi
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), ".."), wanted = process.argv.slice(2);
+const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), wanted = process.argv.slice(2);
 const cases = join(process.env.NODE_JS ?? join(root, "../node-js"), "contract/cases"), mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
 const programs = readdirSync(join(root, "test/native")).filter(file => file.endsWith(".mojo") && file !== "check.mojo")
     .map(file => file.slice(0, -5)).filter(name => wanted.length === 0 || wanted.includes(name)).sort();
