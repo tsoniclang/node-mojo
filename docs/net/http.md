@@ -25,7 +25,10 @@ Preserve the first cause while releasing input, output and queued work.
 
 An `Agent` is a `Copyable` handle to a mutable connection pool. Use
 `copy(agent)` to share it with request options while retaining the
-original handle. Both refer to the same pool.
+original handle. Both refer to the same pool. HTTP and HTTPS share the
+private `AgentSlot` of `src/http/handles.ts`. The global factory supplies
+that slot to the constructor. A request selects its pool through the slot.
+The input type makes these two operations internal to the package.
 
 ## Native rules and proof
 
