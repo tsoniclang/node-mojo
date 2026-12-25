@@ -9,6 +9,8 @@ comptime _FLAGS = Int32(0o2000000 | 0o4000)  # SOCK_CLOEXEC | SOCK_NONBLOCK
 comptime _NOSIGNAL = Int32(0x4000)
 comptime _EINTR = Int32(4)
 comptime _AGAIN = Int32(11)
+comptime _PROTOCOL = Int32(71)
+comptime _ABORTED = Int32(103)
 comptime _RESET = Int32(104)
 comptime _DISCONNECTED = Int32(107)
 comptime _HERE = Int32(-100)
@@ -176,7 +178,7 @@ def socketAccept(sock: NativeSocket) raises -> Optional[NativeSocket]:
         var saved = errno()
         if saved == _AGAIN:
             return None
-        if saved != _EINTR:
+        if saved != _EINTR and saved != _PROTOCOL and saved != _ABORTED:
             raise failure("accept", saved)
 
 
@@ -229,6 +231,16 @@ def socketWritable(mut loop: Loop, sock: NativeSocket) raises -> Pending[NoneTyp
     return loop.writable(sock.descriptor())
 
 
+def received(var data: List[UInt8], count: Int) -> List[UInt8]:
+    var short = count * 2 < len(data)
+    data.resize(unsafe_uninit_length=count)
+    if short:
+        var result = List[UInt8](capacity=count)
+        result.extend(Span(data))
+        return result^
+    return data^
+
+
 def socketRead(sock: NativeSocket, count: UInt32, closing: Bool = False) raises -> Optional[List[UInt8]]:
     var fd = sock.descriptor()
     if not count:
@@ -238,8 +250,7 @@ def socketRead(sock: NativeSocket, count: UInt32, closing: Bool = False) raises 
     while True:
         var got = external_call["recv", Int](fd, data.unsafe_ptr(), len(data), Int32(0))
         if got >= 0:
-            data.resize(unsafe_uninit_length=got)
-            return data^
+            return received(data^, got)
         var saved = errno()
         if saved == _AGAIN:
             return None
@@ -409,8 +420,7 @@ def socketReceive(sock: NativeSocket) raises -> Optional[NativePacket]:
     var count = _receive(fd, bytes, sender)
     if count < 0:
         return None
-    bytes.resize(unsafe_uninit_length=count)
-    var item = _Packet(NativeAddress(ArcPointer(sender^)), bytes^)
+    var item = _Packet(NativeAddress(ArcPointer(sender^)), received(bytes^, count))
     return NativePacket(ArcPointer(item^))
 
 

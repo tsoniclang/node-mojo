@@ -2,6 +2,7 @@ from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
 from .openssl import OpenSSL, clear_errors, symbol, take_error
 from .selection import Hooks, install
+from ..text.cstring import copied
 
 comptime Release = def(Int) thin abi(.c) -> NoneType
 comptime Get = def(Int) thin abi(.c) -> Int
@@ -19,12 +20,20 @@ struct Policy(ImplicitlyCopyable):
     var minimum: Int32
     var maximum: Int32
 
+    def require_versions(self) raises:
+        if self.maximum < self.minimum:
+            raise Error("ERR_TLS_INVALID_PROTOCOL_VERSION: Require TLS 1.2 or TLS 1.3")
+
     def verify(self) -> Int32:
         if self.server:
             if not self.request:
                 return 0
             return Int32(3 if self.strict else 1)
         return Int32(1 if self.strict else 0)
+
+
+def _no_start_line(code: UInt64) -> Bool:
+    return code >> 23 == 9 and (code & 0x7fffff) == 108
 
 
 # These calls run only while the session or its context still owns both libraries.
@@ -64,8 +73,12 @@ struct Context(Movable):
     def check(mut self, ok: Bool, name: StaticString) raises:
         if not ok:
             var code = take_error(self.library.crypto())
-            if (code & 0x7fffff) == 108:
+            if _no_start_line(code):
                 raise Error("ERR_OSSL_PEM_NO_START_LINE: Invalid PEM text")
+            var reason = self.library.crypto().get_function[Int]("ERR_reason_error_string")
+            var text = reason(code)
+            if text:
+                raise Error(String("ERR_TLS_CONTEXT: ", name, ": ", copied(text)))
             raise Error(String("ERR_TLS_CONTEXT: ", name, " (", code, ")"))
 
     def setup(mut self) raises:
@@ -90,9 +103,9 @@ struct NativeContext(ImplicitlyCopyable, Identifiable):
 def tlsContext(
     server: Bool, request: Bool, strict: Bool, minimum: Int32, maximum: Int32
 ) raises -> NativeContext:
-    if minimum < _TLS12 or maximum > _TLS13 or maximum < minimum:
-        raise Error("ERR_TLS_INVALID_PROTOCOL_VERSION: Require TLS 1.2 or TLS 1.3")
-    var context = Context(Policy(server, request, strict, minimum, maximum))
+    if minimum < 0x301 or minimum > _TLS13 or maximum < 0x301 or maximum > _TLS13:
+        raise Error("ERR_TLS_INVALID_PROTOCOL_VERSION: Unrecognized TLS version")
+    var context = Context(Policy(server, request, strict, max(_TLS12, minimum), maximum))
     context.setup()
     return NativeContext(ArcPointer(context^))
 
@@ -168,9 +181,9 @@ def contextCertificates(context: NativeContext, text: String, authority: Bool) r
             var cert = read(bio, 0, 0, 0)
             if not cert:
                 var code = take_error(state.library.crypto())
-                if not first and (code & 0x7fffff) == 108:
+                if not first and _no_start_line(code):
                     return
-                if (code & 0x7fffff) == 108:
+                if _no_start_line(code):
                     raise Error("ERR_OSSL_PEM_NO_START_LINE: Invalid certificate")
                 raise Error(String("ERR_TLS_CERTIFICATE: PEM read failed (", code, ")"))
             var transferred = False

@@ -2,6 +2,9 @@ from std.ffi import OwnedDLHandle, RTLD
 from std.sys import size_of
 
 
+comptime OPENSSL_INIT_NO_ATEXIT = UInt64(0x00080000)
+
+
 struct OpenSSL(Defaultable, Movable):
     var _crypto: Optional[OwnedDLHandle]
     var _tls: Optional[OwnedDLHandle]
@@ -12,11 +15,17 @@ struct OpenSSL(Defaultable, Movable):
 
     def crypto(mut self) raises -> ref[origin_of(self._crypto.value())] OwnedDLHandle:
         if not self._crypto:
-            self._crypto = OwnedDLHandle("libcrypto.so.3", RTLD.NOW | RTLD.NODELETE)
+            var library = OwnedDLHandle("libcrypto.so.3", RTLD.NOW | RTLD.NODELETE)
+            # Workers may still be running when the program returns.
+            var initialize = library.get_function[Int32]("OPENSSL_init_crypto")
+            if initialize(OPENSSL_INIT_NO_ATEXIT, Int(0)) != 1:
+                raise Error("libcrypto.so.3: OPENSSL_init_crypto failed")
+            self._crypto = library^
         return self._crypto.value()
 
     def tls(mut self) raises -> ref[origin_of(self._tls.value())] OwnedDLHandle:
         if not self._tls:
+            _ = self.crypto()
             self._tls = OwnedDLHandle("libssl.so.3", RTLD.NOW | RTLD.NODELETE)
         return self._tls.value()
 

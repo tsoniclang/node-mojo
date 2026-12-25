@@ -35,6 +35,7 @@ export class Wire {
     readonly reading: Atomic<boolean>;
     readonly eof: Atomic<boolean>;
     readonly ended: Atomic<boolean>;
+    readonly sent: Atomic<boolean>;
     readonly destroyed: Atomic<boolean>;
     readonly online: Atomic<boolean>;
     readonly changed: Waiters;
@@ -53,6 +54,7 @@ export class Wire {
         this.reading = new Atomic<boolean>(false);
         this.eof = new Atomic<boolean>(false);
         this.ended = new Atomic<boolean>(false);
+        this.sent = new Atomic<boolean>(false);
         this.destroyed = new Atomic<boolean>(false);
         this.online = new Atomic<boolean>(accepted !== null);
         this.changed = new Waiters();
@@ -251,10 +253,11 @@ async function read(
         if (data === null) {
             wire.value.eof.store(true);
             if (!wire.value.ended.load() && !wire.value.halfOpen) {
-                await wire.value.connection.end();
                 wire.value.ended.store(true);
+                await wire.value.connection.end();
+                wire.value.sent.store(true);
             }
-            if (wire.value.ended.load()) finish(owner, wire);
+            if (wire.value.sent.load()) finish(owner, wire);
         } else touch(owner, wire, false);
         return move(data);
     } catch (error) {
@@ -290,7 +293,10 @@ async function send(
     if (total !== 0 && total >= wire.value.highWater) wire.value.draining.store(true);
     try {
         if (data !== null) await wire.value.connection.write(move(data));
-        if (end) await wire.value.connection.end();
+        if (end) {
+            await wire.value.connection.end();
+            wire.value.sent.store(true);
+        }
     } catch (error) {
         if (wire.value.destroyed.load()) throw new Error(prematureCloseMessage());
         fail(owner, wire, error);
@@ -309,7 +315,7 @@ async function send(
 
 async function complete(wire: owned<Shared<Wire>>): Task<void> {
     while (!wire.value.destroyed.load()) await wire.value.changed.next();
-    if (!wire.value.eof.load() || !wire.value.ended.load()) throw new Error(prematureCloseMessage());
+    if (!wire.value.eof.load() || !wire.value.sent.load()) throw new Error(prematureCloseMessage());
 }
 
 export class SocketHandle implements Copyable {

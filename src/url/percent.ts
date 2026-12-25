@@ -62,8 +62,7 @@ export function encodeText(text: string, set: int32): string {
     return textOfBytes(out);
 }
 
-// Undoes the escapes and reads the bytes as UTF-8, with U+FFFD for what is not.
-export function decodeText(source: Slice<uint8>): string {
+export function percentBytes(source: Slice<uint8>): uint8[] {
     let bytes: uint8[] = [];
     let i: uint32 = 0;
     while (i < source.count) {
@@ -76,6 +75,12 @@ export function decodeText(source: Slice<uint8>): string {
             i += 3;
         }
     }
+    return move(bytes);
+}
+
+// Undo escapes and decode UTF-8, replacing invalid input with U+FFFD.
+export function decodeText(source: Slice<uint8>): string {
+    const bytes = percentBytes(source);
     let state = new Utf8State();
     let out: uint8[] = [];
     decodeUtf8(state, bytes, false, out);

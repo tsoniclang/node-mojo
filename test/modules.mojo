@@ -56,7 +56,13 @@ def check_web(mut loop: rt_loop.Loop) raises:
     _ = web_math.nativeAbs(-2.0)
     var pool = web_fetch_pool.Pool()
     _ = web_fetch_pool.takeIdle(loop, pool, "https://example.com")
-    _ = web_streams_brotli.BrotliDecoder(16384, 65536)
+    var input = web_streams_input.CodecInput()
+    if input.ready():
+        raise Error("Unexpected input")
+    var decoder = web_streams_brotli.BrotliDecoder(16384)
+    decoder.put([11, 3, 128, 100, 101, 99, 111, 100, 101, 100, 3], True)
+    if not decoder.next() or decoder.next():
+        raise Error("Brotli output")
     _ = web_network_address.numericAddress("127.0.0.1", 0, 0)
     var context = web_network_context.tlsContext(False, False, True, 0x303, 0x304)
     _ = web_network_openssl.OpenSSL()
@@ -67,7 +73,7 @@ def check_web(mut loop: rt_loop.Loop) raises:
     _ = web_number.nativeIsFinite(3.0)
     var timeline = web_performance.Timeline()
     _ = web_performance.nativeCount(web_performance.nativeTimeline(timeline))
-    _ = web_streams_compression.nativeCodec(15, False, False)
+    _ = web_streams_compression.nativeCodec(15, False)
     var signal = web_events_wake.nativeSignal(loop)
     web_events_wake.nativeWait(signal).close(loop)
     var report = web_subscriptions_report.Uncaught(None)

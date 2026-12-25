@@ -7,7 +7,7 @@ import { TlsOptions } from "../network/context";
 import { NativeAddress, addressFamily, lookup } from "../network/address";
 import {
     NativeSocket, socketOpen, socketClose, socketClosed, socketName, socketListen, socketReuse, socketBind,
-    acceptFrom, socketNoDelay, socketKeepAlive
+    acceptFrom, socketNoDelay, socketKeepAlive, socketDelay
 } from "../network/socket";
 
 type Accept = (socket: owned<SocketHandle>) => Task<void>;
@@ -139,19 +139,43 @@ async function receive(owner: owned<Weak<Service>>, listener: NativeSocket): Tas
     while (!socketClosed(listener)) {
         try {
             const socket = await acceptFrom(listener);
-            accepted(owner, socket);
+            try {
+                accepted(owner, socket);
+            } catch (error) {
+                socketClose(socket);
+                report(owner, error);
+            }
         } catch (error) {
-            if (!socketClosed(listener)) throw move(error);
+            if (socketClosed(listener)) return;
+            const message = error.message;
+            if (!message.startsWith("EMFILE:") && !message.startsWith("ENFILE:") &&
+                !message.startsWith("ENOBUFS:") && !message.startsWith("ENOMEM:")) throw move(error);
+            report(owner, error);
+            if (!socketClosed(listener)) await socketDelay(100);
         }
     }
 }
 
-function launch(server: Shared<Service>, address: NativeAddress): AddressInfo {
+function report(owner: Weak<Service>, error: Error): void {
+    const server = owner.upgrade();
+    if (server !== null) emitError(server.value.errors, error);
+}
+
+function bind(address: NativeAddress): NativeSocket {
     const family = addressFamily(address);
     const listener = socketOpen(family, false);
     try {
         if (family !== 0) socketReuse(listener, false);
         socketBind(listener, address);
+        return listener;
+    } catch (error) {
+        socketClose(listener);
+        throw move(error);
+    }
+}
+
+function launch(server: Shared<Service>, listener: NativeSocket): AddressInfo {
+    try {
         socketListen(listener, 511);
         const result = info(socketName(listener, false));
         {
@@ -171,13 +195,26 @@ function launch(server: Shared<Service>, address: NativeAddress): AddressInfo {
     }
 }
 
+async function bindTcp(port: uint32, host: string): Task<NativeSocket> {
+    if (!host.isEmpty) {
+        const addresses = await lookup(host, uint16(port), 0, false, 0);
+        if (addresses.count === 0) throw new Error("ENOTFOUND: No address to bind");
+        return bind(addresses[0]);
+    }
+    try {
+        return bind((await lookup("::", uint16(port), 0, false, 0))[0]);
+    } catch (error) {
+        if (!error.message.startsWith("EAFNOSUPPORT:") && !error.message.startsWith("EADDRNOTAVAIL:")) throw move(error);
+        return bind((await lookup("0.0.0.0", uint16(port), 0, false, 0))[0]);
+    }
+}
+
 async function listenTcp(server: owned<Shared<Service>>, port: uint32, host: string): Task<AddressInfo> {
     checkPort(port);
     server.value.begin();
     try {
-        const addresses = await lookup(host.isEmpty ? "::" : host, uint16(port), 0, false, 0);
-        if (addresses.count === 0) throw new Error("ENOTFOUND: No address to bind");
-        return launch(server, addresses[0]);
+        const listener = await bindTcp(port, host);
+        return launch(server, listener);
     } catch (error) {
         server.value.stop();
         emitError(server.value.errors, error);
@@ -188,7 +225,7 @@ async function listenTcp(server: owned<Shared<Service>>, port: uint32, host: str
 async function listenPath(server: owned<Shared<Service>>, path: string): Task<void> {
     const address = pathAddress(path);
     server.value.begin();
-    try { launch(server, address); }
+    try { launch(server, bind(address)); }
     catch (error) {
         server.value.stop();
         emitError(server.value.errors, error);

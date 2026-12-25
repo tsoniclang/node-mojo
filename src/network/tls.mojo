@@ -2,6 +2,7 @@ from std.memory import ArcPointer
 from .context import Control, Get, NativeContext, Release, _OPTIONS, validate_alpn
 from .openssl import OpenSSL, clear_errors, symbol, take_error
 from .selection import Hello
+from .socket import received
 
 comptime _Call = def(Int) thin abi(.c) -> Int32
 comptime _Error = def(Int, Int32) thin abi(.c) -> Int32
@@ -209,6 +210,7 @@ struct NativeSession(ImplicitlyCopyable, Identifiable):
 
 
 def tlsSession(context: NativeContext, pause: Bool) raises -> NativeSession:
+    context.state[].policy.require_versions()
     var session = Session(context, pause)
     session.create()
     return NativeSession(ArcPointer(session^))
@@ -250,6 +252,7 @@ def tlsSelect(session: NativeSession, context: NativeContext, var protocols: Lis
         raise Error("ERR_TLS_INVALID_STATE: No pending ClientHello")
     validate_alpn(protocols)
     state.begin()
+    context.state[].policy.require_versions()
     var select = state.initial.state[].library.tls().get_function[Int]("SSL_set_SSL_CTX")
     if select(state.ssl, context.state[].pointer) != context.state[].pointer:
         raise Error("ERR_TLS_CONTEXT: SSL_set_SSL_CTX")
@@ -351,8 +354,7 @@ def tlsRead(session: NativeSession, size: UInt32) raises -> Optional[List[UInt8]
         state.classify(result)
         if state.status != 6:
             return None
-    data.resize(unsafe_uninit_length=read)
-    return data^
+    return received(data^, read)
 
 
 def tlsWrite(session: NativeSession, data: Span[UInt8, _], offset: UInt32) raises -> UInt32:

@@ -9,9 +9,10 @@ const env = { ...process.env, TSONIC_PROVIDER: root,
     TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };
 const filters = process.argv.slice(2);
 const tasks = [["contract/scope", ...filters], ["support/run", ...filters]];
-if (!filters.length) tasks.push(["support/run", "--platform"]);
+if (!filters.length) tasks.push(["support/run", "--platform"], ["network/pressure"]);
 for (const [script, ...args] of tasks) {
-    const result = spawnSync(process.execPath, [join(source, "test", script + ".mjs"), ...args],
+    const owner = script === "network/pressure" ? root : source;
+    const result = spawnSync(process.execPath, [join(owner, "test", script + ".mjs"), ...args],
         { env, timeout: 3600000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" });
     if (result.error) throw result.error;
     process.stdout.write(result.stdout);

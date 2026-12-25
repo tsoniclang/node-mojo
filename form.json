@@ -49,7 +49,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "6d4bffef9d6f8f6530d56f7d780e522ad07a4606",
+    "commit": "363ee96d41056ce4c8427041f9de0d764620daf1",
     "files": [
       "src/console/pipe.mojo",
       "src/events/wake.mojo",
