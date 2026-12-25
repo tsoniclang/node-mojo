@@ -109,6 +109,11 @@ an explicit close and the peer's decision against reuse.
 
 `src/http/listener.ts` owns accepted exchanges, limits and timeouts.
 Reuse the net listener. Hold at most the previous body and its read-ahead.
+Use the connection of the accepted wire directly for reads and final
+shutdown. The exchange owns a handle for messages and asynchronous
+writes. Select an expectation handler synchronously and wait only for
+an actual rejection write. Begin an output wait only while a response
+is still open.
 Dispatch one request at a time, preserving the unconsumed bytes for the
 next head. Start every attached handler in registration order, even
 when an earlier handler waits. Observe each returned task independently
