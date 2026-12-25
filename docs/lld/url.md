@@ -23,7 +23,12 @@ The query handle owns the entries and the change flag. An update reads
 the relevant fields, computes the replacement in Tsonic and commits
 the change in one native call. Storage implements no URL or encoding
 rules. The setters for href and search reset the contents of the
-existing parameter handle in place.
+existing parameter handle in place. The private list is a sequence
+of adjacent name and value strings. The constructor and replacement
+methods take complete pairs. Read an index only below the current pair
+count. No native reference or mutable loan escapes the storage call.
+The shared `serializePath` takes the stored path text directly and guards
+an initial double slash on a hostless hierarchical URL.
 
 Parse an input with an optional base before making or replacing a URL.
 Construction and an invalid href fail with `ERR_INVALID_URL`. The
@@ -38,7 +43,12 @@ and a local host. Reject encoded path separators before decoding.
 HTTP options are a snapshot including the query and decoded credentials.
 These conversions open no file and start no network operation.
 `url/legacy.ts` owns legacy parsing, formatting and resolution. Preserve
-the raw search string and build a query only when requested.
+the raw search string and build a query only when requested. In the
+legacy form, preserve a written standard port and dot segments in
+`parse`. In `resolve`, a new scheme or authority can replace the
+base. A relative path replaces its last segment and removes dot
+segments. With no path, inherit the base path and use the new query if
+present. An empty search permits formatting the query entries.
 
 ## Native rules
 
