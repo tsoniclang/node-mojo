@@ -158,6 +158,7 @@ The module pages name additions and the paths of private files.
         platform/numbers.ts     installed numeric and text boundaries, with numbers.out
         native/<module>.mojo    native clients
         native/fsremove.mojo    isolated tree-removal test
+        native/codecs.mojo      encoding vectors and split inputs
         native/check.mojo       shared test operations
         language.mjs            invokes the reference scope and client checks
 
