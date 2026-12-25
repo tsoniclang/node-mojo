@@ -4,8 +4,8 @@ from std.os import getuid
 from std.pwd import getpwuid
 
 from .fs.file import O_CLOEXEC, close_descriptor, read_from, read_whole
-from .network.errors import c_string
-from .system.errors import EINTR, ENOENT, clear_errno, copied, errno, failure, path_failure
+from .text.cstring import c_string, copied
+from .system.errors import EINTR, ENOENT, clear_errno, errno, failure, path_failure
 
 comptime AF_INET = UInt16(2)
 comptime AF_INET6 = UInt16(10)

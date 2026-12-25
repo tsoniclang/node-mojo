@@ -1,5 +1,6 @@
 from std.ffi import external_call
-from .errors import copied, errno, failure, terminated
+from .errors import errno, failure, terminated
+from ..text.cstring import copied
 
 
 def workingFolder() raises -> String:

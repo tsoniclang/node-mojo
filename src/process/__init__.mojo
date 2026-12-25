@@ -11,7 +11,8 @@ from ..os import freeMemory
 from ..fs.file import read_whole
 from ..system.errors import clear_errno, EINVAL
 from ..console.pipe import write_all
-from ..system.errors import copied, errno, failure, path_failure, terminated
+from ..system.errors import errno, failure, path_failure, terminated
+from ..text.cstring import copied
 
 
 def writeDescriptor(descriptor: Int32, text: String) raises:

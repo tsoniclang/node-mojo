@@ -4,6 +4,7 @@
 //   node test/run.mjs [NAME…]
 // The tree-removal client creates only isolated test folders in .temp/.
 // MOJO is the command of Mojo 1.3.0, else "mojo". NODE_JS is the folder of node-js, else the one beside this repository.
+import { combined } from "./modules.mjs";
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -13,6 +14,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), wanted = proce
 const cases = join(process.env.NODE_JS ?? join(root, "../node-js"), "contract/cases"), mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
 const programs = readdirSync(join(root, "test/native")).filter(file => file.endsWith(".mojo") && file !== "check.mojo")
     .map(file => file.slice(0, -5)).filter(name => wanted.length === 0 || wanted.includes(name)).sort();
+
+if (!wanted.length || wanted.includes("modules")) programs.push("modules");
 
 mkdirSync(join(root, ".temp"), { recursive: true });
 const work = mkdtempSync(join(root, ".temp/native-"));
@@ -41,11 +44,12 @@ function expected(output) {
 }
 
 async function check(name, sanitize = false) {
-    const binary = join(work, name);
+    const binary = join(work, name + ".bin");
     const [program, ...args] = limits;
     const flags = sanitize ? ["-O1", "--sanitize", "address"] : ["-O3"];
+    const source = name === "modules" ? combined(work, root, runtime) : join(root, "test/native", name + ".mojo");
     const built = await run(program, [...args, "300",
-        mojo, "build", ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), join(root, "test/native", name + ".mojo"), "-o", binary], {});
+        mojo, "build", ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), source, "-o", binary], {});
     if (!built.ok) return built.output + built.errors;
     const env = { ...process.env, NODE_MOJO_SET: "x=y é", NODE_MOJO_EMPTY: "" };
     const { ok, output, errors } = await run(program, [...args, "45", binary, "one two", "é"], { cwd: work, env, timeout: 60000 });

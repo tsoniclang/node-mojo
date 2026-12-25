@@ -4,7 +4,8 @@ from std.ffi import external_call
 from .file import StatBuffer, copy_whole, mode_of, read_whole, write_whole
 from .tree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
 from .tree import scan_folder
-from ..system.errors import EINTR, ENOENT, ENOTDIR, copied, errno, failure, path_failure, terminated
+from ..system.errors import EINTR, ENOENT, ENOTDIR, errno, failure, path_failure, terminated
+from ..text.cstring import copied
 
 from .copy import CopyPolicy
 from ..string_decoder import NativeDecoder

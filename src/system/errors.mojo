@@ -1,5 +1,6 @@
 # The error of a call of the system, and texts for and from the C library.
-from ..network.errors import clear_errno, copied, describe, errno, failure
+from ..network.errors import clear_errno, describe, errno, failure
+from ..text.cstring import copied
 
 comptime ENOENT = Int32(2)
 comptime EINTR = Int32(4)
