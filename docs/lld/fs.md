@@ -101,6 +101,11 @@ remains, the caller of `closeSync` closes the descriptor directly and
 closes it. Releasing an unclaimed open result also closes its descriptor.
 There is no descriptor table.
 
+On Mojo, if a worker still holds the descriptor, `closeSync` returns
+immediately. The last worker closes it so the system cannot reuse its
+number while an operation still needs it. Only a later call to `close`
+can report a failure of that deferred close.
+
 Every asynchronous closer has its own result. A single wait shared by
 all callers would lose completion when one waiting task is dropped.
 The runtime lock guards the completed status and the list of senders.

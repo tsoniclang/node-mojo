@@ -1,9 +1,11 @@
 [
     ["assert/overloads.ts", {"module": "node:assert", "diagnostics": ["LINK07 node:assert", "LINK07 node:assert/strict"]}],
     ["assert/rejections.ts", {"module": "node:assert", "diagnostics": ["LINK07 node:assert"]}],
+    ["assert/synchronous.ts", {"module": "node:assert", "diagnostics": ["LINK07 node:assert"]}],
     ["buffer/bytes.ts", {"module": "node:buffer", "diagnostics": ["LINK07 node:buffer"]}],
     ["child/execfile.ts", {"module": "node:child_process", "diagnostics": ["LINK07 node:child_process"]}],
     ["child/missing.ts", {"module": "node:child_process", "diagnostics": ["LINK07 node:child_process"]}],
+    ["child/option-values.ts", {"module": "node:child_process", "diagnostics": ["LINK07 node:child_process"]}],
     ["child/options.ts", {"module": "node:child_process", "diagnostics": ["LINK07 node:child_process"]}],
     ["child/overflow.ts", {"module": "node:child_process", "diagnostics": ["LINK07 node:child_process"]}],
     ["child/spawn.ts", {"module": "node:child_process", "diagnostics": ["LINK07 node:child_process", "LINK07 node:stream/consumers"]}],
@@ -19,6 +21,7 @@
     ["crypto/signature.ts", {"module": "node:crypto", "diagnostics": ["LINK03 KeyPairOptions", "LINK03 createPrivateKey", "LINK03 createPublicKey", "LINK03 createSign", "LINK03 createVerify", "LINK03 generateKeyPairSync", "LINK03 sign", "LINK03 verify", "LINK07 node:buffer"]}],
     ["crypto/state.ts", {"module": "node:crypto", "diagnostics": ["LINK03 createHash", "LINK03 createHmac", "LINK03 createSecretKey", "LINK03 randomFill", "LINK03 randomFillSync", "LINK03 randomInt", "LINK03 timingSafeEqual", "LINK03 getHashes", "LINK03 getCiphers"]}],
     ["dns/localhost.ts", {"module": "node:dns", "diagnostics": ["LINK07 node:dns", "LINK07 node:dns/promises"]}],
+    ["dns/record-values.ts", {"module": "node:dns", "diagnostics": ["LINK07 node:dns"]}],
     ["dns/records.ts", {"module": "node:dns", "diagnostics": ["LINK07 node:dns", "LINK07 node:dns/promises"]}],
     ["events/dispatch.ts", {"module": "node:events", "diagnostics": ["LINK07 node:events"]}],
     ["events/nested.ts", {"module": "node:events", "diagnostics": ["LINK07 node:events"]}],
@@ -49,6 +52,11 @@
     ["net/https-pool.ts", {"module": "node:https", "diagnostics": ["LINK07 node:https", "LINK07 node:http", "LINK07 node:stream/consumers"]}],
     ["net/https-post.ts", {"module": "node:https", "diagnostics": ["LINK07 node:https", "LINK07 node:http", "LINK07 node:stream/consumers"]}],
     ["net/ip-comparison.ts", {"module": "node:net", "diagnostics": ["LINK07 node:net"]}],
+    ["net/option-values.ts", {"module": "node:net", "diagnostics": ["LINK07 node:net"]}],
+    ["net/options-http.ts", {"module": "node:http", "diagnostics": ["LINK07 node:http"]}],
+    ["net/options-http2.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],
+    ["net/options-https.ts", {"module": "node:https", "diagnostics": ["LINK07 node:https"]}],
+    ["net/options-tls.ts", {"module": "node:tls", "diagnostics": ["LINK07 node:tls"]}],
     ["net/tls-callback.ts", {"module": "node:tls", "diagnostics": ["LINK07 node:tls"]}],
     ["net/tls-roundtrip.ts", {"module": "node:tls", "diagnostics": ["LINK07 node:tls"]}],
     ["net/tls-verification.ts", {"module": "node:tls", "diagnostics": ["LINK07 node:tls"]}],
@@ -59,6 +67,7 @@
     ["process/handles.ts", {"module": "node:stream", "diagnostics": ["FIELD04 writable", "FIELD04 writableEnded", "FIELD04 writable", "FIELD04 close", "FIELD04 end", "19:26 CALL03 expected string found uint8[]"]}],
     ["process/snapshots.ts", {"module": "node:events", "diagnostics": ["LINK03 onExit", "LINK03 onSignal"]}],
     ["programs/task-queue.ts", {"module": "node:timers/promises", "diagnostics": ["LINK07 node:timers/promises"]}],
+    ["querystring/options.ts", {"module": "node:querystring", "diagnostics": ["LINK07 node:querystring"]}],
     ["querystring/values.ts", {"module": "node:querystring", "diagnostics": ["LINK07 node:querystring"]}],
     ["readline/cancel.ts", {"module": "node:readline/promises", "diagnostics": ["LINK07 node:readline/promises", "LINK07 node:readline", "LINK07 node:stream"]}],
     ["readline/close.ts", {"module": "node:readline", "diagnostics": ["LINK07 node:readline", "LINK07 node:readline/promises", "LINK07 node:stream"]}],
@@ -99,5 +108,7 @@
     ["util/text.ts", {"module": "node:util", "diagnostics": ["LINK07 node:util"]}],
     ["zlib/codecs.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}],
     ["zlib/dictionary.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib", "15:26 NUM01 expected int32 found Integer"]}],
-    ["zlib/pipeline.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib", "LINK07 node:stream"]}]
+    ["zlib/parameters.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}],
+    ["zlib/pipeline.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib", "LINK07 node:stream"]}],
+    ["zlib/tasks.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}]
 ]
