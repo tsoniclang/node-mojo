@@ -21,6 +21,9 @@ secure event. Report the selected protocol, peer certificate, cipher
 and negotiated parameters from that session. A requested client
 certificate and required authentication are independent options.
 Timeout, shutdown and explicit destroy share the transport lifetime.
+The shared server handshake deadline includes asynchronous selection.
+A timed-out handshake aborts before any secure event. HTTP header and
+request limits apply separately.
 
 `getTicketKeys` returns an owned opaque copy, valid on another server
 of the same provider. `setTicketKeys` validates the length before changing

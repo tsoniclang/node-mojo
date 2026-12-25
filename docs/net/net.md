@@ -17,7 +17,12 @@ options. Reject invalid addresses in the operation which accepts them.
 ## Connections and listeners
 
 Connect waits for the shared nonblocking operation and validates the
-reported peer and local identity before success. Listen delivers the
+reported peer and local identity before success. The provider initializes
+its default attempt limit from the shared socket default. Use the
+per-call `autoSelectFamilyAttemptTimeout` when supplied. Reject zero,
+and raise positive values below 10 ms to 10 ms in both the option
+and the default setter as Node 26.13.1 does. The shared transport uses
+the resulting limit without imposing a second minimum. Listen delivers the
 bound address, including a port selected by the kernel. Accept only
 when a client can be given to the receiver. A failed delivery releases
 the accepted connection. Stop accepting before waiting for live clients
