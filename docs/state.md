@@ -28,7 +28,8 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 
 The form check compares 64 files with the commits in
 [form.json](../form.json), including the shared URL sources and pipe
-writer. The native suite runs all seven clients by default. Three
+writer. The native suite runs the seven clients and a combined program
+importing the runtime and both providers by default. Three
 installed platform checks exercise numeric boundaries and UTF-8 path units.
 
 ## Remaining groups

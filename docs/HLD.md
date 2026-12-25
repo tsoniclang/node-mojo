@@ -95,7 +95,7 @@ independent of a port to macOS.
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
-| `network/errors.mojo` | glibc `__errno_location`, `strerrorname_np`, `strerror` and C text conversion |
+| `network/errors.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and C text conversion |
 | `console/pipe.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 
 ## 4. Directories
@@ -165,6 +165,8 @@ The module pages name additions and the paths of private files.
         pending.json            unfinished installed clients and dependencies
         form.mjs
         run.mjs                 native test runner
+        modules.mjs             inventory and imports of every native module
+        modules.mojo            calls in the combined native program
         platform/numbers.ts     installed numeric and text boundaries, with numbers.out
         native/<module>.mojo    native clients
         native/fsremove.mojo    isolated tree-removal test
@@ -221,6 +223,13 @@ including every overload, field order, access, ownership, origins and
 abilities. Compare path syntax, files, results and error codes with Node.
 Native tests use the driver checkout’s runtime sources under the same
 `tsonic_runtime` package name as installed clients.
+The same runner builds one program from `test/modules.mjs` and
+`test/modules.mojo`. Enumerate the Mojo files of that runtime and the
+two provider source trees. Import each module including packages and
+exercise an operation in each implementation. An empty package marker
+only needs its import. A missing call for a new implementation fails
+the test. Include system error text via both providers and the Mojo
+standard library so that incompatible C declarations meet in one build.
 Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
 node-js `test/support/paths.mjs` supplies both generated path comparisons. The
