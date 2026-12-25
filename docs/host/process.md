@@ -2,20 +2,24 @@
 
 | Export | Where | Way |
 | --- | --- | --- |
-| `WriteStream.write` | `process.mojo` | The shared write operation to descriptor 1 or 2 until all bytes are out. `EINTR` is repeated; `EAGAIN` waits with `poll`. No buffer in the program, so nothing is lost at `exit`. |
-| `argv` | `process.mojo` | `std.sys.argv()`, with the program twice at the front |
-| `cwd` | `process.mojo` | `getcwd` with a block that the C library makes; it is freed after the copy |
-| `env` | `process.mojo` | `getenv`; a missing variable is `null`, an empty one is an empty text |
-| `exit` | `process.ts`, `process.mojo` | only on the first thread (`gettid() == getpid()`), else `ERR_WORKER_UNSUPPORTED_OPERATION`. Then `exit` of the C library. |
-| `pid` | `process.mojo` | `getpid` |
+| `WriteStream.write` | `process/__init__.mojo` | The shared write operation to descriptor 1 or 2 until all bytes are out. `EINTR` is repeated; `EAGAIN` waits with `poll`. No buffer in the program, so nothing is lost at `exit`. |
+| `argv` | `process/__init__.mojo` | `std.sys.argv()`, with the program twice at the front |
+| `cwd` | `system/context.mojo` | `getcwd` with a block that the C library makes; it is freed after the copy |
+| `env` | `system/context.mojo` | `getenv`; a missing variable is `null`, an empty one is an empty text |
+| `exit` | `process.ts`, `process/__init__.mojo` | only on the first thread (`gettid() == getpid()`), else `ERR_WORKER_UNSUPPORTED_OPERATION`. Then `exit` of the C library. |
+| `pid` | `process/__init__.mojo` | `getpid` |
 | `platform` | `process.ts` | `"linux"` |
 | `stdout`, `stderr` | `process.ts` | a new `WriteStream`, which only says which of the two it is |
 
 ## Host operations
 
 `process/values.ts` supplies the copied snapshot types and validation.
-`process.ts` groups the public overloads over `process.mojo` with the
+`process.ts` groups the public overloads over `process/__init__.mojo` with the
 effects in `process.rules.json`. Read the live environment on each access.
+The private `system/context.ts` declares `workingFolder` and `variable`
+with effects in `system/context.rules.json`. This gives path and OS
+queries access to these two independent operations without importing
+process streams or creating a cycle through the OS signal table.
 The environment handle has no snapshot except the owned list of names.
 Reject NUL before calling libc and preserve absence separately from an
 empty variable. `chdir` changes the process directory. Program arguments
@@ -50,7 +54,7 @@ event groups. No separate adapter implements those groups here.
 
 ## Stateless queries
 
-`process.ts` declares the following functions of `process.mojo`. A
+`process.ts` declares the following functions of `process/__init__.mojo`. A
 snapshot is taken once per call, with public conversion in Tsonic.
 
 | Declaration | System source and errors |
@@ -72,7 +76,7 @@ values as ERR_OUT_OF_RANGE. Release all temporary storage on every exit.
 
 ## System records and changes
 
-`cgroup.mojo` locates the memory controller of the calling process.
+`process/cgroup.mojo` locates the memory controller of the calling process.
 Match its group with the root field of a visible mount and read each
 level up to that mount. Respect finite `memory.max` and `memory.high`
 on v2 and hard and soft limits on v1. A level with no controller adds
@@ -80,7 +84,7 @@ no constraint. A system error other than an absent file propagates.
 Deduct usage at the level whose limit it belongs to. The constraint
 query alone needs no usage reads.
 
-`account.mojo` resolves user and group names through reentrant libc
+`process/account.mojo` resolves user and group names through reentrant libc
 lookups with call-local scratch storage. Missing names and user ids give
 `ERR_UNKNOWN_CREDENTIAL`. Resolve every name before changing groups.
 Run process credential and mask changes only on the program thread.
@@ -123,7 +127,7 @@ and cannot fail.
 
 ## Writes to a closed peer
 
-`pipe.mojo` comes from globals-mojo. Its
+`console/pipe.mojo` comes from globals-mojo. Its
 [output design and measurements](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/console.md#output)
 govern process and file writes. Both regular files and pipes use one
 `pwritev2` with offset −1 and `RWF_NOSIGNAL` (0x100) per attempt. Use
@@ -153,7 +157,7 @@ cannot fail. Terminal queries, registration and waits report coded
 system failures. Do not change a process-global signal disposition
 as a side effect of closing a stream.
 
-Move credential access to `src/process/account.mojo` and cgroup
-measurement to `src/process/cgroup.mojo`. The native module lives in
+Credential access belongs to `src/process/account.mojo` and cgroup
+measurement belongs to `src/process/cgroup.mojo`. The native module lives in
 `src/process/__init__.mojo`. Process primitives that workers must
 never call check the thread and native worker identity first.

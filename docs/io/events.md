@@ -14,6 +14,10 @@ but a running listener remains alive until its invocation returns or
 throws. Invoke outside the storage lock. A release error follows the
 listener error path. The last holder ends the callback exactly once.
 A subscription owns its removal function and makes close idempotent.
+A native source checks that a registration is still live before delivery.
+After subscription close it starts no call, even if an earlier listener
+closed the subscription during that dispatch. The portable emitter
+retains its Tsonic snapshot as specified by the common contract.
 
 `once` resolves once and detaches its error registration as well.
 `on` owns its queue and detaches on return, failure and early close.

@@ -33,9 +33,9 @@ distinct from that file. The byte check alone proves no public signature.
 [globals-mojo](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md)
 owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
-`src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
-`src/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
-The same source owns `src/pipe.mojo`, which protects pipe writes.
+`src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
+`src/intl/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
+The same source owns `src/console/pipe.mojo`, which protects pipe writes.
 Correct all these files in globals-mojo only. The public classes follow [node:url](host/url.md).
 The installed packages have no runtime dependency on each other.
 
@@ -80,14 +80,14 @@ independent of a port to macOS.
 
 | Owner | Linux only |
 | --- | --- |
-| `__init__.mojo` and `syserror.mojo` | Linux x86-64 target check, errno values, glibc `__errno_location` and `strerrorname_np` |
-| `fsfile.mojo`, `fstree.mojo` and `fs/` | `stat`, `statfs` and `dirent` layouts, file flags and mode bits, `AT_*` values, clock numbers and `copy_file_range` |
+| `__init__.mojo` and `system/errors.mojo` | Linux x86-64 target check, errno values, glibc `__errno_location` and `strerrorname_np` |
+| `fs/file.mojo`, `fs/tree.mojo` and `fs/` | `stat`, `statfs` and `dirent` layouts, file flags and mode bits, `AT_*` values, clock numbers and `copy_file_range` |
 | `os.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
-| `process.ts` and `process.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
-| `account.mojo` | glibc user and group records and credential calls |
-| `cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
-| `crypto.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
-| `pipe.mojo` and `icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
+| `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
+| `process/account.mojo` | glibc user and group records and credential calls |
+| `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
+| `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
+| `console/pipe.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 
 ## 4. Directories
 
@@ -100,6 +100,7 @@ with one stem count as one unit. Subfolders do not count. The exception
 is `src` with 28 units. Its public names are the import paths of the 28
 top-level Node modules. Private entries belong in subject folders.
 
+The system, console and intl packages have a private `__init__.mojo`.
 The tree below identifies the files supplying the initial public group.
 The module pages name additions and the paths of private files.
 
@@ -122,12 +123,14 @@ The module pages name additions and the paths of private files.
         path/win32.ts           Windows surface
         path/win32root.ts       drive and share roots
         os.ts, os.mojo, os.rules.json
+        os/constants.ts         signal, errno and priority tables
         os/values.ts            shared snapshots
-        process.ts, process.mojo, process.rules.json
-        account.mojo            process credential lookup and changes
-        cgroup.mojo             mounted memory controller hierarchy
+        process.ts, process/__init__.mojo, process.rules.json
+        process/account.mojo            process credential lookup and changes
+        process/cgroup.mojo             mounted memory controller hierarchy
+        system/context.ts, system/context.mojo, system/context.rules.json
         process/values.ts       shared snapshots and validation
-        pipe.mojo               write protection for Linux descriptors
+        console/pipe.mojo               write protection for Linux descriptors
         fs.ts, fs.rules.json
         fs/__init__.mojo        native fs package
         fs/promises.ts, fs/promises.mojo, fs/promises.rules.json
@@ -141,10 +144,10 @@ The module pages name additions and the paths of private files.
         url/parts.ts            common Node value classes
         url/params.ts, url/params.mojo, url/params.rules.json    shared URL handles
         url/legacy.ts           legacy URL operations
-        crypto.ts, crypto.mojo, crypto.rules.json
-        syserror.mojo           errno, C strings and failures
-        fsfile.mojo             whole-file operations
-        fstree.mojo             directory operations and tree removal
+        crypto.ts, crypto/__init__.mojo, crypto.rules.json
+        system/errors.mojo           errno, C strings and failures
+        fs/file.mojo             whole-file operations
+        fs/tree.mojo             directory operations and tree removal
     test/
         contract/missing.json   exact absent public signatures
         contract/uncovered.json declarations without a passing client

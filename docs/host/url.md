@@ -57,7 +57,7 @@ changes to the same fields. Accesses take valid handles and replace or
 return owned values directly, without fallible system calls. No storage
 method can fail, invoke a callback or keep a borrowed input.
 
-The shared `icu.mojo`, `url/host.mojo` and `url/host.rules.json` come from
+The shared `intl/icu.mojo`, `url/host.mojo` and `url/host.rules.json` come from
 globals-mojo. Its [domain rules](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md#domains) cover both directions. The shared ICU dependency is the `icu` conda package or the system library. Domain conversions use a thread-safe loader and call-local
 allocated results, so they may run on any thread. Each releases its
 result exactly once. The library load can fail. Invalid input gives the

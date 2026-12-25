@@ -2,7 +2,7 @@
 
 The public forms are those of node-js `docs/host/path.md`. The Linux and
 POSIX forms use slash rules. Windows paths use both separators on every
-host. The functions are lexical. Resolution can ask `./process` for the
+host. The functions are lexical. Resolution can ask `system/context.ts` for the
 working directory. `./path/parts` owns the
 single copied `ParsedPath`. `path/posix.ts` forwards the Linux operations
 and type. `join` and `resolve` each take one `...parts: Slice<string>`.
@@ -33,6 +33,11 @@ This includes a path of separators, after the drive prefix on Windows.
 For example, `basename("b/", "ab")` gives `"b/"`. The differential cases in
 node-js `test/support/paths.mjs` check both path syntaxes, including supplementary characters.
 
+Glob ranges use signed int64 endpoints. Accumulate magnitudes as
+unsigned integers and check each digit before appending it. Compare
+an unsigned distance to the step so a range spanning zero is exact
+at both extremes. Leading-zero widths count ASCII bytes.
+
 ## Windows rules
 
 `src/path/win32.ts` has the same exports for the rules of Windows, which every host needs for `node:path/win32`. It follows `path.win32` of Node: both separators are accepted and `\` is written; a root is a drive (`C:`), a UNC share (`\\server\share`) or a device (`\\.\`, `\\?\`); names that Windows reserves, such as `CON:`, are kept from becoming a device path; `relative` compares without regard to case.
@@ -45,5 +50,5 @@ node-js `test/support/paths.mjs` check both path syntaxes, including supplementa
 
 
 These functions need no native declaration. Only relative resolution
-needs the working directory from [process](process.md). Parsing and
+uses the same current directory query as [process](process.md). Parsing and
 matching never read a directory.

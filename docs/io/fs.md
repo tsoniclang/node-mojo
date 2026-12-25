@@ -3,8 +3,8 @@
 `fs.ts` owns the public overloads. `fs/options.ts` and `fs/stats.ts`
 supply the reference option and snapshot classes. `fs/from-native.ts`
 converts metadata for the synchronous and [task](tasks.md) forms.
-`fs/__init__.mojo` implements the declarations with `fsfile.mojo` and
-`fstree.mojo`. `fs.rules.json` records effects.
+`fs/__init__.mojo` implements the declarations with `fs/file.mojo` and
+`fs/tree.mojo`. `fs.rules.json` records effects.
 
 ## Functions
 
@@ -20,7 +20,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | `readdirSync` | `opendir`, `readdir`, `closedir`; without `.` and `..`, in the order of the file system |
 | `realpathSync` | `realpath` resolves parent links and gives an absolute path |
 | `renameSync`, `symlinkSync`, `unlinkSync` | `rename` reports EXDEV across volumes. Use `symlink` and `unlink` directly and report a missing path at unlink. |
-| `accessSync`, `chmodSync`, `linkSync`, `readlinkSync`, `rmdirSync`, `truncateSync` | Use the corresponding Linux operation after validating mode or length. Readlink grows its buffer only on a full read. |
+| `accessSync`, `chmodSync`, `linkSync`, `readlinkSync`, `rmdirSync`, `truncateSync` | Use the corresponding Linux operation after validating any signed length. Readlink grows its buffer only on a full read. |
 | `chownSync`, `lchownSync`, `utimesSync`, `lutimesSync` | Preserve the follow-link choice for ownership changes and `utimensat`. Reject nonfinite times. A negative value selects the current wall clock in whole milliseconds. Read CLOCK_REALTIME once if either input is negative. |
 | `statfsSync` | One statfs call, with the exact counts in the shared StatFs snapshot. |
 | `readdirEntriesSync`, `opendirSync` | Use the same directory traversal and keep entry names and kinds. Resolve an unknown kind by a relative stat. Close the directory on failure, exhaustion and early exit. Recursive results retain their relative paths. |
@@ -94,7 +94,7 @@ In particular 4096 clears every execute bit and 65535 sets all three.
 The position and length checks accept every nonnegative int64.
 Kernel limits report their actual error inside an asynchronous task. The same
 flags and modes apply to `open` and `openSync`. Set close-on-exec.
-Validate position and length in Tsonic for both forms.
+Validate position and length in `fs/from-native.ts` for both forms.
 
 The handle belongs to the program thread. Its slot holds an optional
 `ArcPointer` to the descriptor. Each accepted worker keeps a reference
