@@ -6,11 +6,13 @@ are in `contract/cases/timers` of node-js.
 
 ## Callback timers
 
-Pin `src/timers.ts`, `src/timers/handles.ts` and `src/timers/promises.ts`.
+Pin `src/timers.ts`, `src/timers/tokens.ts` and `src/timers/promises.ts`.
 `src/timers/__init__.mojo` supplies the callback operations, with
-`src/timers.rules.json`. `src/timers/handles.mojo` owns the shared
-timeout, immediate, cancel and interval records. Give the native
-handle classes their facts in `src/timers/handles.rules.json`.
+`src/timers.rules.json`. Take `src/timers/handles.mojo` from globals-mojo.
+It owns the active registration, callback, flag and loop token.
+`src/timers/tokens.mojo` binds each private native callback handle to
+one `NativeTimer`. `src/timers/tokens.rules.json` states their facts.
+Handle identity is the identity of the underlying registration.
 Only the program loop can mutate these records.
 
 A callback timer has one active loop registration. Its Handler owns
@@ -31,12 +33,18 @@ The end of main stays the end of the program.
 
 ## Promise timers
 
-`src/timers/promises.mojo` and `src/timers/promises.rules.json` return
-a Pending for each requested wait. An owned guard cancels the registered
-timer when the wait ends early. Wake through the loop. Repeated ticks
-are counted until the next request, with only one outstanding consumer.
-The Tsonic generator emits the count and clears the registration in
-finally. schedulerWait uses this same path.
+`src/timers/wait.ts` declares the private operations of `src/timers/wait.mojo`.
+Their effects are in `src/timers/wait.rules.json`. A one-shot wait returns
+the result of `loop.sleep`, including delay zero for an immediate. Closing
+this Pending removes its timer. Only JavaScript needs a separate guard
+to abort a native promise. No second cancellation action is necessary.
+For repeated ticks one Handler owns an interval registration, with a
+shared count of ready ticks and at most one waiting Signal. Consume
+a ready tick immediately, or take the pending value of the Signal.
+Interval identity follows the shared state. The Tsonic generator
+yields the tick count and clears the registration in finally.
+schedulerWait uses the one-shot wait. Closing an interval cancels the
+loop token, including when the handler has been detached.
 
 ## Native rules and checks
 

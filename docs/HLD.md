@@ -35,7 +35,8 @@ owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
 `src/intl/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
-The same source owns `src/console/pipe.mojo`, which protects pipe writes.
+The same source owns `src/console/pipe.mojo`, which protects pipe writes,
+and `src/timers/handles.mojo`, the callback timer and registration code.
 Correct all these files in globals-mojo only. The public classes follow [node:url](host/url.md).
 The installed packages have no runtime dependency on each other.
 
