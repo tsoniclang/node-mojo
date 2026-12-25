@@ -29,6 +29,31 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | `openSync`, `readSync`, `writeSync`, `closeSync` | FileHandle owns the descriptor. An explicit position selects pread or pwrite without changing the cursor. Return the number transferred, with zero at EOF. Never retain the lent buffer. |
 | `rmSync` | below |
 
+## Additional Linux declarations
+
+`fs/__init__.mojo` owns the following primitives. All take a text path
+first. A failure of the named operation raises its system code. Embedded
+NUL raises `ERR_INVALID_ARG_VALUE` before a system call. All operations
+use call-local storage and the thread rules below.
+
+| Declaration after the path | System operation |
+| --- | --- |
+| `makeFolder(parents: boolean): string \| null` | mkdir. Return the first created path only in recursive mode. |
+| `accessPath(mode: uint32): void` | access with the supplied permission bits |
+| `changeMode(mode: uint32): void` | chmod |
+| `changeOwner(uid: int32, gid: int32, follow: boolean): void` | chown or lchown |
+| `changeTimes(atime: float64, mtime: float64, follow: boolean): void` | utimensat in seconds, AT_SYMLINK_NOFOLLOW for links. Reject unrepresentable times. |
+| `makeHardLink(destination: string): void` | link |
+| `readLink(): string` | readlink |
+| `removeFolder(): void` | rmdir |
+| `truncateFile(length: int64): void` | truncate |
+| `fileSystemNumbers(): int64[7]` | statfs in the constructor order of StatFs |
+| `directoryKinds(kinds: mut<uint8[]>): string[]` | opendir, readdir, closedir. Return immediate names and matching d_type bytes in one pass. Use fstatat with AT_SYMLINK_NOFOLLOW for DT_UNKNOWN. |
+
+The blocking forms own no state between calls. Work items can call them
+without a loop. Directory traversal owns the returned arrays, and
+`directoryKinds` retains no loan of its output parameter.
+
 ## rm
 
 1. `lstat`. A missing path is `ENOENT`, or nothing with `force`.

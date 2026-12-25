@@ -2,7 +2,7 @@
 
 | Export | Where | Way |
 | --- | --- | --- |
-| `WriteStream.write` | `process.mojo` | `write(2)` to the descriptor 1 or 2 until all bytes are out. `EINTR` is repeated; `EAGAIN` waits with `poll`. No buffer in the program, so nothing is lost at `exit`. |
+| `WriteStream.write` | `process.mojo` | The shared write operation to descriptor 1 or 2 until all bytes are out. `EINTR` is repeated; `EAGAIN` waits with `poll`. No buffer in the program, so nothing is lost at `exit`. |
 | `argv` | `process.mojo` | `std.sys.argv()`, with the program twice at the front |
 | `cwd` | `process.mojo` | `getcwd` with a block that the C library makes; it is freed after the copy |
 | `env` | `process.mojo` | `getenv`; a missing variable is `null`, an empty one is an empty text |
@@ -32,6 +32,28 @@ code belongs to the program and a null value clears it.
 The text sink borrows the process descriptor. The shared byte streams,
 listeners, resize and subscription behavior depend on the stream and
 event groups. No separate adapter implements those groups here.
+
+## Stateless queries
+
+`process.ts` declares the following functions of `process.mojo`. A
+snapshot is taken once per call, with public conversion in Tsonic.
+
+| Declaration | System source and errors |
+| --- | --- |
+| `parentNumber(): int32` | getppid, total |
+| `userNumber(effective: boolean): uint32`, `groupNumber(effective: boolean): uint32` | getuid or geteuid and getgid or getegid, total |
+| `groupNumbers(): uint32[]` | getgroups, include the effective group if absent. Preserve the system error on failure. |
+| `monotonicTime(): int64` | clock_gettime with CLOCK_MONOTONIC, nanoseconds, total on Linux |
+| `processAge(): float64` | CLOCK_BOOTTIME minus /proc/self/stat start ticks divided by sysconf(_SC_CLK_TCK), seconds |
+| `cpuNumbers(thread: boolean): int64[2]` | getrusage for the calling thread or process, user and system microseconds |
+| `resourceNumbers(): int64[16]` | getrusage for the process in ResourceUsage constructor order |
+| `memoryNumbers(): int64[5]` | resident bytes from /proc/self/statm, allocator bytes from mallinfo2. A native heap has no separately accounted V8 external storage or ArrayBuffers. |
+| `memoryLimit(): int64`, `availableBytes(): int64` | Read effective memory constraint and usage from cgroup files and free bytes from sysinfo. No limit gives zero for the constraint. Cap available bytes at physical free memory. |
+
+All process records and system query results use local storage. They may
+run on any thread. Except for the total operations above, propagate
+system errors by code, invalid host records as EIO and unrepresentable
+values as ERR_OUT_OF_RANGE. Release all temporary storage on every exit.
 
 ## Native rules
 
