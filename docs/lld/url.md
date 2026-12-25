@@ -15,6 +15,16 @@ the URL's search or href updates the same list. Snapshot queries return
 owned values in iteration order. A null initializer makes an empty list.
 The second arguments to `has` and `delete` select by both name and value.
 
+`url/params.mojo` supplies the storage of `URLHandle` and
+`URLSearchParamsHandle` using reference-counted `ArcPointer` values.
+`url/params.rules.json` states the effects. Store the path as one text
+and a flag for a path without segments. Only parsing needs the segments.
+The query handle owns the entries and the change flag. An update reads
+the relevant fields, computes the replacement in Tsonic and commits
+the change in one native call. Storage implements no URL or encoding
+rules. The setters for href and search reset the contents of the
+existing parameter handle in place.
+
 Parse an input with an optional base before making or replacing a URL.
 Construction and an invalid href fail with `ERR_INVALID_URL`. The
 nonthrowing forms return false or null on an invalid URL. Other setters
@@ -31,6 +41,11 @@ These conversions open no file and start no network operation.
 the raw search string and build a query only when requested.
 
 ## Native rules
+
+Storage methods use the program thread because aliasing handles allow
+changes to the same fields. Accesses take valid handles and replace or
+return owned values directly, without fallible system calls. No storage
+method can fail, invoke a callback or keep a borrowed input.
 
 The shared `url/host.mojo` and `url/host.rules.json` come from
 globals-mojo. Domain conversions use a thread-safe loader and call-local
