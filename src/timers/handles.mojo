@@ -10,6 +10,18 @@ trait Tick(Callback):
 
 
 @fieldwise_init
+struct Delivery[F: Tick](Handler, not Deinitable):
+    var callback: Self.F
+
+    def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
+        self.callback.invoke(loop)
+        return None
+
+    def end(deinit self, mut loop: Loop) raises Failure:
+        self.callback^.end(loop)
+
+
+@fieldwise_init
 struct Registration(Movable):
     var token: Optional[Timer]
     var delay: UInt64

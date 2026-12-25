@@ -1,16 +1,17 @@
+import { common, ICU } from "../intl/icu";
 // Owns the host parser of the URL Standard.
 import { endsInNumber, parseIpv4 } from "./ipv4";
 import { parseIpv6 } from "./ipv6";
 import { controlSet, decodeText, encodeText } from "./percent";
 
 // The ASCII form of a domain by UTS 46, or null. Only for names outside ASCII.
-declare function nativeDomainToAscii(domain: string): string | null;
-declare function nativeDomainToUnicode(domain: string): string | null;
+declare function nativeDomainToAscii(service: ICU, domain: string): string | null;
+declare function nativeDomainToUnicode(service: ICU, domain: string): string | null;
 
 // The caller passes the ASCII hostname after parsing it.
 export function unicodeHost(domain: string): string {
     if (!domain.startsWith("xn--") && !domain.contains(".xn--")) return domain;
-    return nativeDomainToUnicode(domain) ?? domain;
+    return nativeDomainToUnicode(common(), domain) ?? domain;
 }
 
 function isForbiddenHost(c: uint32): boolean {
@@ -31,7 +32,7 @@ function isPlainDomain(domain: string): boolean {
 function toAscii(domain: string): string | null {
     if (isPlainDomain(domain)) return domain.lower();
     if (domain.contains("\x00")) return null;
-    return nativeDomainToAscii(domain);
+    return nativeDomainToAscii(common(), domain);
 }
 
 function bracketed(input: Slice<uint32>): string | null {

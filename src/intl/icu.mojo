@@ -1,42 +1,49 @@
-# This ICU installation owns every versioned symbol of one service.
+# Versioned symbols of one ICU installation.
 from std.memory import ArcPointer
 from std.ffi import OwnedDLHandle, RTLD
 
 
-struct ICU(Movable):
-    var library: OwnedDLHandle
+struct ICU(ImplicitlyCopyable, Identifiable):
+    var library: ArcPointer[OwnedDLHandle]
     var suffix: String
+    var major: Int
 
-    def __init__(out self, version: Int) raises:
-        self.library = OwnedDLHandle(String("libicuuc.so.", version), RTLD.NOW | RTLD.NODELETE)
-        self.suffix = String("_", version)
-
-
-def load_icu() raises -> ICU:
-    for version in range(78, 73, -1):
+    def __init__(out self, var library: OwnedDLHandle, major: Int) raises:
+        var suffix = String("_", major)
         try:
-            return ICU(version)
+            _ = library.get_function[NoneType]("u_getVersion" + suffix)
+        except:
+            raise Error(String("ERR_ICU_MISSING: libicuuc.so.", major, " has no u_getVersion", suffix))
+        self.library = ArcPointer(library^)
+        self.suffix = suffix^
+        self.major = major
+
+    def __is__(self, other: Self) -> Bool:
+        return self.library is other.library
+
+
+def load_icu(high: Int) raises -> Optional[ICU]:
+    for major in range(high, 73, -1):
+        var library: OwnedDLHandle
+        try:
+            library = OwnedDLHandle(String("libicuuc.so.", major), RTLD.NOW | RTLD.NODELETE)
         except:
             continue
-    raise Error("ERR_ICU_MISSING: domain conversion requires libicuuc.so.74 through .78 (conda package icu)")
+        return ICU(library^, major)
+    return None
 
 
 struct International(Movable):
     var uc: ICU
     var data: OwnedDLHandle
 
-    def __init__(out self, version: Int) raises:
-        self.uc = ICU(version)
-        self.data = OwnedDLHandle(String("libicui18n.so.", version), RTLD.NOW | RTLD.NODELETE)
-
-
-def load_intl() raises -> International:
-    for version in range(78, 73, -1):
+    def __init__(out self, uc: ICU, var data: OwnedDLHandle) raises:
         try:
-            return International(version)
+            _ = data.get_function[NoneType]("ucol_open" + uc.suffix)
         except:
-            continue
-    raise Error("ERR_ICU_MISSING: Intl requires matching libicuuc.so and libicui18n.so versions 74 through 78")
+            raise Error(String("ERR_ICU_MISSING: libicui18n.so.", uc.major, " has no ucol_open", uc.suffix))
+        self.uc = uc.copy()
+        self.data = data^
 
 
 @fieldwise_init
@@ -51,16 +58,40 @@ struct NativeIntl(ImplicitlyCopyable, Identifiable):
 
 
 struct Services(Defaultable, Movable):
+    var selected: Optional[ICU]
     var loaded: Optional[NativeIntl]
 
     def __init__(out self):
+        self.selected = None
         self.loaded = None
 
 
+def common(mut services: Services) raises -> ICU:
+    if not services.selected:
+        services.selected = load_icu(99)
+        if not services.selected:
+            raise Error("ERR_ICU_MISSING: libicuuc.so version 74 or later is required")
+    return services.selected.value().copy()
+
+
 def intl(mut services: Services) raises -> NativeIntl:
-    if not services.loaded:
-        services.loaded = NativeIntl(ArcPointer(load_intl()))
-    return services.loaded.value()
+    if services.loaded:
+        return services.loaded.value()
+    var uc = common(services)
+    while True:
+        var data: OwnedDLHandle
+        try:
+            data = OwnedDLHandle(String("libicui18n.so.", uc.major), RTLD.NOW | RTLD.NODELETE)
+        except:
+            var lower = load_icu(uc.major - 1)
+            if not lower:
+                raise Error("ERR_ICU_MISSING: Intl requires matching libicuuc.so and libicui18n.so version 74 or later")
+            uc = lower.take()
+            continue
+        var loaded = NativeIntl(ArcPointer(International(uc, data^)))
+        services.selected = uc^
+        services.loaded = loaded
+        return loaded^
 
 
 def invalid(text: String) -> Error:
@@ -93,7 +124,7 @@ def terminated(text: String) raises -> String:
 
 
 def utf16(uc: ICU, text: String) raises -> List[UInt16]:
-    var convert = uc.library.get_function[Int]("u_strFromUTF8" + uc.suffix)
+    var convert = uc.library[].get_function[Int]("u_strFromUTF8" + uc.suffix)
     var count = Int32(0)
     var status = Int32(0)
     var length = bytes_for(text)
@@ -108,7 +139,7 @@ def utf16(uc: ICU, text: String) raises -> List[UInt16]:
 
 
 def utf8(uc: ICU, units: Span[UInt16, _]) raises -> String:
-    var convert = uc.library.get_function[Int]("u_strToUTF8" + uc.suffix)
+    var convert = uc.library[].get_function[Int]("u_strToUTF8" + uc.suffix)
     var count = Int32(0)
     var status = Int32(0)
     _ = convert(Int(0), Int32(0), Pointer(to=count), units.unsafe_ptr(), Int32(len(units)), Pointer(to=status))
