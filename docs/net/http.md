@@ -11,7 +11,8 @@ are the portable sources from node-js. The private `src/network/token.ts`
 is the shared ASCII test. Use the URL endpoint owned by globals-mojo for
 string requests. Check the selected scheme, then use the host, port and
 path of that endpoint. `src/http/tables.ts` supplies the Node method and
-status names. Check them against the actual reference. `src/http/handles.ts` owns each shared connection
+status names. Look up a single status directly and build the whole
+map only for `STATUS_CODES()`. Check both against the reference. `src/http/handles.ts` owns each shared connection
 and message lifetime. `src/http/{client,server}.ts` accept requests and
 manage listening, reuse, idle limits and cancellation. An agent queues
 work by connection key and returns only a live, fully drained connection.
@@ -88,7 +89,11 @@ a wait or application call.
 `src/http/listener.ts` owns accepted exchanges, limits and timeouts.
 Reuse the net listener. Hold at most the previous body and its read-ahead.
 Dispatch one request at a time, preserving the unconsumed bytes for the
-next head. A handler failure sends 500 if the final head was not sent,
+next head. Start every attached handler in registration order, even
+when an earlier handler waits. Observe each returned task independently
+through the common delivery service. Drain unread input after the
+handlers return or the response ends. Report late failures even after
+the exchange closes. A handler failure sends 500 if the final head was not sent,
 otherwise ends that transport. Report it through the server without
 stopping the listener. On close, end idle connections and wait for active
 responses. A handler can return before the response ends. After the
@@ -127,5 +132,7 @@ pair with a slow first response, a stalled body, a trickled head, an
 idle connection, a header count limit, a byte limit and a request count
 limit. Use raw TCP for the bytes seen on the wire. Send one ordinary
 request after handler failures both before and after a final head.
-Exercise nonempty read-ahead during upgrade. Compare the actual method
+Have one listener wait for a later one, then check that its failure
+after the response still reaches the server. Exercise nonempty read-ahead
+during upgrade. Compare the actual method
 and status tables against `node:http` in `test/network/pressure.mjs`.
