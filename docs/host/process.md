@@ -122,6 +122,9 @@ Access to mutable process settings and environment storage belongs to
 the program thread. Mutations, process record reads and account lookups
 propagate errors. Exit and abort check the first thread before calling
 the terminal operation, which never returns and has no failure result.
+The abort operation calls libc abort to deliver SIGABRT. Mojo's trap
+can deliver SIGILL. Check the signal from an installed child process
+with core dumps disabled.
 Getter operations on a `Defaultable` program state read initialized values
 and cannot fail.
 
