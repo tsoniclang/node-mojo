@@ -55,6 +55,23 @@ The installed packages have no runtime dependency on each other.
   Each external declaration has its implementation in the matching module
   and its facts in the adjacent rules file. Overloads share a name.
 
+### Linux only
+
+Keep system details in the following owners under `src/`. The public
+operations, including Windows path syntax in `node:path/win32`, are
+independent of a port to macOS.
+
+| Owner | Linux only |
+| --- | --- |
+| `__init__.mojo` and `syserror.mojo` | Linux x86-64 target check, errno values, glibc `__errno_location` and `strerrorname_np` |
+| `fsfile.mojo`, `fstree.mojo` and `fs/` | `stat`, `statfs` and `dirent` layouts, file flags and mode bits, `AT_*` values, clock numbers and `copy_file_range` |
+| `os.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
+| `process.ts` and `process.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
+| `account.mojo` | glibc user and group records and credential calls |
+| `cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
+| `crypto.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
+| `pipe.mojo` and `icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
+
 ## 4. Directories
 
 The tree lists the current groups and the package layout for phase A.

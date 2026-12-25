@@ -135,11 +135,17 @@ stays open across a yield.
 
 `fs/copy.mojo` performs the same recursive system operations for `cpSync`
 and the pool job of `cp`. Read file identity before overwriting. Reject
-identical files and destinations below the source. Reject conflicts
+identical files and destinations below the source. Resolve the nearest
+existing destination parent before this check. Even through a directory
+alias, report `ERR_FS_CP_EINVAL` before creating any part of the copy.
+Otherwise the traversal can copy its own output until paths are too long.
+Reject conflicts
 between directory and nondirectory entries. Create missing parents.
 Without force, leave an existing destination untouched or report
 `ERR_FS_CP_EEXIST` when requested. By default preserve links and resolve
 relative targets against their source parent. A verbatim copy uses the
-written target. Dereferencing follows the target and conflicts with
+written target. A dangling link supplied directly to `cpSync` raises
+`ENOENT`, including when verbatim. The task form and links inside a
+directory retain dangling links. Dereferencing follows the target and conflicts with
 verbatim copy. Preserve timestamps on request. Use only per-call state
 and propagate saved system errors.
