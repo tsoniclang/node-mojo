@@ -154,6 +154,7 @@ The module pages name additions and the paths of private files.
         pending.json            unfinished installed clients and dependencies
         form.mjs
         run.mjs                 native test runner
+        platform/numbers.ts     installed numeric and text boundaries, with numbers.out
         native/<module>.mojo    native clients
         native/fsremove.mojo    isolated tree-removal test
         native/check.mojo       shared test operations
@@ -211,5 +212,8 @@ Native tests use the driver checkout’s runtime sources under the same
 Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
 node-js `test/support/paths.mjs` supplies both generated path comparisons. The
-installed runner exercises the real package without stand-ins.
+installed runner exercises the real package without stand-ins. It runs
+the provider's `test/platform/numbers.ts` plus generated supplementary
+suffix cases with `--platform`. No provider-only case contributes to
+common declaration coverage or appears in the pending list.
 Use bounded memory, swap, tasks, output and time for every build and run.
