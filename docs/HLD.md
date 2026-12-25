@@ -36,7 +36,7 @@ owns the private URL parser and domain conversion. Take
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
 `src/intl/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
 The same source owns `src/network/__init__.mojo` and `src/network/errors.mojo`
-for system error handling and borrowed C buffers,
+for system error handling, `src/text/cstring.mojo` for borrowed C buffers,
 `src/text/base64.mojo` for the Base64 alphabet and byte operations,
 `src/console/pipe.mojo`, which protects pipe writes,
 `src/timers/handles.mojo`, the callback timer and registration code,
@@ -95,7 +95,7 @@ independent of a port to macOS.
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
-| `network/errors.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and C text conversion |
+| `network/errors.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
 | `console/pipe.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 
 ## 4. Directories
@@ -156,6 +156,7 @@ The module pages name additions and the paths of private files.
         crypto.ts, crypto/__init__.mojo, crypto.rules.json
         network/errors.mojo       shared errno and C error text
         text/base64.mojo          shared Base64 byte groups
+        text/cstring.mojo         bounded C buffers and external text
         system/errors.mojo           constants and file failures
         fs/file.mojo             whole-file operations
         fs/tree.mojo             directory operations and tree removal
