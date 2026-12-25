@@ -1,36 +1,33 @@
 # Implementation status
 
-[Coverage and phases](HLD.md#6-coverage) defines the remaining groups.
+[Coverage and phases](HLD.md#6-coverage) defines the groups. The supported
+build uses Linux x86-64, Mojo 1.3.0 and the Node 26.13.1 interface.
 
-| Group | Available evidence |
+## Evidence
+
+The installed package exposes 511 checked exports and members. The
+reference suite builds 168 shared clients. Of these, 67 run and match
+their controls. The [pending list](../test/pending.json) identifies
+the missing dependencies and exact diagnostics of the other 101 clients.
+Any other failure or an unexpected pass fails the run.
+
+| Group | Checks |
 | --- | --- |
-| Paths | The Tsonic implementation has Linux paths and private Windows helpers. The standalone language harness compares them with Node on both syntaxes. |
-| Process and OS | The basic calls have a native client in `test/native/process.mojo`. |
-| Files | Synchronous calls have a native client in `test/native/fs.mojo`. Tree removal has a separate opt-in fixture in `test/native/fsremove.mojo`. |
-| Crypto | The one-shot digest and random operations have a client in `test/native/crypto.mojo`. |
+| Paths | Compare POSIX and Windows path syntax, namespaced paths, rest inputs and glob matching with Node. |
+| Process and OS | Compare system queries, interfaces, memory, credentials, process status, stdout and stderr. The native client also checks cgroup limits and ancestors. |
+| Files | Check synchronous and task operations, cursor and positioned I/O, concurrent close, directory traversal, links, copy and removal. Native removal uses a fresh tree under `.temp/` and verifies that an external link target survives. |
+| URLs | Check shared parameter handles, parsing, domains, files, HTTP options, setters and legacy operations. |
+| Crypto | The native client checks one-shot digests and random operations. |
 
-## Open work
+The form check compares 25 files with the commits in
+[form.json](../form.json), including the shared URL sources and pipe
+writer. The native suite runs all four clients by default.
 
-- Phase A packages the native files for the Mojo backend. The source has
-  `fs.mojo` and no package initializer. The standalone runner flattens paths.
-  The linked build requires the directory layout in the HLD.
-- The copy list is empty. Phase A refreshes the pinned source, copies shared
-  classes and moves local helpers away from shared paths. The current code
-  places Stats and options in `fs.ts` and the stat conversion in `fs/stats.ts`.
-- Phase A covers the remaining path modules and rest inputs, process and OS
-  operations, EPIPE handling and the missing file operations including the
-  result of recursive mkdir, byte append and promise forms. Handles and
-  watchers depend on the shared stream and event work in phase B.
-- Phase A includes a default removal test confined to a new directory
-  under `.temp/`. The opt-in `node test/run.mjs fsremove` passes with Mojo
-  1.3.0, including the link to a directory outside the removed tree.
-  The runner requires explicit selection.
-- The JavaScript stand-ins for `fs` and `crypto` use wrapper objects for
-  bytes. The target uses `Uint8Array`. This breaks `fs/bytes`,
-  `crypto/sha256-bytes` and `crypto/random` in the stand-in harness.
-  The installed native clients and direct comparisons cover file bytes
-  in phase A and the full crypto group in phase B.
-- Phase B includes timers, Wake and networking. No network module exists.
-- A build of an installed client with the Mojo backend, the scope comparison
-  and the shared cases are outstanding. Neither the JavaScript stand-ins nor
-  direct native calls verify the native declaration links.
+## Remaining groups
+
+Phase B provides shared streams and events, including the dependent
+console, process streams and subscriptions, file streams and watchers.
+It also supplies the remaining crypto operations, timers, networking
+and the other modules listed in the [coverage table](HLD.md#6-coverage).
+A pending client records unfinished work. No public operation has a
+confirmed permanent platform exclusion.
