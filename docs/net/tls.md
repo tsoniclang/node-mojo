@@ -19,7 +19,14 @@ read-ahead exactly once. Only the session drives that descriptor.
 
 Validate settings and perform setup in the waiting operation. Reject
 a handshake without the required trust or name before reporting a
-secure event. Report the selected protocol, peer certificate, cipher
+secure event. A failed handshake reports the original error before
+releasing its client count. Even a listener already closing must see
+each such error before close resolves. On last release of an established
+session use the shared immediate close operation. It cannot retain a
+descriptor, start a wait or write over an interrupted record. After
+both close alerts the final descriptor shutdown is cleanup. An abrupt
+EOF without close_notify remains an error.
+Report the selected protocol, peer certificate, cipher
 and negotiated parameters from that session. A requested client
 certificate and required authentication are independent options.
 Timeout, shutdown and explicit destroy share the transport lifetime.
@@ -71,7 +78,11 @@ OpenSSL calls and stored session inspections follow the shared rules.
 `src/tls/__init__.mojo` keeps the opaque SecureContext identity of the
 shared context. Wrapping and unwrapping it cannot fail since these
 operations only retain that reference. Protocol, cipher and peer
-inspection use the live session. Listing ciphers reads an OpenSSL context.
+inspection use the live session. List ciphers from a temporary OpenSSL
+context. Include the two TLS 1.3 CCM suites in the discovery request and
+list only suites OpenSSL supplies. Node 26.13.1 returns these names even
+though they are absent from the OpenSSL default list. Do not change the
+defaults in contexts used for handshakes.
 All symbol lookup and certificate conversion are fallible operations
 on the program thread. Native code with
 `src/tls.rules.json` owns its copied output, releases references on
@@ -88,3 +99,6 @@ with a retained SNI callback. Verify both certificate snapshots against
 Node's readings of these same certificates. Start a large final write
 while the server sends its close alert before consuming the data.
 Require delivery of every byte and both shutdown directions.
+Reject ten concurrent connections with the wrong trust root, verify
+one error per connection, then serve a valid peer on the same listener.
+Repeat while closing the service and check that all errors precede close.
