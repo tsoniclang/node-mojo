@@ -6,7 +6,7 @@ build uses Linux x86-64, Mojo 1.3.0 and the Node 26.13.1 interface.
 ## Evidence
 
 The installed package exposes 511 checked exports and members. The
-reference suite builds 168 shared clients. Of these, 67 run and match
+reference suite builds 170 shared clients. Of these, 69 run and match
 their controls. The [pending list](../test/pending.json) identifies
 the missing dependencies and exact diagnostics of the other 101 clients.
 Any other failure or an unexpected pass fails the run.
