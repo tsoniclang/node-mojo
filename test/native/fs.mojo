@@ -56,7 +56,7 @@ def basics(root: String) raises:
     for byte in bytes:
         print(byte)
 
-    section("fs/copy-over")
+    section("fs/errors/copy-over")
     write(root + "/from.txt", "new")
     write(root + "/to.txt", "old and longer")
     copyContents(root + "/from.txt", root + "/to.txt")
@@ -74,18 +74,18 @@ def basics(root: String) raises:
 
 
 def errors(root: String) raises:
-    section("fs/exists-already")
+    section("fs/errors/exists-already")
     _ = makeFolder(root + "/folder", False)
     print("true" if fails(root + "/folder", "EEXIST", "mkdir") else "false")
 
-    section("fs/mkdir-missing-parent")
+    section("fs/errors/mkdir-missing-parent")
     print("missing parent", "true" if fails(root + "/x/y", "ENOENT", "mkdir") else "false")
 
     section("fs/nested-folders")
     _ = makeFolder(root + "/a/b/c", True)
     print("exists", "true" if pathExists(root + "/a/b/c") else "false")
 
-    section("fs/read-missing")
+    section("fs/errors/read-missing")
     print("read missing", "true" if fails(root + "/missing.txt", "ENOENT", "read") else "false")
 
 
@@ -96,7 +96,7 @@ def links(root: String) raises:
     print("old", "true" if pathExists(root + "/old.txt") else "false",
           "new", "true" if pathExists(root + "/new.txt") else "false")
 
-    section("fs/symlink-missing")
+    section("fs/errors/symlink-missing")
     makeLink(root + "/nothing.txt", root + "/dangling")
     var exists = "true" if pathExists(root + "/dangling") else "false"
     print("exists", exists, "link", "true" if kind(statNumbers(root + "/dangling", False)) == 40960 else "false")

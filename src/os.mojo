@@ -3,8 +3,8 @@ from std.ffi import external_call
 from std.os import getuid
 from std.pwd import getpwuid
 
-from .fsfile import O_CLOEXEC, close_descriptor, read_from, read_whole
-from .syserror import EINTR, ENOENT, clear_errno, copied, errno, failure
+from .fs.file import O_CLOEXEC, close_descriptor, read_from, read_whole
+from .system.errors import EINTR, ENOENT, clear_errno, copied, errno, failure
 
 comptime AF_INET = UInt16(2)
 comptime AF_INET6 = UInt16(10)
@@ -50,23 +50,6 @@ def take_uint(data: Span[UInt8, _], mut pos: Int, end: Int) -> UInt64:
     while pos < end and data[pos] >= 48 and data[pos] <= 57:
         value = value * 10 + UInt64(data[pos] - 48)
         pos += 1
-    return value
-
-
-def take_float(data: Span[UInt8, _], mut pos: Int, end: Int) -> Float64:
-    while pos < end and (data[pos] < 48 or data[pos] > 57):
-        pos += 1
-    var value = 0.0
-    while pos < end and data[pos] >= 48 and data[pos] <= 57:
-        value = value * 10.0 + Float64(data[pos] - 48)
-        pos += 1
-    if pos < end and data[pos] == 46:
-        pos += 1
-        var scale = 0.1
-        while pos < end and data[pos] >= 48 and data[pos] <= 57:
-            value += Float64(data[pos] - 48) * scale
-            scale *= 0.1
-            pos += 1
     return value
 
 
@@ -262,9 +245,9 @@ def cpu_times() raises -> List[Float64]:
     return result^
 
 
-def parse_cpuinfo(span: Span[UInt8, _], mut models: List[String], mut speeds: List[Float64]):
+def parse_cpuinfo(span: Span[UInt8, _], mut models: List[String], mut speeds: List[UInt32]) raises:
     var model = String("")
-    var speed = 0.0
+    var speed = UInt32(0)
     var started = False
     var pos = 0
     var size = len(span)
@@ -275,7 +258,7 @@ def parse_cpuinfo(span: Span[UInt8, _], mut models: List[String], mut speeds: Li
                 models.append(model^)
                 speeds.append(speed)
             model = String("")
-            speed = 0.0
+            speed = UInt32(0)
             started = True
         elif started and begins(span, pos, end, "model name"):
             var colon = pos
@@ -295,7 +278,10 @@ def parse_cpuinfo(span: Span[UInt8, _], mut models: List[String], mut speeds: Li
                 colon += 1
             if colon < end:
                 var at = colon + 1
-                speed = take_float(span, at, end)
+                var whole = take_uint(span, at, end)
+                if whole > UInt64(UInt32.max):
+                    raise Error("ERR_OUT_OF_RANGE: CPU speed in MHz is above the uint32 range")
+                speed = UInt32(whole)
         pos = end + 1
     if started:
         models.append(model^)
@@ -304,13 +290,13 @@ def parse_cpuinfo(span: Span[UInt8, _], mut models: List[String], mut speeds: Li
 
 def cpuSnapshot(
     mut models: List[String],
-    mut speeds: List[Float64],
+    mut speeds: List[UInt32],
     mut times: List[Float64]
 ) raises:
     var foundTimes = cpu_times()
     var info = read_whole("/proc/cpuinfo")
     var foundModels = List[String]()
-    var foundSpeeds = List[Float64]()
+    var foundSpeeds = List[UInt32]()
     parse_cpuinfo(Span(info), foundModels, foundSpeeds)
     var count = len(foundTimes) // 5
     if len(foundModels) > count:
@@ -318,7 +304,7 @@ def cpuSnapshot(
         foundSpeeds.shrink(count)
     while len(foundModels) < count:
         foundModels.append(String(""))
-        foundSpeeds.append(0.0)
+        foundSpeeds.append(0)
     models = foundModels^
     speeds = foundSpeeds^
     times = foundTimes^

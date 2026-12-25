@@ -1,8 +1,6 @@
 {
     "writeDescriptor": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "programArguments": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
-    "workingFolder": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
-    "variable": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "onFirstThread": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
     "endProgram": {"fails": false, "ends": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "programStatus": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},

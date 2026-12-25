@@ -29,7 +29,7 @@ writeFileSync(join(modules, "__init__.mojo"), "");
 for (const file of readdirSync(runtime)) {
     if (file.endsWith(".mojo") && file !== "__init__.mojo") symlinkSync(join(runtime, file), join(modules, file));
 }
-const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0",
+const limits = process.env.TSONIC_MOJO_SCOPE === "inherit" ? ["timeout"] : ["systemd-run","--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0",
     "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout"];
 
 function run(program, inputs, options) {
@@ -40,17 +40,21 @@ function expected(output) {
     return [...output.matchAll(/^== (.*)$/gm)].map(([line, name]) => name === "own" ? line + "\n" : line + "\n" + readFileSync(join(cases, name + ".out"), "utf8")).join("");
 }
 
-async function check(name) {
+async function check(name, sanitize = false) {
     const binary = join(work, name);
-    const built = await run("systemd-run", [...limits, "300",
-        mojo, "build", "-I", join(work, "modules"), "-I", join(root, "test/native"), join(root, "test/native", name + ".mojo"), "-o", binary], {});
+    const [program, ...args] = limits;
+    const flags = sanitize ? ["-O1", "--sanitize", "address"] : ["-O3"];
+    const built = await run(program, [...args, "300",
+        mojo, "build", ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), join(root, "test/native", name + ".mojo"), "-o", binary], {});
     if (!built.ok) return built.output + built.errors;
     const env = { ...process.env, NODE_MOJO_SET: "x=y é", NODE_MOJO_EMPTY: "" };
-    const { ok, output, errors } = await run("systemd-run", [...limits, "45", binary, "one two", "é"], { cwd: work, env, timeout: 60000 });
+    const { ok, output, errors } = await run(program, [...args, "45", binary, "one two", "é"], { cwd: work, env, timeout: 60000 });
     if (!ok) return output + errors.slice(0, 4000);
     if (name === "process" && errors !== "0123456789".repeat(20000)) return "Incomplete stderr write";
+    if (sanitize && errors) return errors.slice(0, 4000);
     const want = expected(output);
-    return output === want && output !== "" ? null : `wanted:\n${want}\nis:\n${output}`;
+    if (output !== want || !output) return `wanted:\n${want}\nis:\n${output}`;
+    return name === "callback" && !sanitize ? check(name, true) : null;
 }
 
 const failed = [];

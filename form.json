@@ -1,23 +1,35 @@
 {
   "node-js": {
-    "commit": "476900dace61fd99b59d0b15eef14bd567187d69",
+    "commit": "aa3f6fc3b60818681f809ed4b258a17c3e309cff",
     "files": [
+      "src/assert.ts",
+      "src/assert/strict.ts",
+      "src/buffer.ts",
+      "src/buffer/encoding.ts",
+      "src/events.ts",
+      "src/events/wake.ts",
       "src/fs/options.ts",
       "src/fs/stats.ts",
       "src/os/values.ts",
       "src/path/parts.ts",
       "src/process/values.ts",
+      "src/querystring.ts",
+      "src/querystring/options.ts",
+      "src/timers.ts",
+      "src/timers/promises.ts",
+      "src/timers/tokens.rules.json",
+      "src/timers/tokens.ts",
       "src/url/parts.ts"
     ]
   },
   "globals-mojo": {
-    "commit": "a971f7d907ba49da4e62d177a0d3fee157bc9600",
+    "commit": "a2f6841d81c9f1f5ce78702644fa55df9274a8bb",
     "files": [
-      "src/icu.mojo",
-      "src/pipe.mojo",
+      "src/console/pipe.mojo",
+      "src/intl/icu.mojo",
       "src/text/hex.ts",
-      "src/text/utf16.ts",
       "src/text/utf8.ts",
+      "src/timers/handles.mojo",
       "src/url/__init__.mojo",
       "src/url/authority.ts",
       "src/url/host.mojo",

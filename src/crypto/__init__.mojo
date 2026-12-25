@@ -1,20 +1,11 @@
 # Digests by libcrypto of OpenSSL 3, random values by the kernel.
 from std.ffi import OwnedDLHandle, external_call
 
-from .syserror import EINTR, errno, failure, terminated
+from ..text.bytes import hexadecimal
+from ..system.errors import EINTR, errno, failure, terminated
 
 # `RTLD_NOW | RTLD_NODELETE`: the library stays loaded, so the next call finds it at once.
 comptime LOAD_AND_KEEP = 2 | 4096
-
-
-def hexadecimal(bytes: Span[UInt8, _]) -> String:
-    var digits = "0123456789abcdef".as_bytes()
-    var result = String(unsafe_uninit_length=2 * len(bytes))
-    var to = result.unsafe_ptr_mut()
-    for index in range(len(bytes)):
-        to.unsafe_offset(2 * index)[] = digits[Int(bytes[index] >> 4)]
-        to.unsafe_offset(2 * index + 1)[] = digits[Int(bytes[index] & 15)]
-    return result^
 
 
 def digestBytes(algorithm: String, data: Span[UInt8, _]) raises -> String:
@@ -26,7 +17,7 @@ def digestBytes(algorithm: String, data: Span[UInt8, _]) raises -> String:
     var out = Array[UInt8, 64](fill=0)
     var size = UInt32(0)
     if kind == 0 or digest(data.unsafe_ptr(), len(data), out.unsafe_ptr(), Pointer(to=size), kind, Int(0)) != 1:
-        raise Error("ERR_OSSL_EVP_UNSUPPORTED: libcrypto refuses the algorithm " + algorithm)
+        raise Error("ERR_CRYPTO_INVALID_DIGEST: libcrypto refuses the algorithm " + algorithm)
     return hexadecimal(Span(out)[0 : Int(size)])
 
 

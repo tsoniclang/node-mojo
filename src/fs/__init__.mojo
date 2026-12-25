@@ -1,10 +1,10 @@
-# The functions that fs.ts declares. Files are in fsfile.mojo, folders in fstree.mojo.
+# The functions that fs.ts declares. Files are in fs/file.mojo, folders in fs/tree.mojo.
 from std.ffi import external_call
 
-from ..fsfile import StatBuffer, copy_whole, mode_of, read_whole, write_whole
-from ..fstree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
-from ..fstree import scan_folder
-from ..syserror import EINTR, ENOENT, ENOTDIR, copied, errno, failure, terminated
+from .file import StatBuffer, copy_whole, mode_of, read_whole, write_whole
+from .tree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
+from .tree import scan_folder
+from ..system.errors import EINTR, ENOENT, ENOTDIR, copied, errno, failure, terminated
 
 from .copy import CopyPolicy
 

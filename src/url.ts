@@ -31,7 +31,7 @@ function parameters(text: string): string[] {
     return pairs(parseForm(text.slice(start)));
 }
 
-export class URLSearchParams implements ImplicitlyCopyable {
+export class URLSearchParams implements Copyable {
     private readonly native: URLSearchParamsHandle;
 
     constructor() { this.native = new URLSearchParamsHandle([]); }
@@ -143,7 +143,7 @@ function replace(handle: URLHandle, record: UrlRecord): void {
         pairs(parseForm(record.query ?? "")));
 }
 
-export class URL implements ImplicitlyCopyable {
+export class URL implements Copyable {
     private readonly native: URLHandle;
 
     constructor(input: string) {

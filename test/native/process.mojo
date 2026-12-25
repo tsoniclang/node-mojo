@@ -1,13 +1,14 @@
 # The cases of node:process and node:os, through the native functions that process.ts and os.ts call.
 from check import check, section
-from tsonic_native.node_mojo.cgroup import hierarchy
+from tsonic_native.node_mojo.process.cgroup import hierarchy
 from tsonic_native.node_mojo.fs import makeFolder, writeText
-from tsonic_native.node_mojo.account import username, account_id
+from tsonic_native.node_mojo.process.account import username, account_id
 from tsonic_native.node_mojo.os import accountFolder, targetArchitecture, machineName, processors
+from tsonic_native.node_mojo.system.context import variable, workingFolder
 from tsonic_native.node_mojo.process import (
     parentNumber, userNumber, groupNumber, groupNumbers, processAge, monotonicTime, resourceNumbers,
     cpuNumbers, memoryNumbers, memoryLimit, availableBytes,
-    onFirstThread, processNumber, programArguments, variable, workingFolder, writeDescriptor,
+    onFirstThread, processNumber, programArguments, writeDescriptor,
 )
 
 

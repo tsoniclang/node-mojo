@@ -1,7 +1,7 @@
 # The hard and soft memory limits of a Linux cgroup and every visible ancestor.
 from std.ffi import external_call
-from .fsfile import O_CLOEXEC, close_descriptor, read_from, read_whole
-from .syserror import EINTR, ENOENT, ENOTDIR, errno, failure, terminated
+from ..fs.file import O_CLOEXEC, close_descriptor, read_from, read_whole
+from ..system.errors import EINTR, ENOENT, ENOTDIR, errno, failure, terminated
 
 comptime _UNLIMITED = Int64.max
 

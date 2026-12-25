@@ -1,9 +1,9 @@
 # Folders: create with parents, list, remove with the contents.
 from std.ffi import external_call
 
-from .fsfile import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, StatBuffer
-from .fsfile import close_descriptor, is_folder_mode, mode_of, open_path
-from .syserror import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR, clear_errno, copied, errno, failure, terminated
+from .file import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, StatBuffer
+from .file import close_descriptor, is_folder_mode, mode_of, open_path
+from ..system.errors import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR, clear_errno, copied, errno, failure, terminated
 
 comptime AT_REMOVEDIR = Int32(512)
 comptime AT_SYMLINK_NOFOLLOW = Int32(256)

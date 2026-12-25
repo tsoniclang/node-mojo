@@ -1,9 +1,9 @@
 import { Walk } from "./fs/walk";
 import { FileHandleHandle } from "./fs/handle";
-import { dirent, toStats } from "./fs/from-native";
+import { dirent, toStats, validateLength, validatePosition } from "./fs/from-native";
 import {
     CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions,
-    RmOptions, StatOptions, validateLength, validatePosition, validateTime
+    RmOptions, StatOptions, validateTime
 } from "./fs/options";
 import { Dirent, StatFs, Stats } from "./fs/stats";
 
@@ -64,7 +64,6 @@ export function accessSync(path: string): void { accessPath(path, 0); }
 export function accessSync(path: string, mode: uint32): void { accessPath(path, mode); }
 
 export function chmodSync(path: string, mode: uint32): void {
-    if (mode > 4095) throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
     changeMode(path, mode);
 }
 
@@ -332,9 +331,6 @@ export function openSync(path: string): FileHandle {
 export function openSync(path: string, options: OpenOptions): FileHandle {
     const mode = options.mode;
     if (mode !== null) {
-        if (mode > 4095) {
-            throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
-        }
         return openWithFlags(path, options.flags, true, mode);
     }
     return openWithFlags(path, options.flags, false, 0);

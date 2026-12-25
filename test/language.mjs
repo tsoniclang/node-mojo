@@ -7,8 +7,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = resolve(process.env.NODE_JS ?? join(root, "../node-js"));
 const env = { ...process.env, TSONIC_PROVIDER: root,
     TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };
-for (const script of ["scope", "run"]) {
-    const result = spawnSync(process.execPath, [join(source, "test", script + ".mjs"), ...process.argv.slice(2)],
+const filters = process.argv.slice(2);
+const tasks = [["contract/scope", ...filters], ["support/run", ...filters]];
+if (!filters.length) tasks.push(["support/run", "--platform"]);
+for (const [script, ...args] of tasks) {
+    const result = spawnSync(process.execPath, [join(source, "test", script + ".mjs"), ...args],
         { env, timeout: 3600000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" });
     if (result.error) throw result.error;
     process.stdout.write(result.stdout);

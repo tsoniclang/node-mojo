@@ -1,6 +1,6 @@
 # Nontransitional IDNA processing of the complete domain with Bidi and ContextJ checks.
 from std.os import abort
-from ..icu import ICU, load_icu
+from ..intl.icu import ICU, load_icu
 
 comptime _OPTIONS = UInt32(4 | 8 | 16 | 32)
 # Empty label, DNS lengths, leading and trailing hyphen, hyphens at positions 3 and 4.

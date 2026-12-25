@@ -116,16 +116,8 @@ export class StatOptions {
     constructor() { this.throwIfNoEntry = null; }
 }
 
-export function validateLength(length: int64): void {
-    if (length < 0 || length > 9007199254740991) {
-        throw new Error("ERR_OUT_OF_RANGE: The length must be between 0 and 9007199254740991");
-    }
-}
-
-export function validatePosition(position: int64 | null): void {
-    if (position !== null && (position < 0 || position > 9007199254740991)) {
-        throw new Error("ERR_OUT_OF_RANGE: The position must be between 0 and 9007199254740991");
-    }
+export function validateTextEncoding(name: string): void {
+    if (name.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: Empty encoding selects bytes");
 }
 
 export function validateTime(value: float64): void {

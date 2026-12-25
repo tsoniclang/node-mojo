@@ -1,6 +1,6 @@
 # Linux x86-64 passwd and group records. The account name is first and the numeric id starts at byte 16.
 from std.ffi import external_call
-from .syserror import ENOENT, copied, errno, failure, terminated
+from ..system.errors import ENOENT, copied, errno, failure, terminated
 
 
 def _lookup(by_name: Bool, user: Bool, name: String, number: UInt32) raises -> Tuple[UInt32, String]:

@@ -14,7 +14,7 @@ def fails(path: String, code: String) -> Bool:
 def main() raises:
     var root = makeTemporary("node-mojo-")
 
-    section("fs/not-empty")
+    section("fs/errors/not-empty")
     _ = makeFolder(root + "/full", False)
     writeText(root + "/full/file.txt", "x", False)
     try:
@@ -23,7 +23,7 @@ def main() raises:
     except:
         print("true")
 
-    section("fs/rm-missing")
+    section("fs/errors/rm-missing")
     print("without force", "true" if fails(root + "/missing", "ENOENT") else "false")
     removeEntry(root + "/missing", True, False)
     print("with force ok")

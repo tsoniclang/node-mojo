@@ -3,9 +3,9 @@ from std.memory import ArcPointer
 from tsonic_runtime.inbox import Lock
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Sender, Work
-from ..fsfile import O_APPEND, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY, info_of, open_path
-from ..pipe import write_once
-from ..syserror import EINTR, errno, failure
+from .file import O_APPEND, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY, info_of, open_path
+from ..console.pipe import write_once
+from ..system.errors import EINTR, errno, failure
 from . import snapshot
 
 

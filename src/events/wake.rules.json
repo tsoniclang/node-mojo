@@ -1,0 +1,6 @@
+{
+    "WakeHandle": { "category": "handle", "identity": true },
+    "createWakeHandle": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "waitFor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "wakeWait": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
+}

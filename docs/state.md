@@ -5,13 +5,12 @@ build uses Linux x86-64, Mojo 1.3.0 and the Node 26.13.1 interface.
 
 ## Evidence
 
-The reference inventory has 2,552 rows and 2,096 distinct public
-declarations requiring a use. The provider supplies 510 complete
-rows. The WriteStream header has no stream interfaces yet. In the
-installed baseline, 70 of 259 shared clients run and match, reaching
-367 declarations. Missing operations prevent 186 builds. Three other
-clients report an incorrect error or range for a digest, permission mode
-or signal. [Missing signatures](../test/contract/missing.json) and
+The reference inventory has 2,554 rows and 2,098 distinct public
+declarations requiring a use. The provider supplies 712 complete
+rows. The WriteStream header has no stream interfaces yet. Of 269
+installed common clients, 94 match, reaching 580 declarations. The
+remaining 175 require operations the provider does not supply yet.
+[Missing signatures](../test/contract/missing.json) and
 [uncovered declarations](../test/contract/uncovered.json) are distinct.
 Every operation in [pending clients](../test/pending.json) must produce
 the exact listed diagnostic. Any other failure or unexpected pass fails.
@@ -23,10 +22,13 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 | Files | Check synchronous and task operations, cursor and positioned I/O, concurrent close, directory traversal, links, copy and removal. Native removal uses a fresh tree under `.temp/` and verifies that an external link target survives. |
 | URLs | Check shared parameter handles, parsing, domains, files, HTTP options, setters and legacy operations. |
 | Crypto | The native client checks one-shot digests and random operations. |
+| Events and timers | Check cancellation, callback lifetime, handler shutdown, scheduling and copied identities. Run the native callback under address checking as well. |
+| Buffers | Check byte operations, invalid input, base64 and text codecs including incremental decoding across split characters. |
 
-The form check compares 25 files with the commits in
+The form check compares 37 files with the commits in
 [form.json](../form.json), including the shared URL sources and pipe
-writer. The native suite runs all four clients by default.
+writer. The native suite runs all six clients by default. Three
+installed platform checks exercise numeric boundaries and UTF-8 path units.
 
 ## Remaining groups
 

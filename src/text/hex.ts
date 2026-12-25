@@ -1,4 +1,4 @@
-// Owns hexadecimal digits and percent escapes, for the functions of core.ts and URL.
+// Owns hexadecimal digits and percent escapes, for URI and URL operations.
 
 export function hexDigit(value: uint32): uint8 {
     if (value < 10) return uint8(48 + value);

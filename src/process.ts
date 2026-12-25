@@ -1,13 +1,13 @@
+import { signals } from "./os/constants";
+import { variable, workingFolder } from "./system/context";
 import {
-    CpuUsage, MemoryUsage, ResourceUsage, WarningOptions, isKnownSignal, validateEnvironmentName, validateEnvironmentValue
+    CpuUsage, MemoryUsage, ResourceUsage, WarningOptions, validateEnvironmentName, validateEnvironmentValue
 } from "./process/values";
-import { arch as architecture, constants } from "./os";
+import { arch as architecture } from "./os";
 export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
 
 declare function writeDescriptor(descriptor: int32, text: string): void;
 declare function programArguments(): string[];
-declare function workingFolder(): string;
-declare function variable(name: string): string | null;
 declare function onFirstThread(): boolean;
 declare function endProgram(code: int32): never;
 declare function programStatus(): int32 | null;
@@ -134,7 +134,7 @@ export function memoryUsage(): MemoryUsage {
 }
 
 function times(thread: boolean, user: int64, system: int64): CpuUsage {
-    if (user < 0 || user > 9007199254740991 || system < 0 || system > 9007199254740991) {
+    if (user < 0 || system < 0) {
         throw new Error("ERR_INVALID_ARG_VALUE: Invalid previous CPU time");
     }
     const now = cpuNumbers(thread);
@@ -217,10 +217,7 @@ export function umask(): uint32 { return readMask(); }
 export function umask(mask: uint32): uint32 { return writeMask(mask); }
 
 export function kill(pid: int32, signal: string): boolean {
-    if (!isKnownSignal(signal)) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The signal is not supported: " + signal);
-    }
-    const number = constants().signals.get(signal);
+    const number = signals().get(signal);
     if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
     return signalProcess(pid, number);
 }

@@ -1,7 +1,7 @@
 import { Walk } from "./walk";
 import { FileHandleHandle } from "./handle";
-import { dirent, toStats } from "./from-native";
-import { validateLength, validateTime } from "./options";
+import { dirent, toStats, validateLength } from "./from-native";
+import { validateTime } from "./options";
 import { CopyOptions, Dirent, FileHandle, GlobOptions, OpenOptions, MakeDirectoryOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
 
 declare function statNumbersTask(path: string, follow: boolean): Task<int64[4]>;
@@ -43,10 +43,7 @@ export function access(path: string, mode: uint32): Task<void> { return accessPa
 export function appendFile(path: string, data: string): Task<void> { return writeTextTask(path, data, true); }
 export function appendFile(path: string, data: owned<uint8[]>): Task<void> { return writeBytesTask(path, move(data), true); }
 
-export async function chmod(path: string, mode: uint32): Task<void> {
-    if (mode > 4095) throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
-    await changeModeTask(path, mode);
-}
+export function chmod(path: string, mode: uint32): Task<void> { return changeModeTask(path, mode); }
 
 export function chown(path: string, uid: int32, gid: int32): Task<void> { return changeOwnerTask(path, uid, gid, true); }
 export async function cp(from: string, to: string): Task<void> {
@@ -231,7 +228,6 @@ export function open(path: string, options: OpenOptions): Task<FileHandle> {
 
 
 async function openTask(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandle> {
-    if (hasMode && mode > 4095) throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
     const handle = await FileHandleHandle.openTask(path, flags, hasMode, mode);
     return new FileHandle(move(handle));
 }

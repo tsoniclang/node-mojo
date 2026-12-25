@@ -2,7 +2,7 @@
 import { ParsedPath } from "./path/parts";
 import { extensionOf, formatted, reduced, withoutSuffix } from "./path/lexical";
 import { matchesGlobFor } from "./path/glob";
-import { cwd } from "./process";
+import { workingFolder as cwd } from "./system/context";
 
 export { ParsedPath } from "./path/parts";
 

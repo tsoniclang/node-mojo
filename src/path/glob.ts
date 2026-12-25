@@ -446,7 +446,7 @@ function matchBraceRange(
     path: string, sp: Position, parts: string[], rest: string
 ): boolean {
     const given: int64 = parts.count === 3 ? (integer(parts[2]) ?? 1) : 1;
-    const step: int64 = given < 0 ? -given : given === 0 ? 1 : given;
+    const step: uint64 = given === 0 ? 1 : magnitude(given);
     const first = letter(parts[0]);
     if (first !== null) {
         const code = sp.code;
@@ -455,31 +455,54 @@ function matchBraceRange(
     }
     const low = integer(parts[0]) ?? 0;
     const high = integer(parts[1]) ?? 0;
-    const left = parts[0].offset16(parts[0].end);
-    const right = parts[1].offset16(parts[1].end);
+    const left = parts[0].byteCount;
+    const right = parts[1].byteCount;
     const padded = isPadded(parts[0]) || isPadded(parts[1]);
     const width: uint32 = padded ? (left > right ? left : right) : 0;
     const negative = sp.after("-") !== null;
     const start = sp.after("-") ?? sp;
     let at = start;
-    let value: int64 = 0;
+    let value: uint64 = 0;
+    let consumed: uint32 = negative ? 1 : 0;
     while (at !== path.end) {
         const code = at.code ?? 0;
-        if (code < 48 || code > 57 || value > 900719925474099) break;
+        if (!canAppend(value, code, negative)) break;
         if (!padded && at !== start && (start.code ?? 0) === 48) break;
-        value = value * 10 + int64(code - 48);
+        value = value * 10 + uint64(code - 48);
         at = at.next() ?? path.end;
-        if (padded && path.offset16(at) - path.offset16(sp) !== width) continue;
+        consumed += 1;
+        if (padded && consumed !== width) continue;
         if (negative && value === 0) continue;
-        if (inSequence(negative ? -value : value, low, high, step)
+        if (inSequence(signed(value, negative), low, high, step)
             && matchFrom(path, at, rest, rest.start, false, false)) return true;
     }
     return false;
 }
 
-function inSequence(value: int64, first: int64, last: int64, step: int64): boolean {
-    if (first <= last) return value >= first && value <= last && (value - first) % step === 0;
-    return value <= first && value >= last && (first - value) % step === 0;
+function magnitude(value: int64): uint64 {
+    if (value >= 0) return uint64(value);
+    return uint64(-(value + 1)) + 1;
+}
+
+function distance(low: int64, high: int64): uint64 {
+    if (low < 0 && high >= 0) return magnitude(low) + uint64(high);
+    return uint64(high - low);
+}
+
+function inSequence(value: int64, first: int64, last: int64, step: uint64): boolean {
+    if (first <= last) return value >= first && value <= last && distance(first, value) % step === 0;
+    return value <= first && value >= last && distance(value, first) % step === 0;
+}
+
+function canAppend(value: uint64, code: uint32, negative: boolean): boolean {
+    if (code < 48 || code > 57) return false;
+    if (value !== 922337203685477580) return value < 922337203685477580;
+    return negative ? code <= 56 : code <= 55;
+}
+
+function signed(value: uint64, negative: boolean): int64 {
+    if (value === 9223372036854775808) return -9223372036854775808;
+    return negative ? -int64(value) : int64(value);
 }
 
 function letter(text: string): int64 | null {
@@ -496,14 +519,15 @@ function isPadded(text: string): boolean {
 }
 
 function integer(text: string): int64 | null {
+    const negative = text.startsWith("-");
     let at = text.start.after("-") ?? text.start;
     if (at === text.end) return null;
-    let value: int64 = 0;
+    let value: uint64 = 0;
     while (at !== text.end) {
         const code = at.code ?? 0;
-        if (code < 48 || code > 57 || value > 900719925474099) return null;
-        value = value * 10 + int64(code - 48);
+        if (!canAppend(value, code, negative)) return null;
+        value = value * 10 + uint64(code - 48);
         at = at.next() ?? text.end;
     }
-    return text.startsWith("-") ? -value : value;
+    return signed(value, negative);
 }

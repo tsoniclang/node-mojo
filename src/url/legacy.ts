@@ -170,7 +170,7 @@ export function formatLegacy(url: LegacyUrl): string {
     let path = (url.pathname ?? "").split("?").join("%3F").split("#").join("%23");
     if (slashes && !path.isEmpty && !path.startsWith("/")) path = "/" + path;
     let search = url.search ?? "";
-    const query = url.query;
+    const query = copy(url.query);
     if (search.isEmpty && query !== null) {
         let pairs: string[] = [];
         for (const entry of query.entries()) pairs.add(component(entry.name, false) + "=" + component(entry.value, false));

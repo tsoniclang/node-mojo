@@ -48,6 +48,6 @@ export function withoutSuffix(path: string, start: Position, end: Position, suff
     if (suffix === path) return "";
     if (name === suffix) return name;
     if (name.endsWith(suffix)) return name.slice(name.start, name.findLast(suffix) ?? name.end);
-    if (suffix.endsWith(name) && suffix.offset16(suffix.end) <= path.offset16(path.end)) return path.slice(start);
+    if (suffix.endsWith(name) && suffix.byteCount <= path.byteCount) return path.slice(start);
     return name;
 }

@@ -1,5 +1,5 @@
 // The rules of `path.win32` of Node. Nothing here reads the file system or depends on a platform.
-import { cwd, env } from "../process";
+import { workingFolder as cwd, variable } from "../system/context";
 import { ParsedPath } from "./parts";
 import { extensionOf, formatted, reduced, withoutSuffix } from "./lexical";
 import { matchesGlobFor } from "./glob";
@@ -182,7 +182,7 @@ function deviceRoot(path: string, root: Root): Root {
 
 // The working folder of a drive, as the system of Windows keeps it in a variable.
 function driveFolder(device: string): string {
-    const folder = env("=" + device) ?? cwd();
+    const folder = variable("=" + device) ?? cwd();
     const second = after(folder, folder.start);
     const third = after(folder, second);
     const start = folder.slice(folder.start, third);
