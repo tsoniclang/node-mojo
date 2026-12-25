@@ -23,7 +23,7 @@ have the executable in both leading positions on a native host.
 
 Use the Linux monotonic clock for `hrtime`, the process start time for
 uptime, `getrusage` for process and thread time, and process and cgroup
-records for memory use. Preserve the reference units and bounds. Subtract
+records for memory use. Preserve units and native integer bounds. Subtract
 a supplied previous CPU snapshot without changing it. Derive process
 identity, credentials, executable, release, signal and mask operations
 from the host. Keep results independent of subsequent calls. The exit
@@ -85,8 +85,10 @@ lookups with call-local scratch storage. Missing names and user ids give
 `ERR_UNKNOWN_CREDENTIAL`. Resolve every name before changing groups.
 Run process credential and mask changes only on the program thread.
 Read the mask from `/proc/self/status` so a query never changes it.
-The shared `isKnownSignal` in `process/values.ts` validates signal names.
-Read their numbers from the same table as `node:os`. Linux lacks `SIGBREAK`.
+Read signal names and numbers from the same host table as `node:os`.
+Unknown names report `ERR_UNKNOWN_SIGNAL`. Match exact case in kill
+and listener registration. Only child operations accept case variants.
+Linux lacks `SIGBREAK`.
 The Linux program query tests compare ids and groups with Node. They check
 the process directory, a live environment, titles, memory limits, mask
 round trips, invalid signal names and account lookup failure.
@@ -122,7 +124,7 @@ and cannot fail.
 ## Writes to a closed peer
 
 `pipe.mojo` comes from globals-mojo. Its
-[output design and measurements](https://github.com/tsoniclang/globals-mojo/blob/main/docs/lld/console.md#output)
+[output design and measurements](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/console.md#output)
 govern process and file writes. Both regular files and pipes use one
 `pwritev2` with offset −1 and `RWF_NOSIGNAL` (0x100) per attempt. Use
 `MSG_NOSIGNAL` on a socket. The helper retries interruptions and completes
@@ -136,3 +138,22 @@ with a closed reader, including a previously blocked and a previously
 pending signal for the fallback. The mask costs more than an unguarded
 write in a 23-byte Linux control, adding 1,286 ns on a pipe and 992 ns
 on a regular file. The direct operation avoids that cost.
+
+## Delivery
+
+`src/process/streams.ts` adapts the private process endpoints to the
+byte stream contracts. `src/process/events.ts` owns subscriptions.
+`src/process/native.ts`, `src/process/native.mojo` and
+`src/process/native.rules.json` supply readiness and signal operations.
+The event loop owns timers, readiness and detachment. The process
+owner delivers listeners on the program loop, including beforeExit
+and exit in the runtime endprogram hook. No callback outlives its
+source. Mutable state is program-thread only. A local closed flag
+cannot fail. Terminal queries, registration and waits report coded
+system failures. Do not change a process-global signal disposition
+as a side effect of closing a stream.
+
+Move credential access to `src/process/account.mojo` and cgroup
+measurement to `src/process/cgroup.mojo`. The native module lives in
+`src/process/__init__.mojo`. Process primitives that workers must
+never call check the thread and native worker identity first.

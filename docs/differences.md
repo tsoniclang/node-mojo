@@ -1,0 +1,22 @@
+# Differences of the targets
+
+Programs using `node:` across targets should rely on the name, type
+and purpose of each operation. Numeric behavior belongs to the native
+target. The language's own rules for operators, conversions and printed
+numbers and the wire formats of protocols still apply.
+
+| Subject | Mojo on Linux x86-64 | JavaScript |
+| --- | --- | --- |
+| File sizes, lengths and positions | Nonnegative int64, also above 2⁵³. The filesystem can refuse a value. | A Node Number must remain an exact integer. |
+| Permission modes | Pass uint32 to the Linux mode_t operation. | Node accepts a signed 32-bit range. |
+| Process and system queries | Integer counts, microseconds and bytes go directly through their declared integer types. Measurements with fractional units use floats. | Some native records contain Numbers. |
+| Timers | Convert all uint32 milliseconds directly to uint64 nanoseconds. Zero is zero. | Node changes delays outside its interval and warns for overflow. |
+| Byte lengths and allocations | Subject to the count type, available memory and the actual system or library call. | Node and V8 impose their own maxima. |
+| Text | UTF-8 byte offsets and ordering. Use UTF-16 units only for a named encoding or format that requires them. | JavaScript strings have UTF-16 code units. |
+| Scheduling and lifetime | Ref flags do not extend the lifetime of main. Await needed work in main. | Referenced work can keep the event loop running. |
+| Numeric edge cases | Rounding, overflow and special values follow native operations. | Number operations follow JavaScript. |
+
+Common clients exercise values where the results agree. Keep platform-only
+expectations with the corresponding provider. Native tests include integer
+boundaries, offsets above 2⁵³, supplementary characters, zero delay and
+cancellation of a timer longer than 2³¹−1 milliseconds.

@@ -10,10 +10,10 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 
 | Export | Way in Mojo |
 | --- | --- |
-| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null for both calls. ENOTDIR returns null for statSync only. Read the saved errno directly, before formatting any error. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: a size above 9007199254740991 is `ERR_OUT_OF_RANGE`; `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
+| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null for both calls. ENOTDIR returns null for statSync only. Read the saved errno directly, before formatting any error. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: the size stays int64 and `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
 | `existsSync` | One `access(F_OK)` follows links. A path with NUL or a failed query gives false. |
 | `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Encodings other than `utf8` are refused in `fs.ts`. |
-| `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](process.md#writes-to-a-closed-peer) on closed peers. |
+| `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](../host/process.md#writes-to-a-closed-peer) on closed peers. |
 | `copyFileSync` | the target gets the mode of the source. The same file twice does nothing. `copy_file_range`, and `read` with `write` where the file systems do not allow it. |
 | `mkdirSync` | `mkdir` with mode 0777 before the mask. With `recursive`: parents first; an existing folder is no error, an existing file is `EEXIST`. The options form gives the first directory created recursively, otherwise null. No check before creation. |
 | `mkdtempSync` | `mkdtemp` of the supplied path prefix with `XXXXXX`, with exclusive creation |
@@ -25,7 +25,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | `statfsSync` | One statfs call, with the exact counts in the shared StatFs snapshot. |
 | `readdirEntriesSync`, `opendirSync` | Use the same directory traversal and keep entry names and kinds. Resolve an unknown kind by a relative stat. Close the directory on failure, exhaustion and early exit. Recursive results retain their relative paths. |
 | `cpSync` | Honor recursion, symlink, timestamp and overwrite options. Reject conflicting link policies before copying. |
-| `globSync` | Enumerate from the requested working directory using [path matching](path.md) and exclusions. |
+| `globSync` | Enumerate from the requested working directory using [path matching](../host/path.md) and exclusions. |
 | `openSync`, `readSync`, `writeSync`, `closeSync` | FileHandle owns the descriptor. An explicit position selects pread or pwrite without changing the cursor. Return the number transferred, with zero at EOF. Never retain the lent buffer. |
 | `rmSync` | below |
 
@@ -88,7 +88,11 @@ owners. The core file calls do not provide substitute stream handles.
 The public `FileHandle` in `fs.ts` owns one private `FileHandleHandle`.
 `fs/handle.ts` declares its calls, `fs/handle.mojo` provides the operations
 and `fs/handle.rules.json` describes their effects. Read an optional mode
-as 0666 when absent and check the permitted bits before open. The same
+as 0666 when absent. For open and chmod pass the full uint32
+mode to Linux mode_t. The kernel selects its permission bits.
+In particular 4096 clears every execute bit and 65535 sets all three.
+The position and length checks accept every nonnegative int64.
+Kernel limits report their actual error inside an asynchronous task. The same
 flags and modes apply to `open` and `openSync`. Set close-on-exec.
 Validate position and length in Tsonic for both forms.
 
@@ -117,7 +121,7 @@ Only borrowed bytes of a synchronous call reach `read`, `pread`, or the
 writer. A null position uses the cursor and a supplied position leaves it
 unchanged. Return the actual count even on a short operation. A positioned
 write uses `pwrite`, which cannot write to a pipe. The ordinary cursor form
-uses the [shared signal protection](process.md#writes-to-a-closed-peer).
+uses the [shared signal protection](../host/process.md#writes-to-a-closed-peer).
 An accepted task owns its input bytes or text. A read task allocates its
 own result and shrinks it to the count read. Use `fstat` for a handle
 snapshot, `ftruncate` for its length and `fsync` for synchronization.
@@ -154,3 +158,22 @@ written target. A dangling link supplied directly to `cpSync` raises
 directory retain dangling links. Dereferencing follows the target and conflicts with
 verbatim copy. Preserve timestamps on request. Use only per-call state
 and propagate saved system errors.
+
+## Watches and stream handles
+
+`src/fs/streams.ts` connects an owned or supplied descriptor to the
+single byte stream service. Observe the supplied start, inclusive end,
+mode and autoclose flag. A cancelled open releases a late result.
+`src/fs/watch.ts` and `src/fs/watch-handles.ts` own watch options and
+delivery. `src/fs/watch.mojo` with `src/fs/watch.rules.json` uses
+inotify with close-on-exec and nonblocking mode on Linux. Decode
+a full event before calling back. Reject queue overflow. End outstanding
+waits and remove the watch before closing the descriptor. Early
+iterator exit follows the same path. Keep mutable watch state on one
+loop. Registration and event reads can fail. Inspecting a closed flag
+does not use the kernel and cannot fail.
+
+Use `src/fs/file.mojo` and `src/fs/tree.mojo` for the private file
+and directory primitives. Shared system error conversion belongs to
+`src/system/errors.mojo`, with `src/system/__init__.mojo` as package
+root. Group the copy options into one typed record for both forms.

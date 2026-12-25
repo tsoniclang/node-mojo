@@ -9,11 +9,11 @@ single sender from `pending.sender(loop)`. Descriptor waits use
 | Module | Design |
 | --- | --- |
 | `node:fs/promises` | `fs/promises.ts` checks the inputs inside the task, so that every error arrives in the task, and awaits the functions of `fs/promises.mojo`. Each of these gives `loop.work` a struct that calls the blocking function of `fs/__init__.mojo`, `fsfile.mojo`, `fstree.mojo`, `fs/handle.mojo` or `fs/copy.mojo`. The task owns the bytes of `writeFile` until the work is done, also if nobody waits for it any more. Close temporary handles before completing. Report the same codes as the synchronous calls except for the [direct copy of a dangling link](fs.md#directory-and-copy-policies). With `throwIfNoEntry` false, `lstat` returns null on ENOENT and rejects ENOTDIR. The task `stat` takes only a path. The target owns the pool. |
-| `node:timers/promises` | `setTimeout` refuses a time above 2147483647 in the task, then awaits `loop.sleep`. No thread sleeps for it. |
+| `node:timers/promises` | `setTimeout` accepts each uint32 delay and awaits `loop.sleep`. No thread sleeps for it. |
 
-## internal/wake
+## events/wake
 
-The portable `Wake` class in node-js `src/internal/wake.ts` owns the
+The portable `Wake` class in node-js `src/events/wake.ts` owns the
 semantics. A wake before a wait stays pending and repeated wakes coalesce.
 A second outstanding wait fails in its task with `ERR_INVALID_STATE`.
 Cancelling the wait removes only that registration and allows another wait.

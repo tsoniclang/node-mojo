@@ -27,11 +27,11 @@ They read the supplied arguments in place and accept zero or more.
 Walk each path with `Position`. Retain the original bounds of the last
 component while comparing a suffix. If the suffix equals the full path
 the result is empty. An empty suffix or one longer than the full path in
-UTF-16 units uses ordinary basename. For a longer suffix ending in the
+UTF-8 bytes uses ordinary basename. For a longer suffix ending in the
 entire component, Node keeps the component and any trailing separators.
 This includes a path of separators, after the drive prefix on Windows.
 For example, `basename("b/", "ab")` gives `"b/"`. The differential cases in
-node-js `test/paths.mjs` check both path syntaxes, including supplementary characters.
+node-js `test/support/paths.mjs` check both path syntaxes, including supplementary characters.
 
 ## Windows rules
 

@@ -9,8 +9,9 @@ Programs import the same names as on JavaScript.
 defines the common rules and intentional differences from Node. Its
 [scope](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md)
 and linked scope pages define the modules, exports and complete signatures.
-The results, limits, failure points, ownership and aliases of those operations
-apply here too. Linux supplies details the contract leaves open, such as error
+The failure points, ownership and aliases of those operations apply here.
+[Differences of the targets](differences.md) include native numbers,
+UTF-8 positions and the lifetime of main. Linux supplies details the contract leaves open, such as error
 text after a code. Only an operation impossible on this platform can be
 absent from the completed library. The scope must identify it and give the
 reason. An import then gets the ordinary missing-export diagnostic.
@@ -23,22 +24,38 @@ or the checkouts in `FORM_SOURCE` for node-js and `GLOBALS_MOJO` for
 globals-mojo. `test/form.mjs` compares every byte at the recorded commits. A change to portable Tsonic or a shared
 declaration file belongs in node-js. Each implementing group takes the files
 it uses, including the portable sources in section 9 of the node-js design.
-The process snapshots and validation come from `process/values.ts`.
+The process snapshots and portable validation come from `process/values.ts`.
 In the file group, `fs/stats.ts` owns the value classes and the conversion from
 Linux stat fields belongs in a different, private file. `path/parts.ts` in
 the shared form owns ParsedPath. Local lexical helpers need a private path
 distinct from that file. The byte check alone proves no public signature.
 
-[globals-mojo](https://github.com/tsoniclang/globals-mojo/blob/main/docs/lld/url.md)
+[globals-mojo](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md)
 owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
 `src/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
 The same source owns `src/pipe.mojo`, which protects pipe writes.
-Correct all these files in globals-mojo only. The public classes follow [node:url](lld/url.md).
+Correct all these files in globals-mojo only. The public classes follow [node:url](host/url.md).
 The installed packages have no runtime dependency on each other.
 
-## 3. Layers
+## 3. Layers and dependencies
+
+Use the [module map](design.md#2-module-map) of this implementation
+and the [common module boundaries](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#7-module-boundaries).
+Values provide data and independent host operations. Delivery owns
+events, timed work and byte streams. Services provide files, process
+resources and data processing. Network services build on those layers.
+The compiler owns the loop of each thread, descriptor waits, workers,
+timers, callback release and wake-ups. A library never drains the loop
+when main ends. A program waits in main for the work it needs.
+The reference flag of a handle is observable but does not extend the
+program lifetime.
+
+The [shared network layer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md)
+owns addresses, sockets, TLS and HTTP/1. Take its implementation files
+by commit from globals-mojo. Only this provider needs raw DNS and HTTP/2.
+
 
 - Tsonic owns exports, classes, validation, ordinary algorithms and the
   contracts for resources and asynchronous operations.
@@ -74,17 +91,27 @@ independent of a port to macOS.
 
 ## 4. Directories
 
-The tree lists the current groups and the package layout for phase A.
-[Implementation status](state.md) identifies the gaps.
+The [implementation status](state.md) lists unfinished groups. A file
+is at most 600 lines, a function at most 60 lines with at most five inputs.
+Only longer public signatures fixed by the common form are exceptions,
+identified by name in the structure check. A folder holds at most 20
+units directly. An implementation, native file, rules and expected output
+with one stem count as one unit. Subfolders do not count. The exception
+is `src` with 28 units. Its public names are the import paths of the 28
+top-level Node modules. Private entries belong in subject folders.
+
+The tree below identifies the files supplying the initial public group.
+The module pages name additions and the paths of private files.
 
     tsonic.json                 node:, target mojo and private helpers
     package.json                @tsonic/node-mojo
     form.json
     scripts/take-form.mjs
     docs/
-        HLD.md, state.md
-        lld/
-            path.md, os.md, process.md, fs.md, crypto.md, tasks.md, url.md, console.md
+        HLD.md, design.md, state.md, differences.md
+        host/                   path, os, process, crypto, url, console and host services
+        io/                     fs, tasks, streams and input/output services
+        net/                    sockets, DNS, TLS and HTTP
     src/
         __init__.mojo           package root
         path.ts                 Linux paths
@@ -119,6 +146,8 @@ The tree lists the current groups and the package layout for phase A.
         fsfile.mojo             whole-file operations
         fstree.mojo             directory operations and tree removal
     test/
+        contract/missing.json   exact absent public signatures
+        contract/uncovered.json declarations without a passing client
         pending.json            unfinished installed clients and dependencies
         form.mjs
         run.mjs                 native test runner
@@ -135,12 +164,12 @@ The tree lists the current groups and the package layout for phase A.
   streams stay open when a wrapper closes.
 - System errors use `CODE: text` with the call and path where applicable.
   `strerrorname_np` gives the name for `errno`. Save errno before a conversion, allocation or cleanup.
-  [Writes](lld/process.md) report EPIPE on a closed pipe or socket.
+  [Writes](host/process.md) report EPIPE on a closed pipe or socket.
 - A path or name containing U+0000 fails with `ERR_INVALID_ARG_VALUE` before
   it reaches C. `existsSync` returns false for any such failure. Invalid
   UTF-8 bytes from the system become U+FFFD.
 - A synchronous call may block. A task delivers even validation failures in
-  the task and uses [the target loop](lld/tasks.md) to wait. A native state
+  the task and uses [the target loop](io/tasks.md) to wait. A native state
   is a `Defaultable` struct in the native module. The backend supplies it
   by mutable reference after the optional loop and before declared arguments.
   Each thread gets one instance per struct on first use, released with its loop.
@@ -150,14 +179,10 @@ The tree lists the current groups and the package layout for phase A.
 
 ## 6. Coverage
 
-[State](state.md) lists the tested subset. A scheduled module is a work item,
-not an approved platform omission.
-
-| Phase | Modules |
-| --- | --- |
-| A | Complete the partial `fs`, `path`, `process`, `os` groups, including `fs/promises`, `path/posix` and `path/win32`. Add `url`. The [console](lld/console.md), file and process operations that require shared streams or events wait for those modules in phase B. |
-| B | Complete `crypto`. Supply the shared streams before `console` and the other stream clients. Add `assert`, `assert/strict`, `buffer`, `child_process`, `events`, `perf_hooks`, `querystring`, `readline`, `readline/promises`, `stream`, `stream/consumers`, `stream/promises`, `string_decoder`, `timers`, `timers/promises`, `tty`, `util`, `worker_threads` and `zlib`. |
-| B network | Add `dgram`, `dns`, `dns/promises`, `net`, `http`, `http2`, `https` and `tls`. |
+[Common exclusions](https://github.com/tsoniclang/node-js/blob/main/docs/HLD.md#excluded-node-modules)
+apply on every target. No further exclusion is approved for this provider.
+The module map names the expected modules. Completion requires every signature
+and every client with empty lists of unfinished operations and uses.
 
 ## 7. Tests
 
@@ -168,7 +193,12 @@ through `TSONIC_DRIVER`. Build and run each unchanged client with the
 installed library. `test/pending.json` records each pending client and
 the missing module. Each client runs. Unknown or duplicate paths, a listed
 pass and an unlisted failure all fail the check. Report pending clients
-separately. Phase C requires all clients.
+separately. `test/language.mjs` calls `test/contract/scope.mjs` and
+`test/support/run.mjs` from node-js. Its providers and generated sources
+stay in `contract/cases` and the reference support modules. Compare the
+precise sorted missing signatures and uncovered declarations as specified
+in the reference design. Only clients which pass all checks count.
+Repeat the abort and terminal clients against the built executable.
 
 Check both scopes against the same public inventory in both directions,
 including every overload, field order, access, ownership, origins and
@@ -177,6 +207,6 @@ Native tests use the driver checkout’s runtime sources under the same
 `tsonic_runtime` package name as installed clients.
 Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
-node-js `test/paths.mjs` supplies both generated path comparisons. The
+node-js `test/support/paths.mjs` supplies both generated path comparisons. The
 installed runner exercises the real package without stand-ins.
 Use bounded memory, swap, tasks, output and time for every build and run.

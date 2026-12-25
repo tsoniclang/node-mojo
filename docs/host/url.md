@@ -12,7 +12,7 @@ encoding and domain conversion. `src/url/parts.ts` comes from node-js.
 handle share the same mutable contents. A URL keeps one parameter list
 for its lifetime. Mutating that list updates the query, and replacing
 the URL's search or href updates the same list. Snapshot queries return
-owned values in iteration order. A null initializer makes an empty list.
+owned values in iteration order. Stable sorting compares UTF-8 bytes. A null initializer makes an empty list.
 The second arguments to `has` and `delete` select by both name and value.
 
 `url/params.mojo` supplies the storage of `URLHandle` and
@@ -58,7 +58,7 @@ return owned values directly, without fallible system calls. No storage
 method can fail, invoke a callback or keep a borrowed input.
 
 The shared `icu.mojo`, `url/host.mojo` and `url/host.rules.json` come from
-globals-mojo. Its [domain rules](https://github.com/tsoniclang/globals-mojo/blob/main/docs/lld/url.md#domains) cover both directions. The shared ICU dependency is the `icu` conda package or the system library. Domain conversions use a thread-safe loader and call-local
+globals-mojo. Its [domain rules](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md#domains) cover both directions. The shared ICU dependency is the `icu` conda package or the system library. Domain conversions use a thread-safe loader and call-local
 allocated results, so they may run on any thread. Each releases its
 result exactly once. The library load can fail. Invalid input gives the
 empty conversion result specified by Node. No native call retains a loan

@@ -1,0 +1,28 @@
+# node:https
+
+The [common https contract](https://github.com/tsoniclang/node-js/blob/main/docs/net/https.md)
+fixes signatures, ordering, errors and limits. The installed clients
+are in `contract/cases/https` of node-js.
+
+## Composition
+
+`src/https.ts` owns overloads and the secure agent.
+`src/https/options.ts` owns settings. `src/https/handles.ts` supplies
+a TLS connection to the existing HTTP client and `src/https/server.ts`
+uses that same composition for a server. Keep host verification and
+the HTTP Host field separate. Include verification and credential
+settings in reuse decisions. Never reuse an authenticated connection
+under a different trust policy. Secure settings are prepared before
+a message is written. An unsuccessful handshake delivers no request.
+
+A secure server ends listening through the HTTP server's close path.
+Active sockets retain their TLS session through HTTP body completion.
+Upgrade ownership includes the secure channel and any read-ahead.
+
+## Native rules and proof
+
+There is no separate native HTTPS file. TLS owns handshake and shutdown
+errors and HTTP owns protocol errors. Each handler runs on its original
+loop and ends under the common subscription rules. Check secure GET and
+streamed responses, bad names, untrusted credentials, settings, ALPN,
+timeout, server closure, errors after headers and listener release.

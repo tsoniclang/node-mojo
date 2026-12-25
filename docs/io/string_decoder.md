@@ -1,0 +1,35 @@
+# node:string_decoder
+
+The [common string_decoder contract](https://github.com/tsoniclang/node-js/blob/main/docs/io/string_decoder.md)
+fixes signatures, ordering, errors and limits. The installed clients
+are in `contract/cases/string_decoder` of node-js.
+
+## Decoding
+
+`src/string_decoder.ts` supplies the constructors, writes and final reads.
+Keep a private native decoder in `src/string_decoder.mojo` and its effects
+in `src/string_decoder.rules.json`. Use the encoding names and aliases
+of `src/buffer/encoding.ts`. Unknown names fail with ERR_UNKNOWN_ENCODING.
+The default is UTF-8. The API accepts exactly the bytes of each supplied
+slice. A call cannot keep that slice.
+
+| Encoding | State between calls |
+| --- | --- |
+| UTF-8 | Retain only a possibly valid unfinished sequence, at most three bytes. Replace malformed complete sequences with U+FFFD. On end, replace an incomplete sequence and clear the state. |
+| UTF-16LE and UCS-2 | Carry a trailing odd byte and a high surrogate awaiting a low surrogate. Produce supplementary characters when paired. A lone surrogate has no valid UTF-8 representation and gives U+FFFD. |
+| Latin-1 and ASCII | Map a byte to its code point, masking bit 7 for ASCII. No remainder. |
+| Hex | Two lowercase digits per byte. No remainder. |
+| Base64 and base64url | Emit complete groups. Keep up to two bytes for the next call. Flush the last group once on end, with padding only for standard base64. |
+
+End with input first consumes that input. End resets the decoder,
+so a later write starts fresh. No input means no allocation of a
+whole source copy. The decoder is mutable and used only on its
+owning thread. Creation can fail on an unknown name. A write or end
+on an initialized decoder consumes bytes locally without a host call,
+callback or exceptional path for malformed source text.
+
+## Proof
+
+Split valid multibyte text at each position, mix valid and invalid
+sequences, end in the middle of a sequence, reuse after end and
+compare all aliases. Test offset slices and base64 boundaries.

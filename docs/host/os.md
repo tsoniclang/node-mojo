@@ -18,7 +18,7 @@ value classes are copied from `os/values.ts`. Variables are read with
 | --- | --- |
 | `devNull`, `endianness` | `/dev/null` and LE on the supported platform |
 | `machine`, `release`, `version`, `type` | uname fields |
-| `freemem`, `totalmem`, `uptime`, `loadavg` | `MemAvailable` of /proc/meminfo in KiB times 1024. If that file or field is absent use `sysinfo`. Total memory and load averages each take one `sysinfo` call. Scale the memory fields by `mem_unit` and each load by 1/65536. Uptime uses `clock_gettime(CLOCK_BOOTTIME)` including fractional seconds. Check memory totals against 9007199254740991 bytes. |
+| `freemem`, `totalmem`, `uptime`, `loadavg` | `MemAvailable` of /proc/meminfo in KiB times 1024. If that file or field is absent use `sysinfo`. Total memory and load averages each take one `sysinfo` call. Scale the memory fields by `mem_unit` and each load by 1/65536. Uptime uses `clock_gettime(CLOCK_BOOTTIME)` including fractional seconds. Keep memory totals in int64 without converting to a floating point number. |
 | `getPriority`, `setPriority` | use the current process for an omitted pid. Check −20 through 19 before setting. Distinguish a successful value of −1 from an errno. |
 | `cpus` | read CPU model, frequency and per-processor ticks. Convert to MHz and milliseconds with the platform tick rate. An unknown speed is zero. Read irq alone, excluding softirq. |
 | `userInfo` | read the password record for the current id and copy out the public fields |
