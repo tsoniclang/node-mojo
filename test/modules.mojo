@@ -89,6 +89,10 @@ def check_web(mut loop: rt_loop.Loop) raises:
     var timer = web_timers.nativeSetTimeout(loop, Callback(), 100)
     timer.cancel(loop)
     web_timers_handles.schedule(loop, Callback(), 0, False).cancel(loop)
+    web_websocket_lifetime.launch(loop, Callback()).cancel(loop)
+    var frame = web_websocket_frames.frame(2, "1".as_bytes(), "1234".as_bytes())
+    if len(frame) != 7 or frame[6] != 0:
+        raise Error("WebSocket mask")
     var domains = web_url_host.DomainState()
     _ = web_url_host.nativeDomainToAscii(domains, common, "example.com")
 
