@@ -50,3 +50,12 @@ errors and HTTP owns protocol errors. Each handler runs on its original
 loop and ends under the common subscription rules. Check secure GET and
 streamed responses, bad names, untrusted credentials, settings, ALPN,
 timeout, server closure, errors after headers and listener release.
+
+`test/network/https.ts` uses the two identities from
+`test/network/pressure.mjs`. Count TLS handshakes at the server, then
+repeat an identical request to confirm reuse. Vary one key field at a
+time. Check the peer name, port and every exposed selection, verification
+and credential input. Exercise a rejected trust check directly after
+a request that bypassed verification. An invalid client credential or
+key pair fails before checkout. Use two distinct ports for the two
+listeners, with the same agent and a total limit of one.

@@ -108,3 +108,11 @@ Check loopback client and server, repeated headers, streaming with
 backpressure, informational responses, trailers, timeout, failed
 request body, pipelining, connection reuse, CONNECT and upgrade with
 a nonempty head. Verify every byte split in the shared parser.
+
+The installed client in `test/network/http.ts` exercises a pipelined
+pair with a slow first response, a stalled body, a trickled head, an
+idle connection, a header count limit, a byte limit and a request count
+limit. Use raw TCP for the bytes seen on the wire. Send one ordinary
+request after handler failures both before and after a final head.
+Exercise nonempty read-ahead during upgrade. Compare the actual method
+and status tables against `node:http` in `test/network/pressure.mjs`.
