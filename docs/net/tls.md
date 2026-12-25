@@ -21,6 +21,10 @@ secure event. Report the selected protocol, peer certificate, cipher
 and negotiated parameters from that session. A requested client
 certificate and required authentication are independent options.
 Timeout, shutdown and explicit destroy share the transport lifetime.
+Accept TLSv1 and TLSv1.1 as version bounds at context creation.
+At connection time use the intersection with TLS 1.2 and TLS 1.3.
+An empty intersection fails with ERR_TLS_INVALID_PROTOCOL_VERSION
+before the first handshake byte. Do not silently extend the upper bound.
 The shared server handshake deadline includes asynchronous selection.
 A timed-out handshake aborts before any secure event. HTTP header and
 request limits apply separately.

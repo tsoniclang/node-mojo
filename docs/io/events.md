@@ -32,7 +32,9 @@ errors. Its work runs on the program thread with the registration.
 `src/events/wake.mojo` and `src/events/wake.rules.json` implement the
 [pending wait](tasks.md#eventswake). Copies of the handle share the same
 Signal. The [shared signal adapter](../HLD.md#2-shared-files) takes care
-of nativeSignal, nativeWait and nativeWake. The native `NativeSignal`
+of nativeSignal, nativeWait and nativeWake. Only the private factory
+constructs a signal. The network and stream modules can use the
+same exports without constructing a Wake. The native `NativeSignal`
 implements `Identifiable` through the
 Signal token, including both slot and turn. The creator, waiter and
 waker are limited to the program thread, so their tokens share a loop.

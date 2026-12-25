@@ -7,6 +7,8 @@ numbers and the wire formats of protocols still apply.
 
 | Subject | Mojo on Linux x86-64 | JavaScript |
 | --- | --- | --- |
+| HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field in a request or response under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |
+| TLS protocol range | Only TLS 1.2 and TLS 1.3 can be negotiated. Earlier bounds are accepted in a context. | The negotiated version depends on Node and its OpenSSL configuration. |
 | TLS ticket keys | Opaque bytes of the length reported by OpenSSL. | Node supplies 48 opaque bytes. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
 | File sizes, lengths and positions | Nonnegative int64, also above 2⁵³. The filesystem can refuse a value. | A Node Number must remain an exact integer. |

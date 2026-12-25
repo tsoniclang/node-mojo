@@ -40,10 +40,9 @@ for system error handling, `src/text/cstring.mojo` for borrowed C buffers,
 `src/text/base64.mojo` for the Base64 alphabet and byte operations,
 `src/console/pipe.mojo`, which protects pipe writes,
 `src/timers/handles.mojo`, the callback timer and registration code,
-and `src/streams/wait.mojo`, the loop signal adapter. The last file
-is installed as `src/events/wake.mojo` beside its declaration. A pair
-of paths in `form.json` gives the source and destination in that order.
-Single paths are the same in both repositories.
+`src/text/join.{ts,mojo,rules.json}` for one checked concatenation,
+and `src/events/wake.mojo`, the loop signal adapter. Use the same
+relative path in the owner and this package for every file in the form.
 Correct all these files in globals-mojo only. The public classes follow [node:url](host/url.md).
 The installed packages have no runtime dependency on each other.
 
@@ -156,6 +155,7 @@ The module pages name additions and the paths of private files.
         crypto.ts, crypto/__init__.mojo, crypto.rules.json
         network/errors.mojo       shared errno and C error text
         text/base64.mojo          shared Base64 byte groups
+        text/join.ts, text/join.mojo, text/join.rules.json    shared byte concatenation
         text/cstring.mojo         bounded C buffers and external text
         system/errors.mojo           constants and file failures
         fs/file.mojo             whole-file operations

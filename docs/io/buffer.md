@@ -7,8 +7,13 @@ are in `contract/cases/buffer` of node-js.
 ## Byte conversions
 
 Pin `src/buffer.ts` and `src/buffer/encoding.ts`. Array allocation, slice
-copy, comparison, concatenation, bounds and label normalization stay
-there. Supply `src/buffer.mojo` and `src/buffer.rules.json`. The following
+copy with list spread, comparison, allocation limits and label
+normalization stay there. For concatenation pin `src/text/join.ts`,
+`src/text/join.mojo` and `src/text/join.rules.json` from globals-mojo.
+The native operation joinBytes takes a borrowed slice of byte lists
+and validates its total against 4,294,967,295 before allocating once.
+It can fail with ERR_OUT_OF_RANGE. Copy each span into the result in
+order. No state, thread restriction or retained loans. Supply `src/buffer.mojo` and `src/buffer.rules.json`. The following
 operations use read-only input for one call and newly owned results.
 
 | Operation | Behavior |
