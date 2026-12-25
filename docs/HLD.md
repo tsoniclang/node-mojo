@@ -33,7 +33,7 @@ distinct from that file. The byte check alone proves no public signature.
 owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
-`src/url/host.mojo` and `src/url/host.rules.json` together from that package.
+`src/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
 The same source owns `src/pipe.mojo`, which protects pipe writes.
 Correct all these files in globals-mojo only. The public classes follow [node:url](lld/url.md).
 The installed packages have no runtime dependency on each other.
