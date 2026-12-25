@@ -7,7 +7,9 @@ are in `contract/cases/tls` of node-js.
 ## Settings and sessions
 
 `src/tls.ts` owns public clients, servers and constructors. Take the
-portable classes in `src/tls/options.ts` and `src/tls/support.ts`.
+portable classes and shared input checks from `src/tls/options.ts`.
+Use the same `socketValues`, close path and transport event delivery as
+`node:net`. Reading a decrypted stream does not require a second reader.
 `src/tls/handles.ts` connects each Socket to the
 [shared TLS session](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/tls.md).
 No second OpenSSL loader or separate readiness registration. Retain
@@ -38,10 +40,40 @@ reimplement ticket protection in the library. HTTPS uses the same
 context operations. Check transfer to another server, resumption and
 a wrong length.
 
+## Implementation
+
+`src/tls/settings.ts` prepares one context from the algorithm, version,
+trust, certificate and key options. Pass borrowed credentials only until
+the corresponding OpenSSL operation returns. For a server, retain the
+SNI and ALPN callbacks once. A handshake uses the settings captured at
+accept. A null SNI result means its current default context. A selected
+context and protocol go to the shared selector before processing resumes.
+Reject an unoffered protocol and report a throwing callback to the
+server. Replacing a context validates and prepares the new one first,
+leaving the old one in service on failure. Keep the original callbacks
+and their lifetime across a replacement.
+
+`src/tls/peer.mojo` reads the peer certificate from a living session.
+Serialize subject and issuer attributes as Node records. Preserve
+repeated names, escape strings, copy alternative names and dates, and
+use OpenSSL's SHA-256 fingerprint of the certificate. Null means no peer
+certificate. `src/tls/identity.ts` checks the public value, including a
+certificate constructed by the caller. An IP address needs an exact
+IP match. DNS alternative names take precedence over a common name.
+Allow a wildcard only in the first label with at least two further
+labels. Distinguish a malformed quoted alternative name from a mismatch.
+This operation never replaces OpenSSL chain and name verification on
+a live connection.
+
 ## Native rules and proof
 
 OpenSSL calls and stored session inspections follow the shared rules.
-Any extra certificate extraction in `src/tls/__init__.mojo` with
+`src/tls/__init__.mojo` keeps the opaque SecureContext identity of the
+shared context. Wrapping and unwrapping it cannot fail since these
+operations only retain that reference. Protocol, cipher and peer
+inspection use the live session. Listing ciphers reads an OpenSSL context.
+All symbol lookup and certificate conversion are fallible operations
+on the program thread. Native code with
 `src/tls.rules.json` owns its copied output, releases references on
 failure, runs only on the loop thread and can fail on malformed or
 absent data as the form specifies. Infallible getters inspect fields

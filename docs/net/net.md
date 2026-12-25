@@ -64,7 +64,11 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   A separate count and waiter list let the server wait for the last
   close without retaining an accepted connection. Record only clients
   admitted under the limit. Transport callbacks wrap the same private
-  handles for TCP and TLS. The last endpoint owner stops the transport
+  handles for TCP and TLS. Copy the current TLS settings under a short
+  lock when admitting an incoming connection. Replace the whole prepared
+  setting in one operation and release the previous setting outside the
+  lock. No selector runs under the lock.
+  The last endpoint owner stops the transport
   and drops its deliveries if the application has not closed it.
 
 ## Connections and listeners
