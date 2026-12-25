@@ -5,20 +5,6 @@ from ..text.cstring import copied
 from .peer import certificate
 
 
-struct SecureContext(ImplicitlyCopyable, Identifiable):
-    var context: NativeContext
-
-    def __init__(out self, var handle: NativeContext):
-        self.context = handle^
-
-    def __is__(self, other: Self) -> Bool:
-        return self.context is other.context
-
-
-def prepared(context: SecureContext) -> NativeContext:
-    return context.context
-
-
 def peerCertificate(session: NativeSession) raises -> Optional[List[String]]:
     ref state = session.state[]
     var cert = state.api.peer(state.ssl)

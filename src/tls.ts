@@ -2,72 +2,26 @@ import type { ReadableSource, WritableSink, StreamStage, StreamCompletion } from
 import { EventSubscription } from "./events";
 import { AddressInfo, ConnectOptions as Transport } from "./net/addresses";
 import { isIP } from "./net/ip";
-import { socketValues } from "./net/socket";
-import {
-    NativeContext, TlsOptions, Selector, Selection, contextAlpn, encodeProtocols,
-    contextTickets, setContextTickets
-} from "./network/context";
+import { socketValues, SocketHandle as TLSSocketHandle } from "./net/socket";
+import { contextTickets, setContextTickets } from "./network/context";
 import { NativeSession, tlsAuthorized, tlsAlpn } from "./network/tls";
-import { Callbacks, SecureContextHandle, ServerHandle, TLSSocketHandle } from "./tls/handles";
+import { buildServer, SecureContext, ServerHandle } from "./tls/handles";
 import {
     ConnectOptions, PeerCertificate, SecureContextOptions, ServerOptions,
-    validateSecureContextOptions, validateServerOptions
+    validateSecureContextOptions
 } from "./tls/options";
 import { clientOptions, prepare } from "./tls/settings";
 import { checkIdentity } from "./tls/identity";
 
 export { ConnectOptions, PeerCertificate, SecureContextOptions, ServerOptions } from "./tls/options";
 
-export declare class SecureContext implements ImplicitlyCopyable {
-    constructor(handle: owned<SecureContextHandle>);
-}
+export { SecureContext } from "./tls/handles";
 
-declare function prepared(context: SecureContext): NativeContext;
 declare function peerCertificate(session: NativeSession): string[] | null;
 declare function cipherName(session: NativeSession): string | null;
 declare function protocol(session: NativeSession): string | null;
 declare function servername(session: NativeSession): string | null;
 declare function nativeCiphers(): string[];
-
-class Choose implements Selector {
-    readonly fallback: NativeContext;
-    readonly callbacks: Shared<Callbacks>;
-
-    constructor(fallback: NativeContext, callbacks: Shared<Callbacks>) {
-        this.fallback = fallback;
-        this.callbacks = copy(callbacks);
-    }
-
-    async select(name: string, offered: string[]): Task<Selection> {
-        let context = this.fallback;
-        const options: borrow<Callbacks> = this.callbacks.value;
-        if (options.sni !== null && !name.isEmpty) {
-            const chosen = options.sni(name);
-            if (chosen !== null) context = prepared(chosen);
-        }
-        let selected: string | null = null;
-        if (options.alpn !== null && offered.count > 0) {
-            selected = options.alpn(name, offered);
-            if (selected === null) throw new Error("ERR_TLS_ALPN_CALLBACK_INVALID_RESULT: No selected protocol");
-        }
-        return new Selection(context, selected);
-    }
-}
-
-function serverContext(options: ServerOptions, request: boolean, strict: boolean): NativeContext {
-    validateServerOptions(options);
-    const context = prepare(options, true, request, strict);
-    if (options.ticketKeys !== null) setContextTickets(context, options.ticketKeys);
-    return context;
-}
-
-function serverOptions(context: NativeContext, callbacks: Shared<Callbacks>): TlsOptions {
-    const settings: borrow<Callbacks> = callbacks.value;
-    if (settings.protocols !== null) contextAlpn(context, encodeProtocols(settings.protocols));
-    if (settings.sni === null && settings.alpn === null) return new TlsOptions(context, "", "", null);
-    const selector = new Shared<Selector>(new Choose(context, callbacks));
-    return new TlsOptions(context, "", "", selector);
-}
 
 export class Server {
     private readonly handle: ServerHandle;
@@ -83,9 +37,7 @@ export class Server {
     async getConnections(): Task<uint32> { return this.handle.server.source.value.clients.value.count.load(); }
 
     setSecureContext(options: ServerOptions): void {
-        const settings: borrow<Callbacks> = this.handle.callbacks.value;
-        const context = serverContext(options, settings.request, settings.strict);
-        this.handle.server.replaceTls(serverOptions(context, this.handle.callbacks));
+        this.handle.replace(options);
     }
 
     setTicketKeys(keys: Slice<uint8>): void { setContextTickets(this.handle.context(), keys); }
@@ -204,13 +156,7 @@ export function createServer(
 }
 
 export function createServer(options: owned<ServerOptions>): Server {
-    if (options.alpnProtocols !== null && options.alpnCallback !== null) {
-        throw new Error("ERR_TLS_ALPN_CALLBACK_WITH_PROTOCOLS: Do not supply both ALPN settings");
-    }
-    const context = serverContext(options, options.requestCert ?? false, options.rejectUnauthorized ?? true);
-    const callbacks = new Shared<Callbacks>(new Callbacks(move(options)));
-    const settings = serverOptions(context, callbacks);
-    return new Server(new ServerHandle(move(callbacks), move(settings)));
+    return new Server(buildServer(move(options)));
 }
 
 export async function connect(options: ConnectOptions): Task<TLSSocket> {

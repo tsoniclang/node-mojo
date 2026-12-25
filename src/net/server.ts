@@ -30,6 +30,8 @@ class Service {
     readonly limit: Mutex<int32 | null>;
     readonly clients: Shared<Connections>;
     readonly connections: Listeners<Accept>;
+    readonly protocol: Listeners<Accept>;
+    readonly failed: Listeners<(error: Error, client: SocketHandle) => void>;
     readonly listening: Listeners<() => void>;
     readonly errors: Listeners<(error: Error) => void>;
     readonly closed: Listeners<() => void>;
@@ -47,6 +49,8 @@ class Service {
         this.limit = new Mutex<int32 | null>(null);
         this.clients = new Shared<Connections>(new Connections());
         this.connections = new Listeners<Accept>();
+        this.protocol = new Listeners<Accept>();
+        this.failed = new Listeners<(error: Error, client: SocketHandle) => void>();
         this.listening = new Listeners<() => void>();
         this.errors = new Listeners<(error: Error) => void>();
         this.closed = new Listeners<() => void>();
@@ -81,8 +85,8 @@ class Service {
     }
 }
 
-function deliver(server: Shared<Service>, socket: SocketHandle): void {
-    for (const entry of server.value.connections.snapshot()) {
+function deliver(server: Shared<Service>, socket: SocketHandle, listeners: Listeners<Accept>): void {
+    for (const entry of listeners.snapshot()) {
         if (entry.value.id.load() === 0) continue;
         const errors = copy(server.value.errors);
         const peer = socket.endpoint.weak();
@@ -111,10 +115,16 @@ async function serve(owner: owned<Weak<Service>>, socket: NativeSocket, wire: ow
         if (server === null) return;
         const client = new SocketHandle(copy(wire));
         connected = true;
-        deliver(server, client);
+        deliver(server, client, server.value.connections);
+        if (!wire.value.destroyed.load()) deliver(server, client, server.value.protocol);
     } catch (error) {
         if (connected) throw move(error);
-        report(owner, error);
+        const server = owner.upgrade();
+        if (server === null) return;
+        emitError(server.value.errors, error);
+        for (const entry of server.value.failed.snapshot()) {
+            if (entry.value.id.load() !== 0) entry.value.handler(error, new SocketHandle(copy(wire)));
+        }
     } finally {
         if (!connected) wire.value.finish();
     }
@@ -250,7 +260,7 @@ async function close(server: owned<Shared<Service>>): Task<void> {
     notify(server.value.closed);
 }
 
-export class ServerHandle {
+export class ServerHandle implements Copyable {
     readonly source: Shared<Service>;
 
     constructor(options: ServerOptions, tls: TlsOptions | null) {

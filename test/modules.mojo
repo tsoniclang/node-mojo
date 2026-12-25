@@ -55,7 +55,7 @@ def check_web(mut loop: rt_loop.Loop) raises:
     var common = web_intl_icu.common(services)
     _ = web_math.nativeAbs(-2.0)
     var pool = web_fetch_pool.Pool()
-    _ = web_fetch_pool.takeIdle(loop, pool, "https://example.com")
+    _ = web_network_pool.takeIdle(loop, web_fetch_pool.fetchPool(pool), "https://example.com")
     var input = web_streams_input.CodecInput()
     if input.ready():
         raise Error("Unexpected input")
@@ -98,6 +98,9 @@ def check_web(mut loop: rt_loop.Loop) raises:
 
 
 def check_node(mut loop: rt_loop.Loop) raises:
+    var agents = node_http_pool.Globals()
+    var agent = node_http_pool.globalPool(agents, False)
+    node_network_pool.clearIdle(loop, node_http_pool.idlePool(agent))
     _ = node._linux()
     _ = node_buffer.maxLengthNative()
     _ = node_console_pipe.write_all(1, "".as_bytes())
@@ -123,6 +126,7 @@ def check_node(mut loop: rt_loop.Loop) raises:
     var sock = node_network_socket.socketOpen(4, False)
     node_network_socket.socketClose(loop, sock)
     _ = node_network_tls.tlsSession(context, False)
+    _ = node_tls_handles.prepared(node_tls_handles.SecureContext(context))
     if not node_tls.nativeCiphers():
         raise Error("Missing TLS ciphers")
     if node_tls_peer._quoted("subject") != '\"subject\"':

@@ -75,6 +75,8 @@ struct Context(Movable):
             var code = take_error(self.library.crypto())
             if code >> 23 == 20 and (code & 0x7fffff) == 185:  # SSL_R_NO_CIPHER_MATCH
                 raise Error("ERR_SSL_NO_CIPHER_MATCH: No cipher match")
+            if code >> 23 == 11 and (code & 0x7fffff) == 116:
+                raise Error("ERR_OSSL_X509_KEY_VALUES_MISMATCH: Key values mismatch")
             if _no_start_line(code):
                 raise Error("ERR_OSSL_PEM_NO_START_LINE: Invalid PEM text")
             var reason = self.library.crypto().get_function[Int]("ERR_reason_error_string")
@@ -200,9 +202,13 @@ def contextCertificates(context: NativeContext, text: String, authority: Bool) r
 
 
 def _use_key(mut state: Context, key: Int) raises:
+    var leaf = state.library.tls().get_function[Int]("SSL_CTX_get0_certificate")
+    var supplied = leaf(state.pointer) != 0
     var use = state.library.tls().get_function[Int32]("SSL_CTX_use_PrivateKey")
     var ok = use(state.pointer, key)
     state.check(ok == 1, "SSL_CTX_use_PrivateKey")
+    if not supplied:
+        return
     var check = state.library.tls().get_function[Int32]("SSL_CTX_check_private_key")
     var valid = check(state.pointer)
     state.check(valid == 1, "SSL_CTX_check_private_key")

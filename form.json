@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "ba8b87a320964877fe63f8d24aa6d4b135d0cc54",
+    "commit": "964f253dbd8d2978642e633ac982e78bdce2f806",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -12,6 +12,9 @@
       "src/fs/options.ts",
       "src/fs/stats.ts",
       "src/fs/streams.ts",
+      "src/http/headers.ts",
+      "src/http/options.ts",
+      "src/https/options.ts",
       "src/net/addresses.ts",
       "src/net/blocklist.ts",
       "src/net/ip.ts",
@@ -50,7 +53,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "e02ed9ff56336f009f9f06198d4286e3a85e633d",
+    "commit": "35f61b9b047624f32af8ff09505fa3e73320e1ce",
     "files": [
       "src/console/pipe.mojo",
       "src/events/wake.mojo",
@@ -66,7 +69,12 @@
       "src/network/context.rules.json",
       "src/network/context.ts",
       "src/network/errors.mojo",
+      "src/network/framing.ts",
+      "src/network/headers.ts",
       "src/network/openssl.mojo",
+      "src/network/pool.mojo",
+      "src/network/pool.rules.json",
+      "src/network/pool.ts",
       "src/network/selection.mojo",
       "src/network/socket.mojo",
       "src/network/socket.rules.json",
@@ -74,7 +82,9 @@
       "src/network/tls.mojo",
       "src/network/tls.rules.json",
       "src/network/tls.ts",
+      "src/network/token.ts",
       "src/network/turns.ts",
+      "src/network/write.ts",
       "src/streams/wait.ts",
       "src/text/base64.mojo",
       "src/text/cstring.mojo",
@@ -86,6 +96,7 @@
       "src/timers/handles.mojo",
       "src/url/__init__.mojo",
       "src/url/authority.ts",
+      "src/url/endpoint.ts",
       "src/url/host.mojo",
       "src/url/host.rules.json",
       "src/url/host.ts",

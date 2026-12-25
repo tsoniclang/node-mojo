@@ -1,3 +1,4 @@
+import { METHODS, STATUS_CODES } from "node:http";
 import { X509Certificate } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
@@ -57,3 +58,28 @@ if (!secure.ok || secure.code !== 0 || secure.output !== expected) {
         "\nExpected peer certificates\n" + expected);
 }
 console.log("TLS replacement, peer snapshots and half-close passed");
+
+async function application(name, expected) {
+    const folder = mkdtempSync(join(root, ".temp/" + name + "-"));
+    mkdirSync(join(folder, "src"));
+    copyFileSync(join(import.meta.dirname, name + ".ts"), join(folder, "src/main.ts"));
+    if (name === "https") {
+        for (const source of ["old.crt", "old.key", "new.crt", "new.key"]) {
+            copyFileSync(join(tls, source), join(folder, source));
+        }
+        const pfx = spawnSync("openssl", [
+            "pkcs12", "-export", "-in", "new.crt", "-inkey", "new.key", "-out", "new.pfx", "-passout", "pass:"
+        ], { cwd: folder, timeout: 15000, encoding: "utf8" });
+        if (pfx.error) throw pfx.error;
+        if (pfx.status !== 0) throw new Error(pfx.stderr);
+    }
+    const run = await runClient(folder, root);
+    if (!run.ok || run.code !== 0 || run.output !== expected) {
+        throw new Error(name + " failed " + run.code + "\n" + run.output + run.errors + "\nExpected\n" + expected);
+    }
+}
+
+const status = Object.entries(STATUS_CODES).map(([number, label]) => number + " " + label + "\n").join("");
+await application("http", METHODS.join(",") + "\n" + status + "ok\n");
+await application("https", "ok\n");
+console.log("HTTP tables, pipelining, deadlines, failure isolation and HTTPS reuse passed");

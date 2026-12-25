@@ -1,0 +1,244 @@
+import { Header } from "../network/headers";
+import { Payload, answer, outgoing } from "../network/write";
+import { Turns } from "../network/turns";
+import { acquire } from "./agent";
+import { Exchange, notify, premature } from "./handles";
+import { Headers, validateHeaderNameStrict } from "./headers";
+import { reason } from "./tables";
+
+export function fields(headers: Headers): Header[] {
+    let result: Header[] = [];
+    for (const name of headers.names()) {
+        validateHeaderNameStrict(name);
+        for (const item of headers.getValues(name)) result.add(new Header(name, item));
+    }
+    return move(result);
+}
+
+function merge(target: mut<Headers>, updates: Headers): void {
+    for (const name of updates.names()) {
+        validateHeaderNameStrict(name);
+        target.setValues(name, updates.getValues(name));
+    }
+}
+
+class Packet {
+    fields: Headers;
+    code: uint32;
+    sent: boolean;
+    ended: boolean;
+    trailers: Header[];
+    payload: Payload;
+
+    constructor(initial: owned<Headers>) {
+        this.fields = move(initial);
+        this.code = 200;
+        this.sent = false;
+        this.ended = false;
+        this.trailers = [];
+        this.payload = new Payload(false, null);
+    }
+
+    check(): void {
+        if (this.sent) throw new Error("ERR_HTTP_HEADERS_SENT: Headers already sent");
+    }
+
+    check(name: string): void {
+        this.check();
+        validateHeaderNameStrict(name);
+    }
+}
+
+class Batch {
+    head: uint8[];
+    body: uint8[];
+    tail: uint8[];
+    readonly final: boolean;
+
+    constructor(final: boolean) {
+        this.head = [];
+        this.body = [];
+        this.tail = [];
+        this.final = final;
+    }
+}
+
+export class Writer {
+    readonly exchange: Shared<Exchange>;
+    readonly method: string;
+    readonly target: string;
+    readonly turns: Turns;
+    private readonly packet: Mutex<Packet>;
+
+    constructor(exchange: owned<Shared<Exchange>>, method: string, target: string, headers: owned<Headers>) {
+        this.exchange = move(exchange);
+        this.method = method;
+        this.target = target;
+        this.turns = new Turns();
+        this.packet = new Mutex<Packet>(new Packet(move(headers)));
+    }
+
+    set(name: string, value: string): void {
+        using guard = this.packet.lock();
+        guard.value.check(name);
+        guard.value.fields.set(name, value);
+    }
+
+    setValues(name: string, values: string[]): void {
+        using guard = this.packet.lock();
+        guard.value.check(name);
+        guard.value.fields.setValues(name, values);
+    }
+
+    append(name: string, value: string): void {
+        using guard = this.packet.lock();
+        guard.value.check(name);
+        guard.value.fields.append(name, value);
+    }
+
+    first(name: string): string | null {
+        const values = this.values(name);
+        return values.count === 0 ? null : values[0];
+    }
+
+    values(name: string): string[] {
+        using guard = this.packet.lock();
+        return guard.value.fields.getValues(name);
+    }
+
+    remove(name: string): void {
+        using guard = this.packet.lock();
+        guard.value.check(name);
+        guard.value.fields.remove(name);
+    }
+
+    trailers(headers: Headers): void {
+        using guard = this.packet.lock();
+        guard.value.trailers = fields(headers);
+    }
+
+    status(): uint32 {
+        using guard = this.packet.lock();
+        return guard.value.code;
+    }
+
+    status(code: uint32): void {
+        using guard = this.packet.lock();
+        guard.value.code = code;
+    }
+
+    sent(): boolean {
+        using guard = this.packet.lock();
+        return guard.value.sent;
+    }
+
+    ended(): boolean {
+        using guard = this.packet.lock();
+        return guard.value.ended;
+    }
+
+    head(code: uint32, headers: Headers): void {
+        using guard = this.packet.lock();
+        guard.value.check();
+        guard.value.code = code;
+        merge(guard.value.fields, headers);
+    }
+
+    private start(packet: mut<Packet>, final: boolean, count: uint32, omit: boolean): uint8[] {
+        const client = this.exchange.value.lease !== null;
+        if (!client && (packet.code < 100 || packet.code > 999)) {
+            throw new Error("ERR_HTTP_INVALID_STATUS_CODE: Invalid status code");
+        }
+        if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
+        const stream = !omit && (!client || !final || count > 0 || this.method === "POST" ||
+            this.method === "PUT" || this.method === "PATCH");
+        if (stream && final && !packet.fields.has("Content-Length") && !packet.fields.has("Transfer-Encoding")) {
+            packet.fields.set("Content-Length", `${count}`);
+        }
+        const headers = fields(packet.fields);
+        const output = client ? outgoing(this.method, this.target, move(headers), stream)
+            : answer(packet.code, reason(packet.code) ?? "unknown", move(headers), stream);
+        if (!output.persistent) this.exchange.value.persistent.store(false);
+        packet.payload = new Payload(output.chunked, output.length);
+        packet.sent = true;
+        const { head } = move(output);
+        return move(head);
+    }
+
+    prepare(data: owned<uint8[]>, final: boolean): Batch {
+        if (this.exchange.value.closed.load() && !this.exchange.value.ended.load()) {
+            if (this.exchange.value.lease !== null) throw new Error("ECONNRESET: Request closed");
+            throw premature();
+        }
+        using guard = this.packet.lock();
+        if (guard.value.ended) {
+            if (final) throw new Error("ERR_STREAM_ALREADY_FINISHED: HTTP message ended");
+            throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP message ended");
+        }
+        let result = new Batch(final);
+        const code = guard.value.code;
+        const omit = this.exchange.value.lease === null && (this.method === "HEAD" || code === 204 || code === 304);
+        if (!guard.value.sent) result.head = this.start(guard.value, final, data.count, omit);
+        if (!omit && data.count > 0) result.body = guard.value.payload.piece(move(data));
+        if (final) {
+            guard.value.ended = true;
+            if (!omit) result.tail = guard.value.payload.end(guard.value.trailers);
+        }
+        return move(result);
+    }
+}
+
+async function send(writer: owned<Shared<Writer>>, pending: owned<Batch>): Task<void> {
+    const id = writer.value.turns.join();
+    const exchange = copy(writer.value.exchange);
+    try {
+        const wait = writer.value.turns.wait(id);
+        if (wait !== null) await move(wait);
+        if (exchange.value.closed.load()) throw exchange.value.failureOrClosed();
+        let wire = exchange.value.wire();
+        if (wire === null) {
+            if (exchange.value.lease === null) throw premature();
+            const connection = await acquire(copy(exchange.value.lease));
+            exchange.value.attach(connection);
+            wire = move(connection);
+        }
+        if (wire === null) throw premature();
+        const { head, body, tail, final } = move(pending);
+        if (head.count > 0) await wire.write(move(head));
+        if (body.count > 0) await wire.write(move(body));
+        if (tail.count > 0) await wire.write(move(tail));
+        exchange.value.idle.touch();
+        if (final) {
+            exchange.value.ended.store(true);
+            exchange.value.changed.wake();
+            notify(exchange.value.finish);
+            exchange.value.complete();
+        }
+    } catch (error) {
+        exchange.value.fail(error);
+        throw move(error);
+    } finally {
+        writer.value.turns.leave(id);
+    }
+}
+
+export async function write(writer: owned<Shared<Writer>>, data: owned<uint8[]>, final: boolean): Task<void> {
+    const batch = writer.value.prepare(move(data), final);
+    await send(move(writer), move(batch));
+}
+
+function enqueue(writer: Shared<Writer>, batch: owned<Batch>): void {
+    const pending = send(copy(writer), move(batch));
+    writer.value.exchange.value.deliveries.start(move(pending), move((error: Error): void => {}));
+}
+
+export function flush(writer: Shared<Writer>): void {
+    if (!writer.value.sent()) enqueue(writer, writer.value.prepare([], false));
+}
+
+export function inform(writer: Shared<Writer>, code: uint32, headers: Headers): void {
+    const { head } = answer(code, reason(code) ?? "unknown", fields(headers), false);
+    let batch = new Batch(false);
+    batch.head = move(head);
+    enqueue(writer, move(batch));
+}
