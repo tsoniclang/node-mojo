@@ -7,7 +7,7 @@ are in `contract/cases/net` of node-js.
 ## Boundaries
 
 `src/net.ts` owns TCP and local Socket and Server objects. Pin
-`src/net/{addresses,blocklist,ip}.ts` for the platform-independent
+`src/net/{addresses,blocklist,closed,ip}.ts` for the platform-independent
 records and checks. `src/net/handles.ts` adapts the
 [shared socket](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/socket.md)
 to one endpoint lifetime. Numeric conversion does not trigger lookup.
@@ -106,6 +106,13 @@ Either direction can finish first. Destroy rejects outstanding work
 and stops future events. Use a loop timer for changed idle deadlines.
 
 The loop which owns the socket invokes each listener.
+`Server.closed()` waits for the existing close notification under the
+[common contract](https://github.com/tsoniclang/node-js/blob/main/docs/net/net.md#waiting-for-server-close).
+Use the same private `src/net/closed.ts` wait and the existing `onClose`
+subscription in net, TLS and HTTP. HTTPS delegates to HTTP. The task
+owns its wake registration and detaches it on every exit. No timer or
+polling is needed. Check multiple waiters, a dropped task and a call
+when the server is not listening.
 Use the [common transport owner](../io/events.md#transport-delivery).
 A subscription referring back to its own source must capture a weak
 reference, for example `const source = socket.weak()` for a
