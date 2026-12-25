@@ -53,9 +53,8 @@
     ]
   },
   "globals-mojo": {
-    "commit": "35f61b9b047624f32af8ff09505fa3e73320e1ce",
+    "commit": "fdeb759738712219379f021d1415cc9e8a8df8b1",
     "files": [
-      "src/console/pipe.mojo",
       "src/events/wake.mojo",
       "src/intl/icu.mojo",
       "src/intl/icu.rules.json",
@@ -68,7 +67,6 @@
       "src/network/context.mojo",
       "src/network/context.rules.json",
       "src/network/context.ts",
-      "src/network/errors.mojo",
       "src/network/framing.ts",
       "src/network/headers.ts",
       "src/network/openssl.mojo",
@@ -86,6 +84,8 @@
       "src/network/turns.ts",
       "src/network/write.ts",
       "src/streams/wait.ts",
+      "src/system/errno.mojo",
+      "src/system/write.mojo",
       "src/text/base64.mojo",
       "src/text/cstring.mojo",
       "src/text/hex.ts",

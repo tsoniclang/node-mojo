@@ -1,45 +1,14 @@
-# Reading, writing and copying a whole file. Every descriptor is closed by the function that opened it.
+# Whole-file writes and copies.
 from std.ffi import external_call
 
-from ..console.pipe import write_all
-from ..system.errors import EINTR, EINVAL, ENOSYS, EOPNOTSUPP, EXDEV, errno, path_failure, terminated
-
-comptime O_RDONLY = Int32(0)
-comptime O_WRONLY = Int32(1)
-comptime O_CREAT = Int32(64)
-comptime O_TRUNC = Int32(512)
-comptime O_APPEND = Int32(1024)
-comptime O_DIRECTORY = Int32(65536)
-comptime O_NOFOLLOW = Int32(131072)
-comptime O_CLOEXEC = Int32(524288)
-
-# `struct stat` of Linux on x86-64 as 18 words: 0 device, 1 inode, 3 mode (low half), 6 size, 11 and 12 the change of
-# the contents.
-comptime StatBuffer = Array[UInt64, 18]
-
-
-def mode_of(info: StatBuffer) -> UInt32:
-    return UInt32(info[3] & 0xFFFFFFFF)
+from ..system.descriptor import O_APPEND, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY, StatBuffer
+from ..system.descriptor import close_descriptor, info_of, mode_of, open_path
+from ..system.errors import EINTR, EINVAL, ENOSYS, EOPNOTSUPP, EXDEV, errno, path_failure
+from ..system.write import write_all
 
 
 def is_folder_mode(mode: UInt32) -> Bool:
     return (mode & 0o170000) == 0o040000
-
-
-def open_path(path: String, flags: Int32, mode: Int32 = 0) raises -> Int32:
-    """The caller closes the descriptor."""
-    var name = terminated(path)
-    while True:
-        var descriptor = external_call["open", Int32, num_fixed_args=2](name.unsafe_ptr(), flags | O_CLOEXEC, mode)
-        if descriptor >= 0:
-            return descriptor
-        var code = errno()
-        if code != EINTR:
-            raise path_failure("open", path, code)
-
-
-def close_descriptor(descriptor: Int32):
-    _ = external_call["close", Int32](descriptor)
 
 
 def close_written(descriptor: Int32, path: String) raises:
@@ -50,48 +19,10 @@ def close_written(descriptor: Int32, path: String) raises:
             raise path_failure("close", path, code)
 
 
-def info_of(descriptor: Int32, path: String) raises -> StatBuffer:
-    var info = StatBuffer(fill=0)
-    if external_call["fstat", Int32](descriptor, info.unsafe_ptr()) != 0:
-        var code = errno()
-        raise path_failure("fstat", path, code)
-    return info^
-
-
-def read_from(descriptor: Int32, path: String) raises -> List[UInt8]:
-    # One byte more than the size, so that the end is found without a larger block. A file of `/proc` has the size 0.
-    var size = Int(info_of(descriptor, path)[6])
-    var data = List[UInt8]()
-    data.resize(unsafe_uninit_length=size + 1 if size > 0 else 4096)
-    var used = 0
-    while True:
-        if used == len(data):
-            data.resize(unsafe_uninit_length=2 * used)
-        var count = external_call["read", Int](descriptor, data.unsafe_ptr().unsafe_offset(used), len(data) - used)
-        if count == 0:
-            break
-        if count > 0:
-            used += count
-        else:
-            var code = errno()
-            if code != EINTR:
-                raise path_failure("read", path, code)
-    data.shrink(used)
-    return data^
-
-
 def write_to(descriptor: Int32, data: Span[UInt8, _], path: String) raises:
     var code = write_all(descriptor, data)
     if code:
         raise path_failure("write", path, code)
-
-
-def read_whole(path: String) raises -> List[UInt8]:
-    var descriptor = open_path(path, O_RDONLY)
-    try:
-        return read_from(descriptor, path)
-    finally:
-        close_descriptor(descriptor)
 
 
 def write_whole(path: String, data: Span[UInt8, _], append: Bool) raises:

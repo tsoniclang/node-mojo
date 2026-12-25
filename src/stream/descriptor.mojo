@@ -1,8 +1,7 @@
 from std.ffi import external_call
 from std.memory import ArcPointer
 from tsonic_runtime.task import Work
-from ..fs.file import close_descriptor, info_of, mode_of
-from ..fs.handle import _read, _write
+from ..system.descriptor import _read, _write, close_descriptor, info_of, mode_of
 from ..system.errors import EINTR, errno, failure
 
 

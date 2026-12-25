@@ -3,7 +3,7 @@ from std.ffi import external_call
 from std.os import getuid
 from std.pwd import getpwuid
 
-from .fs.file import O_CLOEXEC, close_descriptor, read_from, read_whole
+from .system.descriptor import O_CLOEXEC, close_descriptor, read_from, read_whole
 from .text.cstring import c_string, copied
 from .system.errors import EINTR, ENOENT, clear_errno, errno, failure, path_failure
 

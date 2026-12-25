@@ -3,7 +3,7 @@ from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending
 from .address import Endpoint, INET, INET6, UNIX, NativeAddress, addressScope
-from .errors import errno, failure
+from ..system.errno import errno, failure
 
 comptime _FLAGS = Int32(0o2000000 | 0o4000)  # SOCK_CLOEXEC | SOCK_NONBLOCK
 comptime _NOSIGNAL = Int32(0x4000)

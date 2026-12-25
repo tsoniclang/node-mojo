@@ -1,4 +1,4 @@
-from ..console.pipe import write_all
+from ..system.write import write_all
 from ..system.errors import failure
 
 

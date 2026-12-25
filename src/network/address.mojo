@@ -3,7 +3,7 @@ from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
 from ..text.cstring import c_string, copied
-from .errors import errno, failure
+from ..system.errno import errno, failure
 
 comptime INET = Int32(2)
 comptime INET6 = Int32(10)

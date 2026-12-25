@@ -1,7 +1,8 @@
 # The functions that fs.ts declares. Files are in fs/file.mojo, folders in fs/tree.mojo.
 from std.ffi import external_call
 
-from .file import StatBuffer, copy_whole, mode_of, read_whole, write_whole
+from .file import copy_whole, write_whole
+from ..system.descriptor import StatBuffer, mode_of, read_whole
 from .tree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
 from .tree import scan_folder
 from ..system.errors import EINTR, ENOENT, ENOTDIR, errno, failure, path_failure, terminated

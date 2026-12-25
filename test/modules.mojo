@@ -48,7 +48,7 @@ def runtime() raises rt_fault.Failure:
 def check_web(mut loop: rt_loop.Loop) raises:
     var state = web_console.ConsoleState()
     web_console.nativeAssert(state, True)
-    _ = web_console_pipe.write_all(1, "".as_bytes())
+    _ = web_system_write.write_all(1, "".as_bytes())
     _ = web_date.nativeNow()
     _ = web_fetch_blob.storeBytes("a".as_bytes(), "")
     var services = web_intl_icu.Services()
@@ -103,7 +103,7 @@ def check_node(mut loop: rt_loop.Loop) raises:
     node_network_pool.clearIdle(loop, node_http_pool.idlePool(agent))
     _ = node._linux()
     _ = node_buffer.maxLengthNative()
-    _ = node_console_pipe.write_all(1, "".as_bytes())
+    _ = node_system_write.write_all(1, "".as_bytes())
     _ = node_crypto.randomList(1)
     var registration = node_events_transport.nativeTurn(loop, Callback())
     node_events_transport.nativeRefresh(loop, registration)
@@ -144,6 +144,7 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node_string_decoder.NativeDecoder("utf8")
     _ = node_system_context.workingFolder()
     _ = node_system_errors.terminated("path")
+    _ = node_system_descriptor.mode_of(Array[UInt64, 18](fill=0))
     var bytes = List[UInt8]()
     node_text_base64.decode_buffer("AA==".as_bytes(), bytes)
     _ = node_text_cstring.c_string("bytes".as_bytes())
@@ -212,7 +213,7 @@ def main() raises:
     var loop = rt_loop.Loop()
     try:
         var code = Int32(2)
-        if not String(ErrNo(code)) or web_network_errors.describe(code) != node_network_errors.describe(code):
+        if not String(ErrNo(code)) or web_system_errno.describe(code) != node_system_errno.describe(code):
             raise Error("system error text")
         try:
             runtime()

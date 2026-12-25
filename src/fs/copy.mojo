@@ -1,6 +1,7 @@
 from std.ffi import external_call
 from std.os.path import normpath
-from .file import StatBuffer, copy_whole, is_folder_mode, mode_of
+from .file import copy_whole, is_folder_mode
+from ..system.descriptor import StatBuffer, mode_of
 from .tree import create_with_parents, names_in, parent_of
 from ..system.errors import errno, path_failure, terminated
 from . import AT_FDCWD, changeMode, file_stat, fullPath, makeLink, readLink, removeFile

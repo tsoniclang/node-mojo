@@ -1,8 +1,9 @@
 # Folders: create with parents, list, remove with the contents.
 from std.ffi import external_call
 
-from .file import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, StatBuffer
-from .file import close_descriptor, is_folder_mode, mode_of, open_path
+from ..system.descriptor import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, StatBuffer
+from ..system.descriptor import close_descriptor, mode_of, open_path
+from .file import is_folder_mode
 from ..system.errors import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR, clear_errno, errno, path_failure, terminated
 from ..text.cstring import copied
 

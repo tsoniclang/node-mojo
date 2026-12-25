@@ -2,9 +2,8 @@ from std.ffi import external_call
 from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Signal, Work
-from ..console.pipe import write_once
-from ..fs.file import close_descriptor, open_path
-from ..fs.handle import _flags
+from ..system.write import write_once
+from ..system.descriptor import _flags, close_descriptor, open_path
 from ..system.errors import EAGAIN, EINTR, errno, failure
 from .descriptor import Descriptor, Read, Write, readable
 

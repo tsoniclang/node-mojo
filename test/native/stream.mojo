@@ -5,7 +5,7 @@ from tsonic_native.node_mojo.stream.native import (
     Adoption, NativeStream, adopt, checkWrite, closePort, detach, endWriting, pause,
     takeBytes, waitRead, waitWrite, writeSome
 )
-from tsonic_native.node_mojo.fs.file import O_CLOEXEC, O_RDONLY, open_path, close_descriptor
+from tsonic_native.node_mojo.system.descriptor import O_CLOEXEC, O_RDONLY, open_path, close_descriptor
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
 from check import check, section

@@ -8,9 +8,9 @@ from .account import account_id, change_groups, change_id, initialize_groups, us
 from ..fs import readLink
 from .cgroup import memory_bound
 from ..os import freeMemory
-from ..fs.file import read_whole
+from ..system.descriptor import read_whole
 from ..system.errors import clear_errno, EINVAL
-from ..console.pipe import write_all
+from ..system.write import write_all
 from ..system.errors import errno, failure, path_failure, terminated
 from ..text.cstring import copied
 

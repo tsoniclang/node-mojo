@@ -1,7 +1,7 @@
 """Linux descriptor writes for both installed libraries."""
 
 from std.ffi import external_call
-from ..network.errors import errno
+from .errno import errno
 
 comptime _EINTR = Int32(4)
 comptime _EIO = Int32(5)

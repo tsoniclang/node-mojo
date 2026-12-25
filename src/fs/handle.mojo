@@ -3,81 +3,9 @@ from std.memory import ArcPointer
 from tsonic_runtime.inbox import Lock
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Sender, Work
-from .file import O_APPEND, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY, info_of, open_path
-from ..console.pipe import write_once
-from ..system.errors import EINTR, errno, failure
+from ..system.descriptor import _flags, _read, _write, info_of, open_path
+from ..system.errors import errno, failure
 from . import snapshot
-
-
-def _flags(flags: String) raises -> Int32:
-    comptime read_write = Int32(2)
-    comptime sync = Int32(0o4010000)
-    comptime exclusive = Int32(0o200)
-    comptime writing = O_CREAT | O_TRUNC
-    comptime appending = O_CREAT | O_APPEND
-    if flags == "r":
-        return O_RDONLY
-    if flags == "r+":
-        return read_write
-    if flags == "rs" or flags == "sr":
-        return sync | O_RDONLY
-    if flags == "rs+" or flags == "sr+":
-        return sync | read_write
-    if flags == "w":
-        return writing | O_WRONLY
-    if flags == "w+":
-        return writing | read_write
-    if flags == "wx" or flags == "xw":
-        return writing | exclusive | O_WRONLY
-    if flags == "wx+" or flags == "xw+":
-        return writing | exclusive | read_write
-    if flags == "a":
-        return appending | O_WRONLY
-    if flags == "a+":
-        return appending | read_write
-    if flags == "ax" or flags == "xa":
-        return appending | exclusive | O_WRONLY
-    if flags == "ax+" or flags == "xa+":
-        return appending | exclusive | read_write
-    if flags == "as" or flags == "sa":
-        return appending | sync | O_WRONLY
-    if flags == "as+" or flags == "sa+":
-        return appending | sync | read_write
-    raise Error("ERR_INVALID_ARG_VALUE: Unknown file open flag ", flags)
-
-
-def _read(fd: Int32, position: Optional[Int64], dest: Pointer[UInt8, _], count: Int) raises -> UInt32:
-    if count == 0:
-        return 0
-    while True:
-        var size: Int
-        if position:
-            size = external_call["pread", Int](fd, dest, count, position.value())
-        else:
-            size = external_call["read", Int](fd, dest, count)
-        if size >= 0:
-            return UInt32(size)
-        var code = errno()
-        if code != EINTR:
-            raise failure("read", code)
-
-
-def _write(fd: Int32, position: Optional[Int64], data: Span[UInt8, _]) raises -> UInt32:
-    if not data:
-        return 0
-    while True:
-        var sent: Int
-        if position:
-            sent = external_call["pwrite", Int](fd, data.unsafe_ptr(), len(data), position.value())
-            if sent < 0:
-                sent = -Int(errno())
-        else:
-            var vectors: Array[Int, 2] = [Int(data.unsafe_ptr()), len(data)]
-            sent = write_once(fd, Span(vectors), 1)
-        if sent >= 0:
-            return UInt32(sent)
-        if -sent != Int(EINTR):
-            raise failure("write", Int32(-sent))
 
 
 def _notify(var sender: Sender[NoneType], code: Int32):
