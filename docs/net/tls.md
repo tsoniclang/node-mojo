@@ -50,7 +50,16 @@ a wrong length.
 ## Implementation
 
 `src/tls/settings.ts` prepares one context from the algorithm, version,
-trust, certificate and key options. Pass borrowed credentials only until
+trust, certificate and key options. Split a nonempty cipher setting on
+colons. Ignore empty entries and reject a list of only separators.
+Place entries beginning with `TLS_` or `!TLS_` in the TLS 1.3 group,
+all others in the older group. Submit both lists to the
+[shared context](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/tls.md).
+OpenSSL ignores unknown names inside a list in which another name fits.
+A list with only TLS 1.3 suites cannot negotiate TLS 1.2 even when
+the caller sets that maximum. Fail at handshake for an empty intersection.
+
+Pass borrowed credentials only until
 the corresponding OpenSSL operation returns. For a server, retain the
 SNI and ALPN callbacks once. A handshake uses the settings captured at
 accept. A null SNI result means its current default context. A selected
