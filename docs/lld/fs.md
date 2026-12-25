@@ -82,3 +82,64 @@ without touching its target.
 
 File streams and watch subscriptions use the shared stream and event
 owners. The core file calls do not provide substitute stream handles.
+
+## File handles
+
+The public `FileHandle` in `fs.ts` owns one private `FileHandleHandle`.
+`fs/handle.ts` declares its calls, `fs/handle.mojo` provides the operations
+and `fs/handle.rules.json` describes their effects. Read an optional mode
+as 0666 when absent and check the permitted bits before open. The same
+flags and modes apply to `open` and `openSync`. Set close-on-exec.
+Validate position and length in Tsonic for both forms.
+
+The handle belongs to the program thread. Its slot holds an optional
+`ArcPointer` to the descriptor. Each accepted worker keeps a reference
+until its own operation finishes or is dropped. The first close empties
+the slot immediately so new operations fail with EBADF. When no worker
+remains, the caller of `closeSync` closes the descriptor directly and
+`close` submits the close through the pool. Otherwise the last worker
+closes it. Releasing an unclaimed open result also closes its descriptor.
+There is no descriptor table.
+
+Every asynchronous closer has its own result. A single wait shared by
+all callers would lose completion when one waiting task is dropped.
+The runtime lock guards the completed status and the list of senders.
+Each pending sender receives the same result once, including the second
+simultaneous close. A later close sees the completed status. Test with
+an outstanding read and also with an abandoned first close.
+
+Only borrowed bytes of a synchronous call reach `read`, `pread`, or the
+writer. A null position uses the cursor and a supplied position leaves it
+unchanged. Return the actual count even on a short operation. A positioned
+write uses `pwrite`, which cannot write to a pipe. The ordinary cursor form
+uses the [shared signal protection](process.md#writes-to-a-closed-peer).
+An accepted task owns its input bytes or text. A read task allocates its
+own result and shrinks it to the count read. Use `fstat` for a handle
+snapshot, `ftruncate` for its length and `fsync` for synchronization.
+
+A synchronous operation can fail on invalid input or a system error.
+The closed query reads the slot and cannot fail. Drop closes quietly.
+All task starters only submit owned work or register a completion, so
+none raises directly. Validation runs inside the task and workers report
+failures through the pending result. None retains a loan or invokes
+program code.
+
+## Directory and copy policies
+
+`fs/walk.ts` owns traversal state shared by the synchronous and waiting
+clients. Relative names are based on the requested root. Recurse into
+directories and keep links as entries. For glob, start at the literal
+directory prefix, descend only as far as the pattern needs, skip excluded
+directories and apply `matchesGlob` to names within the root. No directory
+stays open across a yield.
+
+`fs/copy.mojo` performs the same recursive system operations for `cpSync`
+and the pool job of `cp`. Read file identity before overwriting. Reject
+identical files and destinations below the source. Reject conflicts
+between directory and nondirectory entries. Create missing parents.
+Without force, leave an existing destination untouched or report
+`ERR_FS_CP_EEXIST` when requested. By default preserve links and resolve
+relative targets against their source parent. A verbatim copy uses the
+written target. Dereferencing follows the target and conflicts with
+verbatim copy. Preserve timestamps on request. Use only per-call state
+and propagate saved system errors.

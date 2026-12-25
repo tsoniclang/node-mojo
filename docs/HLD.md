@@ -87,9 +87,12 @@ The tree lists the current groups and the package layout for phase A.
         fs.ts, fs.rules.json
         fs/__init__.mojo        native fs package
         fs/promises.ts, fs/promises.mojo, fs/promises.rules.json
+        fs/handle.ts, fs/handle.mojo, fs/handle.rules.json    descriptor lifetime and operations
+        fs/copy.mojo            file tree copy
+        fs/walk.ts              directory traversal and glob selection
         fs/stats.ts             shared snapshots
         fs/options.ts           shared options and validation
-        fs/from-native.ts       conversion from Linux stat fields
+        fs/from-native.ts       conversion of Linux stat and directory fields
         url.ts                  URL classes and conversions
         url/parts.ts            common Node value classes
         url/params.ts, url/params.mojo, url/params.rules.json    shared URL handles
