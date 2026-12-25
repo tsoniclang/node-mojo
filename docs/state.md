@@ -22,8 +22,14 @@
   result of recursive mkdir, byte append and promise forms. Handles and
   watchers depend on the shared stream and event work in phase B.
 - Phase A includes a default removal test confined to a new directory
-  under `.temp/`. The standalone removal fixture has no passing result on
-  record. It requires explicit selection in the current runner.
+  under `.temp/`. The opt-in `node test/run.mjs fsremove` passes with Mojo
+  1.3.0, including the link to a directory outside the removed tree.
+  The runner requires explicit selection.
+- The JavaScript stand-ins for `fs` and `crypto` use wrapper objects for
+  bytes. The target uses `Uint8Array`. This breaks `fs/bytes`,
+  `crypto/sha256-bytes` and `crypto/random` in the stand-in harness.
+  The installed native clients and direct comparisons cover file bytes
+  in phase A and the full crypto group in phase B.
 - Phase B includes timers, Wake and networking. No network module exists.
 - A build of an installed client with the Mojo backend, the scope comparison
   and the shared cases are outstanding. Neither the JavaScript stand-ins nor
