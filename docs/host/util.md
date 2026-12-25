@@ -11,8 +11,14 @@ Pin `src/util/args.ts` and reuse the portable formatting decisions of
 parsing, formatting and text codecs. Preserve token positions and repeated
 flags in input order. Reject a missing value at the argument responsible,
 without consulting the process unless the public default asks for it.
-Environment parsing returns fresh records and never mutates the host.
-Choose terminal styling from the named options and stream properties.
+`src/util/env.ts` parses environment text directly into a fresh map.
+Skip comments and empty lines, accept optional export, trim unquoted
+values, keep quoted content across lines, expand backslash-n in double
+quotes only and apply later keys last. Never mutate the host.
+`src/util/terminal.ts` owns the terminal style names and matching open
+and close sequences. Wrap named styles in order, closing in reverse,
+regardless of the destination. A bad style gives ERR_INVALID_ARG_VALUE.
+Use the same module for removing terminal control sequences.
 
 ## Platform text
 

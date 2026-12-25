@@ -11,6 +11,10 @@ private process stream module. Its only native predicate, supplied by
 `src/tty.mojo` with `src/tty.rules.json`, calls isatty with the int32
 descriptor. An invalid or non-terminal descriptor reports false.
 This query uses no mutable program state and can run on any thread.
+On Linux only, `tty.mojo` also supplies the process stream with
+`terminalSize`, a single TIOCGWINSZ call. It returns the two uint16
+dimensions as uint32 counts and fails with the saved errno on an
+unsupported descriptor. Neither call retains an address.
 
 The process endpoint owns its mode and size. Use Linux termios to
 save settings, configure raw mode and restore the saved settings on
