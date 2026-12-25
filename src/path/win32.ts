@@ -1,7 +1,11 @@
 // The rules of `path.win32` of Node. Nothing here reads the file system or depends on a platform.
 import { cwd, env } from "../process";
-import { extensionOf, reduced, withoutSuffix } from "./parts";
+import { ParsedPath } from "./parts";
+import { extensionOf, formatted, reduced, withoutSuffix } from "./lexical";
+import { matchesGlobFor } from "./glob";
 import { Root, after, isDriveLetter, isSeparator, rootOf, shareOf, startsWithDrive } from "./win32root";
+
+export { ParsedPath } from "./parts";
 
 export function basename(path: string): string { return basename(path, ""); }
 
@@ -39,7 +43,11 @@ export function dirname(path: string): string {
     return path.slice(path.start, found);
 }
 
+export function delimiter(): string { return ";"; }
+
 export function extname(path: string): string { return extensionOf(basename(path)); }
+
+export function format(path: ParsedPath): string { return formatted(path, "\\"); }
 
 export function isAbsolute(path: string): boolean {
     if (isSeparator(path.start.code)) return true;
@@ -47,30 +55,10 @@ export function isAbsolute(path: string): boolean {
     return isSeparator(after(path, after(path, path.start)).code);
 }
 
-export function join(a: string): string { return joinAll([a]); }
+export function join(...parts: Slice<string>): string { return joinAll(parts); }
 
-export function join(a: string, b: string): string { return joinAll([a, b]); }
-
-export function join(a: string, b: string, c: string): string { return joinAll([a, b, c]); }
-
-export function join(a: string, b: string, c: string, d: string): string { return joinAll([a, b, c, d]); }
-
-export function join(a: string, b: string, c: string, d: string, e: string): string {
-    return joinAll([a, b, c, d, e]);
-}
-
-export function join(a: string, b: string, c: string, d: string, e: string, f: string): string {
-    return joinAll([a, b, c, d, e, f]);
-}
-
-export function join(a: string, b: string, c: string, d: string, e: string, f: string, g: string): string {
-    return joinAll([a, b, c, d, e, f, g]);
-}
-
-export function join(
-    a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string
-): string {
-    return joinAll([a, b, c, d, e, f, g, h]);
+export function matchesGlob(path: string, pattern: string): boolean {
+    return matchesGlobFor(path, pattern, true);
 }
 
 export function normalize(path: string): string {
@@ -94,6 +82,40 @@ export function normalize(path: string): string {
     return guarded(path, root, tail);
 }
 
+export function parse(path: string): ParsedPath {
+    if (path.isEmpty) return new ParsedPath("", "", "", "", "");
+    const root = rootOf(path);
+    let rootEnd = root.end;
+    if (root.device.startsWith("\\\\") && root.device !== "\\\\." && root.device !== "\\\\?"
+        && rootEnd !== path.end && isSeparator(rootEnd.code)) {
+        rootEnd = after(path, rootEnd);
+    }
+    const rootText = path.slice(path.start, rootEnd);
+    let end = path.end;
+    while (end !== rootEnd && endsWithSeparator(path, end)) end = end.previous() ?? rootEnd;
+    if (end === rootEnd) {
+        if (root.device.isEmpty && !root.absolute) return new ParsedPath("", "", "", "", "");
+        return new ParsedPath(rootText, rootText, "", "", "");
+    }
+    let start = end;
+    while (start !== rootEnd && !endsWithSeparator(path, start)) start = start.previous() ?? rootEnd;
+    const base = path.slice(start, end);
+    const ext = extensionOf(base);
+    let name = base;
+    if (!ext.isEmpty) {
+        const dot = base.findLast(".");
+        if (dot !== null) name = base.slice(base.start, dot);
+    }
+    let dir = "";
+    if (start !== rootEnd) {
+        const before = start.previous();
+        if (before !== null) dir = path.slice(path.start, before);
+    } else if (!root.device.isEmpty || root.absolute) {
+        dir = rootText;
+    }
+    return new ParsedPath(rootText, dir, base, ext, name);
+}
+
 export function relative(from: string, to: string): string {
     if (from === to) return "";
     const source = resolve(from);
@@ -110,40 +132,40 @@ export function relative(from: string, to: string): string {
     return result.join("\\");
 }
 
-export function resolve(a: string): string {
-    // Node gives the working folder itself for these, with the separators of Windows.
-    if (a.isEmpty || a === ".") {
-        const folder = cwd();
-        if (isSeparator(folder.start.code)) return folder.split("/").join("\\");
+export function resolve(...parts: Slice<string>): string {
+    if (parts.count === 1) {
+        const a = parts[0];
+        // Node gives the working folder itself for these, with the separators of Windows.
+        if (a.isEmpty || a === ".") {
+            const folder = cwd();
+            if (isSeparator(folder.start.code)) return folder.split("/").join("\\");
+        }
     }
-    return resolveAll([a]);
-}
-
-export function resolve(a: string, b: string): string { return resolveAll([a, b]); }
-
-export function resolve(a: string, b: string, c: string): string { return resolveAll([a, b, c]); }
-
-export function resolve(a: string, b: string, c: string, d: string): string { return resolveAll([a, b, c, d]); }
-
-export function resolve(a: string, b: string, c: string, d: string, e: string): string {
-    return resolveAll([a, b, c, d, e]);
-}
-
-export function resolve(a: string, b: string, c: string, d: string, e: string, f: string): string {
-    return resolveAll([a, b, c, d, e, f]);
-}
-
-export function resolve(a: string, b: string, c: string, d: string, e: string, f: string, g: string): string {
-    return resolveAll([a, b, c, d, e, f, g]);
-}
-
-export function resolve(
-    a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string
-): string {
-    return resolveAll([a, b, c, d, e, f, g, h]);
+    return resolveAll(parts);
 }
 
 export function sep(): string { return "\\"; }
+
+export function toNamespacedPath(path: string): string {
+    if (path.isEmpty) return path;
+    const resolved = resolve(path);
+    const first = resolved.start.code ?? 0;
+    if (first === "\\".code) {
+        const second = after(resolved, resolved.start);
+        if ((second.code ?? 0) === "\\".code) {
+            const third = after(resolved, second);
+            const code = third.code;
+            if (code !== null && code !== "?".code && code !== ".".code) {
+                return "\\\\?\\UNC\\" + resolved.slice(third);
+            }
+        }
+    } else if (startsWithDrive(resolved)) {
+        const second = after(resolved, resolved.start);
+        const third = after(resolved, second);
+        if ((third.code ?? 0) === "\\".code) return "\\\\?\\" + resolved;
+    }
+    return resolved;
+}
 
 function cleaned(path: string, above: boolean): string {
     return reduced(path.split("\\").join("/"), above).split("/").join("\\");

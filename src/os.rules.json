@@ -1,6 +1,19 @@
 {
-    "machine": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] },
-    "processors": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] },
-    "accountFolder": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
-    "machineName": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] }
+    "targetArchitecture": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "processors": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "accountFolder": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "machineName": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "kernelMachine": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "releaseName": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "versionName": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "systemName": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "freeMemory": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "totalMemory": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "systemUptime": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "loadAverages": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "cpuSnapshot": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}]},
+    "networkSnapshot": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}]},
+    "accountDetails": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}]},
+    "processPriority": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "setProcessPriority": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]}
 }

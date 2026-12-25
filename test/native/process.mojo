@@ -1,6 +1,6 @@
 # The cases of node:process and node:os, through the native functions that process.ts and os.ts call.
 from check import check, section
-from tsonic_native.node_mojo.os import accountFolder, machine, machineName, processors
+from tsonic_native.node_mojo.os import accountFolder, targetArchitecture, machineName, processors
 from tsonic_native.node_mojo.process import (
     onFirstThread, processNumber, programArguments, variable, workingFolder, writeDescriptor,
 )
@@ -24,7 +24,7 @@ def main() raises:
     check("env-empty", shown(variable("NODE_MOJO_EMPTY")) == "")
     check("first-thread", onFirstThread())
     check("pid", processNumber() > 0)
-    check("arch", machine() == "x64" or machine() == "arm64")
+    check("arch", targetArchitecture() == "x64" or targetArchitecture() == "arm64")
     check("processors", processors() > 0)
     check("account", accountFolder().startswith("/"))
     check("hostname", machineName().byte_length() > 0)

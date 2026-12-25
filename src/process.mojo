@@ -2,32 +2,14 @@
 from std.ffi import external_call
 from std.sys import argv, exit
 
-from .syserror import EAGAIN, EINTR, copied, errno, failure, terminated
-
-
-@fieldwise_init
-struct PollRequest(TrivialRegisterPassable):
-    var descriptor: Int32
-    var events: Int16
-    var found: Int16
+from .pipe import write_all
+from .syserror import copied, errno, failure, terminated
 
 
 def writeDescriptor(descriptor: Int32, text: String) raises:
-    """All bytes of the text, without a buffer of the program."""
-    var bytes = text.as_bytes()
-    var done = 0
-    while done < len(bytes):
-        var count = external_call["write", Int](descriptor, bytes.unsafe_ptr().unsafe_offset(done), len(bytes) - done)
-        if count >= 0:
-            done += count
-            continue
-        var code = errno()
-        if code == EAGAIN:
-            # A descriptor that another program has set to not wait. 4 is POLLOUT.
-            var request = PollRequest(descriptor, 4, 0)
-            _ = external_call["poll", Int32](Pointer(to=request), UInt(1), Int32(-1))
-        elif code != EINTR:
-            raise failure("write", code)
+    var code = write_all(descriptor, text.as_bytes())
+    if code:
+        raise failure("write", code)
 
 
 def programArguments() -> List[String]:

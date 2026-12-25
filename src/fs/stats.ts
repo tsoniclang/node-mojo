@@ -1,14 +1,99 @@
-// What `stat` gives, for node:fs and node:fs/promises: the mode, the size, and the seconds and nanoseconds of the last
-// change of the contents.
-import { Stats } from "../fs";
+export class Stats {
+    readonly size: int64;
+    readonly mtimeMs: float64;
+    private readonly file: boolean;
+    private readonly folder: boolean;
+    private readonly link: boolean;
 
-export function toStats(found: int64[4]): Stats {
-    const size = found[1];
-    if (size > 9007199254740991) {
-        throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
+    constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean) {
+        this.size = size;
+        this.mtimeMs = mtimeMs;
+        this.file = file;
+        this.folder = folder;
+        this.link = link;
     }
-    // The kind of the entry, the bits of `S_IFMT`.
-    const kind = found[0] & 61440;
-    const mtimeMs = float64(found[2]) * 1000.0 + float64(found[3]) / 1000000.0;
-    return new Stats(size, mtimeMs, kind === 32768, kind === 16384, kind === 40960);
+
+    isFile(): boolean { return this.file; }
+    isDirectory(): boolean { return this.folder; }
+    isSymbolicLink(): boolean { return this.link; }
+}
+
+export class Dirent {
+    readonly name: string;
+    readonly parentPath: string;
+    private readonly file: boolean;
+    private readonly folder: boolean;
+    private readonly link: boolean;
+    private readonly fifo: boolean;
+    private readonly socket: boolean;
+    private readonly blockDevice: boolean;
+    private readonly characterDevice: boolean;
+
+    constructor(
+        name: string,
+        parentPath: string,
+        file: boolean,
+        folder: boolean,
+        link: boolean,
+        fifo: boolean,
+        socket: boolean,
+        blockDevice: boolean,
+        characterDevice: boolean
+    ) {
+        this.name = name;
+        this.parentPath = parentPath;
+        this.file = file;
+        this.folder = folder;
+        this.link = link;
+        this.fifo = fifo;
+        this.socket = socket;
+        this.blockDevice = blockDevice;
+        this.characterDevice = characterDevice;
+    }
+
+    isFile(): boolean { return this.file; }
+    isDirectory(): boolean { return this.folder; }
+    isSymbolicLink(): boolean { return this.link; }
+    isFIFO(): boolean { return this.fifo; }
+    isSocket(): boolean { return this.socket; }
+    isBlockDevice(): boolean { return this.blockDevice; }
+    isCharacterDevice(): boolean { return this.characterDevice; }
+}
+
+export class WatchEvent {
+    readonly eventType: string;
+    readonly filename: string | null;
+
+    constructor(eventType: string, filename: string | null) {
+        this.eventType = eventType;
+        this.filename = filename;
+    }
+}
+
+export class StatFs {
+    readonly type: int64;
+    readonly bsize: int64;
+    readonly blocks: int64;
+    readonly bfree: int64;
+    readonly bavail: int64;
+    readonly files: int64;
+    readonly ffree: int64;
+
+    constructor(
+        type: int64,
+        bsize: int64,
+        blocks: int64,
+        bfree: int64,
+        bavail: int64,
+        files: int64,
+        ffree: int64
+    ) {
+        this.type = type;
+        this.bsize = bsize;
+        this.blocks = blocks;
+        this.bfree = bfree;
+        this.bavail = bavail;
+        this.files = files;
+        this.ffree = ffree;
+    }
 }

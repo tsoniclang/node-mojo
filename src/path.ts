@@ -1,6 +1,10 @@
 // The rules of Node for paths with "/". Nothing here reads the file system or depends on a platform.
-import { extensionOf, reduced, withoutSuffix } from "./path/parts";
+import { ParsedPath } from "./path/parts";
+import { extensionOf, formatted, reduced, withoutSuffix } from "./path/lexical";
+import { matchesGlobFor } from "./path/glob";
 import { cwd } from "./process";
+
+export { ParsedPath } from "./path/parts";
 
 export function basename(path: string): string { return basename(path, ""); }
 
@@ -8,6 +12,8 @@ export function basename(path: string, suffix: string): string {
     const end = trimmed(path);
     return withoutSuffix(path, partStart(path, end), end, suffix);
 }
+
+export function delimiter(): string { return ":"; }
 
 export function dirname(path: string): string {
     if (path.isEmpty) return ".";
@@ -21,32 +27,21 @@ export function dirname(path: string): string {
 
 export function extname(path: string): string { return extensionOf(basename(path)); }
 
+export function format(path: ParsedPath): string { return formatted(path, "/"); }
+
 export function isAbsolute(path: string): boolean { return path.startsWith("/"); }
 
-export function join(a: string): string { return joinAll([a]); }
-
-export function join(a: string, b: string): string { return joinAll([a, b]); }
-
-export function join(a: string, b: string, c: string): string { return joinAll([a, b, c]); }
-
-export function join(a: string, b: string, c: string, d: string): string { return joinAll([a, b, c, d]); }
-
-export function join(a: string, b: string, c: string, d: string, e: string): string {
-    return joinAll([a, b, c, d, e]);
+export function join(...parts: Slice<string>): string {
+    let used: string[] = [];
+    for (const input of parts) {
+        if (!input.isEmpty) used.add(input);
+    }
+    if (used.count === 0) return ".";
+    return normalize(used.join("/"));
 }
 
-export function join(a: string, b: string, c: string, d: string, e: string, f: string): string {
-    return joinAll([a, b, c, d, e, f]);
-}
-
-export function join(a: string, b: string, c: string, d: string, e: string, f: string, g: string): string {
-    return joinAll([a, b, c, d, e, f, g]);
-}
-
-export function join(
-    a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string
-): string {
-    return joinAll([a, b, c, d, e, f, g, h]);
+export function matchesGlob(path: string, pattern: string): boolean {
+    return matchesGlobFor(path, pattern, false);
 }
 
 export function normalize(path: string): string {
@@ -59,6 +54,35 @@ export function normalize(path: string): string {
     }
     if (path.endsWith("/")) result += "/";
     return absolute ? "/" + result : result;
+}
+
+export function parse(path: string): ParsedPath {
+    if (path.isEmpty) return new ParsedPath("", "", "", "", "");
+    const absolute = path.startsWith("/");
+    const root = absolute ? "/" : "";
+    const end = trimmed(path);
+    if (end === path.start) {
+        return new ParsedPath(root, absolute ? "/" : "", "", "", "");
+    }
+    const start = partStart(path, end);
+    const base = path.slice(start, end);
+    const ext = extensionOf(base);
+    let name = base;
+    if (!ext.isEmpty) {
+        const dot = base.findLast(".");
+        if (dot !== null) name = base.slice(base.start, dot);
+    }
+    let dir = "";
+    if (start !== path.start) {
+        const before = start.previous();
+        if (before !== null) {
+            if (before === path.start) dir = absolute ? "/" : "";
+            else dir = path.slice(path.start, before);
+        }
+    } else if (absolute) {
+        dir = "/";
+    }
+    return new ParsedPath(root, dir, base, ext, name);
 }
 
 export function relative(from: string, to: string): string {
@@ -75,42 +99,11 @@ export function relative(from: string, to: string): string {
     return result.join("/");
 }
 
-export function resolve(a: string): string { return resolveAll([a]); }
-
-export function resolve(a: string, b: string): string { return resolveAll([a, b]); }
-
-export function resolve(a: string, b: string, c: string): string { return resolveAll([a, b, c]); }
-
-export function resolve(a: string, b: string, c: string, d: string): string { return resolveAll([a, b, c, d]); }
-
-export function resolve(a: string, b: string, c: string, d: string, e: string): string {
-    return resolveAll([a, b, c, d, e]);
-}
-
-export function resolve(a: string, b: string, c: string, d: string, e: string, f: string): string {
-    return resolveAll([a, b, c, d, e, f]);
-}
-
-export function resolve(a: string, b: string, c: string, d: string, e: string, f: string, g: string): string {
-    return resolveAll([a, b, c, d, e, f, g]);
-}
-
-export function resolve(
-    a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string
-): string {
-    return resolveAll([a, b, c, d, e, f, g, h]);
-}
+export function resolve(...parts: Slice<string>): string { return resolveAll(parts); }
 
 export function sep(): string { return "/"; }
 
-function joinAll(inputs: Slice<string>): string {
-    let used: string[] = [];
-    for (const input of inputs) {
-        if (!input.isEmpty) used.add(input);
-    }
-    if (used.count === 0) return ".";
-    return normalize(used.join("/"));
-}
+export function toNamespacedPath(path: string): string { return path; }
 
 // Where the part that ends at `end` begins.
 function partStart(path: string, end: Position): Position {

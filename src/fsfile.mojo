@@ -1,6 +1,7 @@
 # Reading, writing and copying a whole file. Every descriptor is closed by the function that opened it.
 from std.ffi import external_call
 
+from .pipe import write_all
 from .syserror import EINTR, EINVAL, ENOSYS, EOPNOTSUPP, EXDEV, errno, failure, terminated
 
 comptime O_RDONLY = Int32(0)
@@ -79,15 +80,9 @@ def read_from(descriptor: Int32, path: String) raises -> List[UInt8]:
 
 
 def write_to(descriptor: Int32, data: Span[UInt8, _], path: String) raises:
-    var done = 0
-    while done < len(data):
-        var count = external_call["write", Int](descriptor, data.unsafe_ptr().unsafe_offset(done), len(data) - done)
-        if count >= 0:
-            done += count
-        else:
-            var code = errno()
-            if code != EINTR:
-                raise failure("write", path, code)
+    var code = write_all(descriptor, data)
+    if code:
+        raise failure("write", path, code)
 
 
 def read_whole(path: String) raises -> List[UInt8]:

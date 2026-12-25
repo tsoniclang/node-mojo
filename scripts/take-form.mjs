@@ -6,15 +6,25 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const form = JSON.parse(readFileSync(join(root, "form.json"), "utf8"));
-const source = resolve(process.env.FORM_SOURCE ?? join(root, "..", form.source));
+const forms = JSON.parse(readFileSync(join(root, "form.json"), "utf8"));
+
+export const files = new Map();
+for (const [source, { commit, files: paths }] of Object.entries(forms)) {
+    const override = source === "node-js" ? process.env.FORM_SOURCE : process.env.GLOBALS_MOJO;
+    const folder = resolve(override ?? join(root, "..", source));
+    for (const path of paths) {
+        if (files.has(path)) throw new Error("Duplicate copied file " + path);
+        files.set(path, { folder, commit });
+    }
+}
 
 export function taken(path) {
-    return execFileSync("git", ["-C", source, "show", `${form.commit}:${path}`], { maxBuffer: 16 * 1024 * 1024 });
+    const { folder, commit } = files.get(path);
+    return execFileSync("git", ["-C", folder, "show", `${commit}:${path}`], { maxBuffer: 16 * 1024 * 1024 });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    for (const path of form.files) {
+    for (const path of files.keys()) {
         mkdirSync(dirname(join(root, path)), { recursive: true });
         writeFileSync(join(root, path), taken(path));
         console.log(path);

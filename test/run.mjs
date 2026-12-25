@@ -2,7 +2,7 @@
 // the output must be what the case of that name in node-js prints. The part "== own" must be empty: a check prints only
 // if it fails.
 //   node test/run.mjs [NAME…]
-// fsremove deletes folder trees and runs only when it is named. What a program leaves stays in .temp/.
+// The tree-removal client creates only isolated test folders in .temp/.
 // MOJO is the command of Mojo 1.3.0, else "mojo". NODE_JS is the folder of node-js, else the one beside this repository.
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
@@ -10,19 +10,19 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), wanted = process.argv.slice(2);
-const cases = join(process.env.NODE_JS ?? join(root, "../node-js"), "contract/cases"), mojo = process.env.MOJO ?? "mojo";
+const cases = join(process.env.NODE_JS ?? join(root, "../node-js"), "contract/cases"), mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
 const programs = readdirSync(join(root, "test/native")).filter(file => file.endsWith(".mojo") && file !== "check.mojo")
-    .map(file => file.slice(0, -5)).filter(name => wanted.length === 0 ? name !== "fsremove" : wanted.includes(name)).sort();
+    .map(file => file.slice(0, -5)).filter(name => wanted.length === 0 || wanted.includes(name)).sort();
 
 mkdirSync(join(root, ".temp"), { recursive: true });
 const work = mkdtempSync(join(root, ".temp/native-"));
 
-// One package with a link to every native file under its flat name, as a build of a program makes it.
+// Use the source tree as a package, with the same relative imports as an installed build.
 const native = join(work, "modules/tsonic_native/node_mojo");
-mkdirSync(native, { recursive: true });
-for (const file of readdirSync(join(root, "src"), { recursive: true }).filter(file => file.endsWith(".mojo"))) {
-    symlinkSync(join(root, "src", file), join(native, file.replaceAll("/", "_")));
-}
+mkdirSync(dirname(native), { recursive: true });
+symlinkSync(join(root, "src"), native, "dir");
+const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0",
+    "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout"];
 
 function run(program, inputs, options) {
     return new Promise(done => execFile(program, inputs, { maxBuffer: 16 * 1024 * 1024, ...options }, (error, output, errors) => done({ ok: error === null, output, errors: errors + (error?.code ?? "") })));
@@ -34,12 +34,13 @@ function expected(output) {
 
 async function check(name) {
     const binary = join(work, name);
-    const built = await run("systemd-run", ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0", "timeout", "600",
+    const built = await run("systemd-run", [...limits, "300",
         mojo, "build", "-I", join(work, "modules"), "-I", join(root, "test/native"), join(root, "test/native", name + ".mojo"), "-o", binary], {});
     if (!built.ok) return built.output + built.errors;
     const env = { ...process.env, NODE_MOJO_SET: "x=y é", NODE_MOJO_EMPTY: "" };
-    const { ok, output, errors } = await run(binary, ["one two", "é"], { cwd: work, env, timeout: 60000 });
+    const { ok, output, errors } = await run("systemd-run", [...limits, "45", binary, "one two", "é"], { cwd: work, env, timeout: 60000 });
     if (!ok) return output + errors.slice(0, 4000);
+    if (name === "process" && errors !== "0123456789".repeat(20000)) return "Incomplete stderr write";
     const want = expected(output);
     return output === want && output !== "" ? null : `wanted:\n${want}\nis:\n${output}`;
 }

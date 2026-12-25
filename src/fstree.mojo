@@ -6,6 +6,7 @@ from .fsfile import close_descriptor, is_folder_mode, mode_of, open_path
 from .syserror import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR, clear_errno, copied, errno, failure, terminated
 
 comptime AT_REMOVEDIR = Int32(512)
+comptime AT_SYMLINK_NOFOLLOW = Int32(256)
 
 
 def is_folder(path: String) raises -> Bool:
@@ -37,15 +38,25 @@ def parent_of(path: String) raises -> String:
     return String(from_utf8=bytes[0:end])
 
 
-def create_with_parents(path: String) raises:
+def create_with_parents(path: String) raises -> Optional[String]:
+    """The first folder created, or None when the path already exists."""
     var code = create(path)
     if code == ENOENT:
         var parent = parent_of(path)
         if parent.byte_length() > 0 and parent != path:
-            create_with_parents(parent)
+            var first = create_with_parents(parent)
             code = create(path)
-    if code == 0 or (code == EEXIST and is_folder(path)):
-        return
+            if code == 0:
+                if first:
+                    return first^
+                return String(path)
+            if code == EEXIST and is_folder(path):
+                return first^
+            raise failure("mkdir", path, code)
+    if code == 0:
+        return String(path)
+    if code == EEXIST and is_folder(path):
+        return None
     raise failure("mkdir", path, code)
 
 
@@ -53,8 +64,10 @@ def next_entry(stream: Int, path: String) raises -> Int:
     """The address of the next `struct dirent`, or 0 at the end."""
     clear_errno()
     var entry = external_call["readdir", Int](stream)
-    if entry == 0 and errno() != 0:
-        raise failure("scandir", path, errno())
+    if entry == 0:
+        var code = errno()
+        if code != 0:
+            raise failure("scandir", path, code)
     return entry
 
 
@@ -71,22 +84,66 @@ def is_dots(entry: Int) -> Bool:
     return byte_at(name + 1) == 0 or (byte_at(name + 1) == dot and byte_at(name + 2) == 0)
 
 
-def names_in(path: String) raises -> List[String]:
+def kind_of_mode(mode: UInt32) -> UInt8:
+    var format = mode & 0o170000
+    if format == 0o010000:
+        return UInt8(1)
+    if format == 0o020000:
+        return UInt8(2)
+    if format == 0o040000:
+        return UInt8(4)
+    if format == 0o060000:
+        return UInt8(6)
+    if format == 0o100000:
+        return UInt8(8)
+    if format == 0o120000:
+        return UInt8(10)
+    if format == 0o140000:
+        return UInt8(12)
+    return UInt8(0)
+
+
+def scan_folder(path: String, collect_kinds: Bool, mut kinds: List[UInt8]) raises -> List[String]:
     var name = terminated(path)
     var stream = external_call["opendir", Int](name.unsafe_ptr())
     if stream == 0:
-        raise failure("scandir", path, errno())
+        var code = errno()
+        raise failure("scandir", path, code)
     var result = List[String]()
+    var found = List[UInt8]()
     try:
+        var folder = Int32(-1)
+        if collect_kinds:
+            folder = external_call["dirfd", Int32](stream)
+            if folder < 0:
+                var code = errno()
+                raise failure("dirfd", path, code)
         while True:
             var entry = next_entry(stream, path)
             if entry == 0:
                 break
-            if not is_dots(entry):
-                result.append(copied(entry + 19))
+            if is_dots(entry):
+                continue
+            result.append(copied(entry + 19))
+            if collect_kinds:
+                var kind = byte_at(entry + 18)
+                if kind == 0:
+                    var info = StatBuffer(fill=0)
+                    if external_call["fstatat", Int32](folder, entry + 19, info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
+                        var code = errno()
+                        raise failure("fstatat", path, code)
+                    kind = kind_of_mode(mode_of(info))
+                found.append(kind)
     finally:
         _ = external_call["closedir", Int32](stream)
+    if collect_kinds:
+        kinds = found^
     return result^
+
+
+def names_in(path: String) raises -> List[String]:
+    var ignored = List[UInt8]()
+    return scan_folder(path, False, ignored)
 
 
 def unlink_at(folder: Int32, entry: Int, flags: Int32, path: String, force: Bool) raises:

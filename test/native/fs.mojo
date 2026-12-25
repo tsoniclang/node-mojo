@@ -22,9 +22,9 @@ def fails(path: String, code: String, action: String) -> Bool:
         elif action == "stat":
             _ = statNumbers(path, True)
         elif action == "mkdir":
-            makeFolder(path, False)
+            _ = makeFolder(path, False)
         elif action == "mkdirs":
-            makeFolder(path, True)
+            _ = makeFolder(path, True)
         elif action == "unlink":
             removeFile(path)
         elif action == "list":
@@ -73,14 +73,14 @@ def basics(root: String) raises:
 
 def errors(root: String) raises:
     section("fs/exists-already")
-    makeFolder(root + "/folder", False)
+    _ = makeFolder(root + "/folder", False)
     print("true" if fails(root + "/folder", "EEXIST", "mkdir") else "false")
 
     section("fs/mkdir-missing-parent")
     print("missing parent", "true" if fails(root + "/x/y", "ENOENT", "mkdir") else "false")
 
     section("fs/nested-folders")
-    makeFolder(root + "/a/b/c", True)
+    _ = makeFolder(root + "/a/b/c", True)
     print("exists", "true" if pathExists(root + "/a/b/c") else "false")
 
     section("fs/read-missing")
@@ -112,7 +112,7 @@ def links(root: String) raises:
 def more(root: String) raises:
     section("own")
     var base = root + "/own"
-    makeFolder(base, False)
+    _ = makeFolder(base, False)
     check("mkdir-recursive-existing", not fails(base, "EEXIST", "mkdirs"))
     write(base + "/file", "content")
     check("mkdirs-over-file", fails(base + "/file", "EEXIST", "mkdirs"))
@@ -135,14 +135,14 @@ def more(root: String) raises:
     check("copy-large", copy == large)
     check("read-proc", readText("/proc/self/status").startswith("Name:"))
 
-    makeFolder(base + "/keep", False)
+    _ = makeFolder(base + "/keep", False)
     check("list", len(listFolder(base)) == 4)
     check("realpath", fullPath(base + "/keep/../file") == fullPath(base) + "/file")
     check("utf8-names", len(names_after_writing(base + "/names")) == 1)
 
 
 def names_after_writing(folder: String) raises -> List[String]:
-    makeFolder(folder, False)
+    _ = makeFolder(folder, False)
     write(folder + "/é 😀", "x")
     var found = listFolder(folder)
     check("name-kept", found[0] == "é 😀")

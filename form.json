@@ -1,5 +1,18 @@
 {
-  "source": "node-js",
-  "commit": "508ef976f848e7709c5f593d25ed8bec75329fdb",
-  "files": []
+  "node-js": {
+    "commit": "7f2ffb519c1bdc0be3c229593fcef5c44d4cffbd",
+    "files": [
+      "src/fs/options.ts",
+      "src/fs/stats.ts",
+      "src/os/values.ts",
+      "src/path/parts.ts",
+      "src/process/values.ts"
+    ]
+  },
+  "globals-mojo": {
+    "commit": "6a1cbc84127c8dbd71b667e9319605c2479ffcfb",
+    "files": [
+      "src/pipe.mojo"
+    ]
+  }
 }

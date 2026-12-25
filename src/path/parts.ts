@@ -1,38 +1,15 @@
-// What the rules of both kinds of path share.
+export class ParsedPath {
+    readonly root: string;
+    readonly dir: string;
+    readonly base: string;
+    readonly ext: string;
+    readonly name: string;
 
-// The extension of a last part, with its point.
-export function extensionOf(name: string): string {
-    if (name === "..") return "";
-    const dot = name.findLast(".");
-    if (dot === null || dot === name.start) return "";
-    return name.slice(dot);
-}
-
-// The parts between "/" without empty ones and ".", with each ".." applied. `above` keeps a ".." that has no part
-// before it.
-export function reduced(path: string, above: boolean): string {
-    let kept: string[] = [];
-    for (const part of path.split("/")) {
-        if (part.isEmpty || part === ".") continue;
-        if (part !== "..") {
-            kept.add(part);
-            continue;
-        }
-        const last = kept.pop();
-        if (last !== null && last !== "..") continue;
-        if (last !== null) kept.add(last);
-        if (above) kept.add("..");
+    constructor(root: string, dir: string, base: string, ext: string, name: string) {
+        this.root = root;
+        this.dir = dir;
+        this.base = base;
+        this.ext = ext;
+        this.name = name;
     }
-    return kept.join("/");
-}
-
-// Node keeps trailing separators when a longer suffix matches the whole component.
-export function withoutSuffix(path: string, start: Position, end: Position, suffix: string): string {
-    const name = path.slice(start, end);
-    if (suffix.isEmpty) return name;
-    if (suffix === path) return "";
-    if (name === suffix) return name;
-    if (name.endsWith(suffix)) return name.slice(name.start, name.findLast(suffix) ?? name.end);
-    if (suffix.endsWith(name) && suffix.offset16(suffix.end) <= path.offset16(path.end)) return path.slice(start);
-    return name;
 }
