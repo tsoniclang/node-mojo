@@ -12,7 +12,7 @@ installed common clients, 170 match, reaching 1,142 declarations. The
 remaining 100 require operations the provider does not supply yet.
 [Missing signatures](../test/contract/missing.json) and
 [uncovered declarations](../test/contract/uncovered.json) are distinct.
-Every operation in [pending clients](../test/pending.json) must produce
+Every operation in [pending clients](../test/contract/pending.json) must produce
 the exact listed diagnostic. Any other failure or unexpected pass fails.
 
 | Group | Checks |

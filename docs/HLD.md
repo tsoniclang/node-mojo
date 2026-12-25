@@ -21,7 +21,7 @@ reason. An import then gets the ordinary missing-export diagnostic.
 `form.json` records a source commit and paths for each owner.
 `scripts/take-form.mjs` takes the files from the sibling repositories
 or the checkouts in `FORM_SOURCE` for node-js and `GLOBALS_MOJO` for
-globals-mojo. `test/form.mjs` compares every byte at the recorded commits. A change to portable Tsonic or a shared
+globals-mojo. `test/support/form.mjs` compares every byte at the recorded commits. A change to portable Tsonic or a shared
 declaration file belongs in node-js. Each implementing group takes the files
 it uses, including the portable sources in section 9 of the node-js design.
 The process snapshots and portable validation come from `process/values.ts`.
@@ -110,8 +110,10 @@ independent of a port to macOS.
 
 The [implementation status](state.md) lists unfinished groups. A file
 is at most 600 lines, a function at most 60 lines with at most five inputs.
-Only longer public signatures fixed by the common form are exceptions,
-identified by name in the structure check. A folder holds at most 20
+Count authored inputs, excluding the receiver and the loop or state
+the compiler supplies. Only public signatures fixed by the common
+form and callbacks fixed by a native API can exceed five inputs.
+The structure check identifies the file, function and arity in each case. A folder holds at most 20
 units directly. An implementation, native file, rules and expected output
 with one stem count as one unit. Subfolders do not count. The exception
 is `src` with 28 units. Its public names are the import paths of the 28
@@ -173,11 +175,11 @@ The module pages name additions and the paths of private files.
     test/
         contract/missing.json   exact absent public signatures
         contract/uncovered.json declarations without a passing client
-        pending.json            unfinished installed clients and dependencies
-        form.mjs
-        run.mjs                 native test runner
-        modules.mjs             inventory and imports of every native module
-        modules.mojo            calls in the combined native program
+        contract/pending.json   unfinished installed clients and dependencies
+        support/form.mjs
+        support/run.mjs         native test runner
+        support/modules.mjs     inventory and imports of every native module
+        support/modules.mojo    calls in the combined native program
         platform/numbers.ts     installed numeric and text boundaries, with numbers.out
         platform/socket-lifetime.ts  listener release on drop, with socket-lifetime.out
         network/pressure.ts     installed half-close and listener checks
@@ -189,7 +191,7 @@ The module pages name additions and the paths of private files.
         native/fsremove.mojo    isolated tree-removal test
         native/codecs.mojo      encoding vectors and split inputs
         native/check.mojo       shared test operations
-        language.mjs            invokes the reference scope and client checks
+        support/language.mjs    invokes the reference scope and client checks
 
 ## 5. Resources and errors
 
@@ -225,10 +227,10 @@ The [reference runner](https://github.com/tsoniclang/node-js/blob/main/docs/desi
 owns the clients, fixtures, output and Node controls. Select this package
 through `TSONIC_PROVIDER` and `tsonic-mojo/test/support/client.mjs`
 through `TSONIC_DRIVER`. Build and run each unchanged client with the
-installed library. `test/pending.json` records each pending client and
+installed library. `test/contract/pending.json` records each pending client and
 the missing module. Each client runs. Unknown or duplicate paths, a listed
 pass and an unlisted failure all fail the check. Report pending clients
-separately. `test/language.mjs` calls `test/contract/scope.mjs` and
+separately. `test/support/language.mjs` calls `test/contract/scope.mjs` and
 `test/support/run.mjs` from node-js. Its providers and generated sources
 stay in `contract/cases` and the reference support modules. Compare the
 precise sorted missing signatures and uncovered declarations as specified
@@ -240,8 +242,8 @@ including every overload, field order, access, ownership, origins and
 abilities. Compare path syntax, files, results and error codes with Node.
 Native tests use the driver checkout’s runtime sources under the same
 `tsonic_runtime` package name as installed clients.
-The same runner builds one program from `test/modules.mjs` and
-`test/modules.mojo`. Enumerate the Mojo files of that runtime and the
+The same runner builds one program from `test/support/modules.mjs` and
+`test/support/modules.mojo`. Enumerate the Mojo files of that runtime and the
 two provider source trees. Import each module including packages and
 exercise an operation in each implementation. An empty package marker
 only needs its import. A missing call for a new implementation fails
@@ -252,7 +254,7 @@ the lifetime of loans and handles with native and installed probes.
 node-js `test/support/paths.mjs` supplies both generated path comparisons. The
 installed runner exercises the real package without stand-ins. It runs
 the provider's `test/platform/numbers.ts` and `test/platform/socket-lifetime.ts` plus generated supplementary
-suffix cases with `--platform`. `test/language.mjs` also runs
+suffix cases with `--platform`. `test/support/language.mjs` also runs
 `test/network/pressure.mjs` for the Linux [listener checks](net/net.md#proof)
 and the installed [HTTP](net/http.md#native-rules-and-proof) and
 [HTTPS](net/https.md#native-rules-and-proof) clients.
