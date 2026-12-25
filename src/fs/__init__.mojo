@@ -4,9 +4,10 @@ from std.ffi import external_call
 from .file import StatBuffer, copy_whole, mode_of, read_whole, write_whole
 from .tree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
 from .tree import scan_folder
-from ..system.errors import EINTR, ENOENT, ENOTDIR, copied, errno, failure, terminated
+from ..system.errors import EINTR, ENOENT, ENOTDIR, copied, errno, failure, path_failure, terminated
 
 from .copy import CopyPolicy
+from ..string_decoder import NativeDecoder
 
 comptime AT_FDCWD = Int32(-100)
 
@@ -36,7 +37,7 @@ def file_stat(path: String, follow: Bool, required: Bool, missing_parent: Bool =
         if not required and (code == ENOENT or (missing_parent and code == ENOTDIR)):
             return None
         var call: StaticString = "stat" if follow else "lstat"
-        raise failure(call, path, code)
+        raise path_failure(call, path, code)
     return info^
 
 
@@ -62,9 +63,12 @@ def readBytes(path: String) raises -> List[UInt8]:
     return read_whole(path)
 
 
-def readText(path: String) raises -> String:
+def readText(path: String, encoding: String) raises -> String:
     var data = read_whole(path)
-    return String(from_utf8_lossy=data)
+    if encoding == "utf8":
+        return String(from_utf8_lossy=data)
+    var decoder = NativeDecoder(encoding)
+    return decoder.read(Span(data), True)
 
 
 def writeBytes(path: String, data: Span[UInt8, _], append: Bool) raises:
@@ -84,7 +88,7 @@ def makeFolder(path: String, parents: Bool) raises -> Optional[String]:
         return create_with_parents(path)
     var code = create(path)
     if code != 0:
-        raise failure("mkdir", path, code)
+        raise path_failure("mkdir", path, code)
     return None
 
 
@@ -94,14 +98,14 @@ def accessPath(path: String, mode: UInt32) raises:
         raise Error("ERR_OUT_OF_RANGE: The access mode must be between 0 and 7")
     if external_call["access", Int32](name.unsafe_ptr(), Int32(mode)) != 0:
         var code = errno()
-        raise failure("access", path, code)
+        raise path_failure("access", path, code)
 
 
 def changeMode(path: String, mode: UInt32) raises:
     var name = terminated(path)
     if external_call["chmod", Int32](name.unsafe_ptr(), Int32(mode)) != 0:
         var code = errno()
-        raise failure("chmod", path, code)
+        raise path_failure("chmod", path, code)
 
 
 def changeOwner(path: String, uid: Int32, gid: Int32, follow: Bool) raises:
@@ -120,7 +124,7 @@ def changeOwner(path: String, uid: Int32, gid: Int32, follow: Bool) raises:
         status = external_call["lchown", Int32](name.unsafe_ptr(), user, group)
     if status != 0:
         var code = errno()
-        raise failure(call, path, code)
+        raise path_failure(call, path, code)
 
 
 def changeTimes(path: String, atime: Float64, mtime: Float64, follow: Bool) raises:
@@ -154,7 +158,7 @@ def changeTimes(path: String, atime: Float64, mtime: Float64, follow: Bool) rais
     var flags = Int32(0) if follow else AT_SYMLINK_NOFOLLOW
     if external_call["utimensat", Int32](AT_FDCWD, name.unsafe_ptr(), times.unsafe_ptr(), flags) != 0:
         var code = errno()
-        raise failure("utimensat", path, code)
+        raise path_failure("utimensat", path, code)
 
 
 def makeHardLink(path: String, destination: String) raises:
@@ -162,7 +166,7 @@ def makeHardLink(path: String, destination: String) raises:
     var target = terminated(destination)
     if external_call["link", Int32](existing.unsafe_ptr(), target.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("link", path, destination, code)
+        raise path_failure("link", path, destination, code)
 
 
 def readLink(path: String) raises -> String:
@@ -178,7 +182,7 @@ def readLink(path: String) raises -> String:
                 break
             var code = errno()
             if code != EINTR:
-                raise failure("readlink", path, code)
+                raise path_failure("readlink", path, code)
         if count < size:
             buffer.shrink(count)
             return String(from_utf8_lossy=Span(buffer))
@@ -189,14 +193,14 @@ def removeFolder(path: String) raises:
     var name = terminated(path)
     if external_call["rmdir", Int32](name.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("rmdir", path, code)
+        raise path_failure("rmdir", path, code)
 
 
 def truncateFile(path: String, length: Int64) raises:
     var name = terminated(path)
     if external_call["truncate", Int32](name.unsafe_ptr(), Int(length)) != 0:
         var code = errno()
-        raise failure("truncate", path, code)
+        raise path_failure("truncate", path, code)
 
 
 def fileSystemNumbers(path: String) raises -> Array[Int64, 7]:
@@ -204,7 +208,7 @@ def fileSystemNumbers(path: String) raises -> Array[Int64, 7]:
     var info = Array[UInt64, 15](fill=0)
     if external_call["statfs", Int32](name.unsafe_ptr(), info.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("statfs", path, code)
+        raise path_failure("statfs", path, code)
     var result = Array[Int64, 7](fill=0)
     for index in range(7):
         result[index] = Int64(info[index])
@@ -219,7 +223,7 @@ def makeTemporary(prefix: String) raises -> String:
     var name = terminated(prefix + "XXXXXX")
     if external_call["mkdtemp", Int](name.unsafe_ptr()) == 0:
         var code = errno()
-        raise failure("mkdtemp", prefix, code)
+        raise path_failure("mkdtemp", prefix, code)
     return String(from_utf8_lossy=Span(name)[0 : len(name) - 1])
 
 
@@ -232,7 +236,7 @@ def fullPath(path: String) raises -> String:
     var address = external_call["realpath", Int](name.unsafe_ptr(), Int(0))
     if address == 0:
         var code = errno()
-        raise failure("realpath", path, code)
+        raise path_failure("realpath", path, code)
     var result = copied(address)
     external_call["free", NoneType](address)
     return result^
@@ -243,7 +247,7 @@ def renameEntry(source: String, target: String) raises:
     var new = terminated(target)
     if external_call["rename", Int32](old.unsafe_ptr(), new.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("rename", source, target, code)
+        raise path_failure("rename", source, target, code)
 
 
 def makeLink(target: String, path: String) raises:
@@ -251,14 +255,14 @@ def makeLink(target: String, path: String) raises:
     var name = terminated(path)
     if external_call["symlink", Int32](content.unsafe_ptr(), name.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("symlink", target, path, code)
+        raise path_failure("symlink", target, path, code)
 
 
 def removeFile(path: String) raises:
     var name = terminated(path)
     if external_call["unlink", Int32](name.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("unlink", path, code)
+        raise path_failure("unlink", path, code)
 
 
 def removeEntry(path: String, force: Bool, recursive: Bool) raises:

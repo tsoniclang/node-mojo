@@ -4,7 +4,7 @@ from std.os import getuid
 from std.pwd import getpwuid
 
 from .fs.file import O_CLOEXEC, close_descriptor, read_from, read_whole
-from .system.errors import EINTR, ENOENT, clear_errno, copied, errno, failure
+from .system.errors import EINTR, ENOENT, clear_errno, copied, errno, failure, path_failure
 
 comptime AF_INET = UInt16(2)
 comptime AF_INET6 = UInt16(10)
@@ -179,7 +179,7 @@ def freeMemory() raises -> Int64:
                 continue
             if code == ENOENT:
                 break
-            raise failure("open", "/proc/meminfo", code)
+            raise path_failure("open", "/proc/meminfo", code)
         try:
             var data = read_from(descriptor, "/proc/meminfo")
             var bytes = Span(data)

@@ -51,8 +51,8 @@ def readBytesTask(mut loop: Loop, path: String) -> Pending[List[UInt8]]:
     return loop.work(_Path[List[UInt8], readBytes](path))
 
 
-def readTextTask(mut loop: Loop, path: String) -> Pending[String]:
-    return loop.work(_Path[String, readText](path))
+def readTextTask(mut loop: Loop, path: String, encoding: String) -> Pending[String]:
+    return loop.work(_Pair[String, String, readText](path, encoding))
 
 
 @fieldwise_init

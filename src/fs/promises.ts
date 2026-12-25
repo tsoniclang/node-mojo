@@ -1,13 +1,13 @@
 import { Walk } from "./walk";
 import { FileHandleHandle } from "./handle";
-import { dirent, toStats, validateLength } from "./from-native";
+import { dirent, fileEncoding, toStats, validateLength } from "./from-native";
 import { validateTime } from "./options";
 import { CopyOptions, Dirent, FileHandle, GlobOptions, OpenOptions, MakeDirectoryOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
 
 declare function statNumbersTask(path: string, follow: boolean): Task<int64[4]>;
 declare function statOptionalTask(path: string, follow: boolean, required: boolean): Task<int64[4] | null>;
 declare function readBytesTask(path: string): Task<uint8[]>;
-declare function readTextTask(path: string): Task<string>;
+declare function readTextTask(path: string, encoding: string): Task<string>;
 declare function writeBytesTask(path: string, data: owned<uint8[]>, append: boolean): Task<void>;
 declare function writeTextTask(path: string, data: string, append: boolean): Task<void>;
 declare function cpNative(
@@ -98,8 +98,7 @@ export function mkdtemp(prefix: string): Task<string> { return makeTemporaryTask
 export function readFile(path: string): Task<uint8[]> { return readBytesTask(path); }
 
 export async function readFile(path: string, encoding: string): Task<string> {
-    if (encoding !== "utf8") throw new Error("ERR_INVALID_ARG_VALUE: The encoding must be utf8");
-    return await readTextTask(path);
+    return await readTextTask(path, fileEncoding(encoding));
 }
 
 export function readdir(path: string): Task<string[]> { return listFolderTask(path); }

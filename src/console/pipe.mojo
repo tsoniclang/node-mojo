@@ -1,6 +1,7 @@
 """Linux descriptor writes for both installed libraries."""
 
 from std.ffi import external_call
+from ..network.errors import errno
 
 comptime _EINTR = Int32(4)
 comptime _EIO = Int32(5)
@@ -21,10 +22,6 @@ struct _PollRequest(TrivialRegisterPassable):
     var found: Int16
 
 
-def _errno() -> Int32:
-    return external_call["__errno_location", Pointer[Int32, MutUntrackedOrigin]]()[]
-
-
 def _masked(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
     """One writev. A negative result is the saved error code."""
     var only = _SignalSet(fill=0)
@@ -36,16 +33,16 @@ def _masked(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
         return -Int(status)
     var sent: Int
     if external_call["sigpending", Int32](pending.unsafe_ptr()) != 0:
-        sent = -Int(_errno())
+        sent = -Int(errno())
     else:
         var had = external_call["sigismember", Int32](pending.unsafe_ptr(), _SIGPIPE)
         sent = external_call["writev", Int](descriptor, vectors.unsafe_ptr(), count)
         if sent < 0:
-            sent = -Int(_errno())
+            sent = -Int(errno())
             if sent == -Int(_EPIPE) and had == 0:
                 var zero = Array[Int64, 2](fill=0)
                 while external_call["sigtimedwait", Int32](only.unsafe_ptr(), Int(0), zero.unsafe_ptr()) < 0:
-                    if _errno() != _EINTR:
+                    if errno() != _EINTR:
                         break
     status = external_call["pthread_sigmask", Int32](_SETMASK, before.unsafe_ptr(), pending.unsafe_ptr())
     return -Int(status) if status != 0 else sent
@@ -57,7 +54,7 @@ def write_once(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
     )
     if sent >= 0:
         return sent
-    var code = _errno()
+    var code = errno()
     if code == _EOPNOTSUPP:
         return _masked(descriptor, vectors, count)
     return -Int(code)
@@ -87,7 +84,7 @@ def write_all(descriptor: Int32, data: Span[UInt8, _], newline: Bool = False) ->
             return code
         var request = _PollRequest(descriptor, 4, 0)
         if external_call["poll", Int32](Pointer(to=request), UInt(1), Int32(-1)) < 0:
-            code = _errno()
+            code = errno()
             if code != _EINTR:
                 return code
     return 0

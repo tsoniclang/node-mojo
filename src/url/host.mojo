@@ -24,12 +24,15 @@ struct _Service(Movable):
         self.address = address
 
     def __deinit__(deinit self):
-        # Verified in __init__, and this handle remains open while the service lives.
         try:
-            var close = self.icu.library.get_function[NoneType]("uidna_close" + self.icu.suffix)
-            close(self.address)
+            self._close()
         except:
             abort()
+
+    def _close(self) raises:
+        # Keep the library and its state borrowed through the final call.
+        var close = self.icu.library.get_function[NoneType]("uidna_close" + self.icu.suffix)
+        close(self.address)
 
     def convert(self, domain: String, unicode: Bool) raises -> Optional[String]:
         var symbol = String("uidna_nameToUnicodeUTF8" if unicode else "uidna_nameToASCII_UTF8")

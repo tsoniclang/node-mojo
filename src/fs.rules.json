@@ -3,7 +3,7 @@
     "statOptional": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "pathExists": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "readBytes": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
-    "readText": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "readText": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "writeBytes": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {}]},
     "writeText": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "cpNative": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}]},

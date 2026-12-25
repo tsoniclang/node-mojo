@@ -108,8 +108,8 @@
         "function reverse(ip: string): Task<string[]>", "function setDefaultResultOrder(order: string): void", "function setServers(servers: string[]): void", "type AnyRecord = AnyTlsaRecord | AnyARecord | AnyAaaaRecord | AnyCaaRecord | AnyCnameRecord | AnyMxRecord | AnyNaptrRecord | AnyNsRecord | AnyPtrRecord | AnySoaRecord | AnySrvRecord | AnyTxtRecord"
     ]],
     ["fs", [
-        "FSWatcher: close(): void", "FSWatcher: constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>)", "FSWatcher: isClosed(): boolean", "FSWatcher: onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>", "FSWatcher: onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>", "class FSWatcher", "function createReadStream(path: string): Readable",
-        "function createReadStream(path: string, options: StreamOptions): Readable", "function createWriteStream(path: string): Writable", "function createWriteStream(path: string, options: WriteStreamOptions): Writable", "function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>", "function watch(path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>"
+        "FSWatcher: close(): void", "FSWatcher: constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>)", "FSWatcher: isClosed(): boolean", "FSWatcher: onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>", "FSWatcher: onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>", "class FSWatcher", "function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>",
+        "function watch(path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>"
     ]],
     ["fs/promises", [
         "function watch(path: string): AsyncSequence<WatchEvent>", "function watch(path: string, options: WatchOptions): AsyncSequence<WatchEvent>"

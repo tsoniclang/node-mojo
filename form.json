@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "e541410cf9df2db9e060a587e4ae525d3f1ec519",
+    "commit": "4778408f77589c2718682176be90363c674ca6e0",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -11,6 +11,7 @@
       "src/events/wake.ts",
       "src/fs/options.ts",
       "src/fs/stats.ts",
+      "src/fs/streams.ts",
       "src/os/values.ts",
       "src/path/parts.ts",
       "src/process/values.ts",
@@ -25,6 +26,7 @@
       "src/stream/endpoint.ts",
       "src/stream/pass-through.ts",
       "src/stream/pipeline.ts",
+      "src/stream/platform.ts",
       "src/stream/promises.ts",
       "src/stream/readable-core.ts",
       "src/stream/readable.ts",
@@ -44,10 +46,12 @@
     ]
   },
   "globals-mojo": {
-    "commit": "f6ef3464504947d3a30df1f68707f5048780c541",
+    "commit": "4de46b0157100c53a028fd3b770d46086d68527a",
     "files": [
       "src/console/pipe.mojo",
       "src/intl/icu.mojo",
+      "src/network/__init__.mojo",
+      "src/network/errors.mojo",
       [
         "src/streams/wait.mojo",
         "src/events/wake.mojo"

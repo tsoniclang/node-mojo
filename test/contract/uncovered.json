@@ -81,9 +81,6 @@
         "SoaRecord: readonly refresh: uint32", "SoaRecord: readonly retry: uint32", "SoaRecord: readonly serial: uint32", "SrvRecord: constructor(name: string, port: uint32, priority: int32, weight: int32)", "SrvRecord: readonly name: string", "SrvRecord: readonly port: uint32", "SrvRecord: readonly priority: int32",
         "SrvRecord: readonly weight: int32", "TlsaRecord: constructor(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>)", "TlsaRecord: readonly certUsage: uint32", "TlsaRecord: readonly data: uint8[]", "TlsaRecord: readonly match: uint32", "TlsaRecord: readonly selector: uint32"
     ]],
-    ["fs/streams.ts", [
-        "function createReadStream(path: string): Readable", "function createReadStream(path: string, options: StreamOptions): Readable", "function createWriteStream(path: string): Writable", "function createWriteStream(path: string, options: WriteStreamOptions): Writable"
-    ]],
     ["fs/watch.ts", [
         "FSWatcher: close(): void", "FSWatcher: constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>)", "FSWatcher: isClosed(): boolean", "FSWatcher: onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>", "FSWatcher: onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>", "function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>", "function watch(path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>",
         "function watchAsync(path: string): AsyncSequence<WatchEvent>", "function watchAsync(path: string, options: WatchOptions): AsyncSequence<WatchEvent>"

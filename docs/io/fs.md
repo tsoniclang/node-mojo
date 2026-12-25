@@ -168,7 +168,7 @@ and propagate saved system errors.
 ## Watches and stream handles
 
 Pin the common `src/fs/streams.ts`. It checks the encoding,
-orders the range and supplies the default flags. Pass the individual
+orders the range and supplies the default flags. Pass the
 path, flags and options to `src/fs/stream-open.ts`. It calls `validatePosition` from
 `fs/from-native.ts` and passes uint32 modes directly. The native stream owner in
 `stream/native.ts`, `stream/native.rules.json` and `stream/native.mojo`

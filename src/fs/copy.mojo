@@ -2,7 +2,7 @@ from std.ffi import external_call
 from std.os.path import normpath
 from .file import StatBuffer, copy_whole, is_folder_mode, mode_of
 from .tree import create_with_parents, names_in, parent_of
-from ..system.errors import errno, failure, terminated
+from ..system.errors import errno, path_failure, terminated
 from . import AT_FDCWD, changeMode, file_stat, fullPath, makeLink, readLink, removeFile
 
 
@@ -33,7 +33,7 @@ def _times(target: String, info: StatBuffer) raises:
         times[i] = info[9 + i]
     if external_call["utimensat", Int32](AT_FDCWD, name.unsafe_ptr(), times.unsafe_ptr(), Int32(0)) != 0:
         var code = errno()
-        raise failure("utimensat", target, code)
+        raise path_failure("utimensat", target, code)
 
 
 @fieldwise_init

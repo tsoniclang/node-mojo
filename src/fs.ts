@@ -1,12 +1,13 @@
 import { Walk } from "./fs/walk";
 import { FileHandleHandle } from "./fs/handle";
-import { dirent, toStats, validateLength, validatePosition } from "./fs/from-native";
+import { dirent, fileEncoding, toStats, validateLength, validatePosition } from "./fs/from-native";
 import {
     CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions,
     RmOptions, StatOptions, validateTime
 } from "./fs/options";
 import { Dirent, StatFs, Stats } from "./fs/stats";
 
+export { createReadStream, createWriteStream } from "./fs/streams";
 export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 export {
     CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions,
@@ -17,7 +18,7 @@ declare function statNumbers(path: string, follow: boolean): int64[4];
 declare function statOptional(path: string, follow: boolean, required: boolean): int64[4] | null;
 declare function pathExists(path: string): boolean;
 declare function readBytes(path: string): uint8[];
-declare function readText(path: string): string;
+declare function readText(path: string, encoding: string): string;
 declare function writeBytes(path: string, data: Slice<uint8>, append: boolean): void;
 declare function writeText(path: string, data: string, append: boolean): void;
 declare function cpNative(
@@ -144,10 +145,7 @@ export function mkdtempSync(prefix: string): string { return makeTemporary(prefi
 export function readFileSync(path: string): uint8[] { return readBytes(path); }
 
 export function readFileSync(path: string, encoding: string): string {
-    if (encoding !== "utf8") {
-        throw new Error("ERR_INVALID_ARG_VALUE: The encoding must be utf8");
-    }
-    return readText(path);
+    return readText(path, fileEncoding(encoding));
 }
 
 export function readdirSync(path: string): string[] { return listFolder(path); }

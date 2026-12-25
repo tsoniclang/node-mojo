@@ -11,7 +11,7 @@ from ..os import freeMemory
 from ..fs.file import read_whole
 from ..system.errors import clear_errno, EINVAL
 from ..console.pipe import write_all
-from ..system.errors import copied, errno, failure, terminated
+from ..system.errors import copied, errno, failure, path_failure, terminated
 
 
 def writeDescriptor(descriptor: Int32, text: String) raises:
@@ -130,13 +130,13 @@ def _nextCount(
     while pos < end and data[pos] >= 48 and data[pos] <= 57:
         var digit = UInt64(data[pos] - 48)
         if value > (_MAX_UINT64 - digit) // 10:
-            raise failure(call, path, _EIO)
+            raise path_failure(call, path, _EIO)
         value = value * 10 + digit
         pos += 1
     if pos == start:
-        raise failure(call, path, _EIO)
+        raise path_failure(call, path, _EIO)
     if pos < end and data[pos] > 32:
-        raise failure(call, path, _EIO)
+        raise path_failure(call, path, _EIO)
     return value
 
 
@@ -153,7 +153,7 @@ def _skipToken(
     while pos < end and data[pos] > 32:
         pos += 1
     if pos == start:
-        raise failure(call, path, _EIO)
+        raise path_failure(call, path, _EIO)
 
 
 def _bounded(value: UInt64) raises -> Int64:
@@ -169,7 +169,7 @@ def _startTicks(data: List[UInt8]) raises -> UInt64:
     while close >= 0 and span[close] != 41:
         close -= 1
     if close < 0:
-        raise failure("stat", "/proc/self/stat", _EIO)
+        raise path_failure("stat", "/proc/self/stat", _EIO)
     var pos = close + 1
     for index in range(19):
         _skipToken(span, pos, end, "stat", "/proc/self/stat")
@@ -190,7 +190,7 @@ def processAge() raises -> Float64:
         var code = errno()
         if code != 0:
             raise failure("sysconf", code)
-        raise failure("stat", "/proc/self/stat", _EIO)
+        raise path_failure("stat", "/proc/self/stat", _EIO)
     return Float64(boot) / 1_000_000_000.0 - Float64(ticks) / Float64(hz)
 
 
@@ -243,7 +243,7 @@ def _statmResidentPages(data: List[UInt8]) raises -> UInt64:
     while pos < end and span[pos] <= 32:
         pos += 1
     if pos != end:
-        raise failure("statm", "/proc/self/statm", _EIO)
+        raise path_failure("statm", "/proc/self/statm", _EIO)
     return pages
 
 
@@ -256,7 +256,7 @@ def memoryNumbers() raises -> Array[Int64, 5]:
         var code = errno()
         if code != 0:
             raise failure("sysconf", code)
-        raise failure("statm", "/proc/self/statm", _EIO)
+        raise path_failure("statm", "/proc/self/statm", _EIO)
     var pageSize = UInt64(rawPageSize)
     if pages > _MAX_INT64 // pageSize:
         raise Error("ERR_OUT_OF_RANGE: The resident set size is out of range")
@@ -292,7 +292,7 @@ def changeDirectory(path: String) raises:
     var bytes = terminated(path)
     if external_call["chdir", Int32](bytes.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("chdir", path, code)
+        raise path_failure("chdir", path, code)
 
 
 def environmentNames() raises -> List[String]:

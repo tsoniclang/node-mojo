@@ -2,7 +2,7 @@
 from std.ffi import external_call
 
 from ..console.pipe import write_all
-from ..system.errors import EINTR, EINVAL, ENOSYS, EOPNOTSUPP, EXDEV, errno, failure, terminated
+from ..system.errors import EINTR, EINVAL, ENOSYS, EOPNOTSUPP, EXDEV, errno, path_failure, terminated
 
 comptime O_RDONLY = Int32(0)
 comptime O_WRONLY = Int32(1)
@@ -35,7 +35,7 @@ def open_path(path: String, flags: Int32, mode: Int32 = 0) raises -> Int32:
             return descriptor
         var code = errno()
         if code != EINTR:
-            raise failure("open", path, code)
+            raise path_failure("open", path, code)
 
 
 def close_descriptor(descriptor: Int32):
@@ -47,14 +47,14 @@ def close_written(descriptor: Int32, path: String) raises:
     if external_call["close", Int32](descriptor) != 0:
         var code = errno()
         if code != EINTR:
-            raise failure("close", path, code)
+            raise path_failure("close", path, code)
 
 
 def info_of(descriptor: Int32, path: String) raises -> StatBuffer:
     var info = StatBuffer(fill=0)
     if external_call["fstat", Int32](descriptor, info.unsafe_ptr()) != 0:
         var code = errno()
-        raise failure("fstat", path, code)
+        raise path_failure("fstat", path, code)
     return info^
 
 
@@ -75,7 +75,7 @@ def read_from(descriptor: Int32, path: String) raises -> List[UInt8]:
         else:
             var code = errno()
             if code != EINTR:
-                raise failure("read", path, code)
+                raise path_failure("read", path, code)
     data.shrink(used)
     return data^
 
@@ -83,7 +83,7 @@ def read_from(descriptor: Int32, path: String) raises -> List[UInt8]:
 def write_to(descriptor: Int32, data: Span[UInt8, _], path: String) raises:
     var code = write_all(descriptor, data)
     if code:
-        raise failure("write", path, code)
+        raise path_failure("write", path, code)
 
 
 def read_whole(path: String) raises -> List[UInt8]:
@@ -116,7 +116,7 @@ def transfer(source: Int32, target: Int32, path: String) raises:
             if code == EINTR:
                 continue
             if code != EXDEV and code != EINVAL and code != ENOSYS and code != EOPNOTSUPP:
-                raise failure("copy_file_range", path, code)
+                raise path_failure("copy_file_range", path, code)
         break
     # What the call above did not take: other file systems, and files whose size is not known.
     var block = List[UInt8]()
@@ -130,7 +130,7 @@ def transfer(source: Int32, target: Int32, path: String) raises:
         else:
             var code = errno()
             if code != EINTR:
-                raise failure("read", path, code)
+                raise path_failure("read", path, code)
 
 
 def copy_over(source: Int32, info: StatBuffer, path: String) raises:
@@ -142,10 +142,10 @@ def copy_over(source: Int32, info: StatBuffer, path: String) raises:
         if found[0] != info[0] or found[1] != info[1]:
             if external_call["ftruncate", Int32](target, Int(0)) != 0:
                 var code = errno()
-                raise failure("ftruncate", path, code)
+                raise path_failure("ftruncate", path, code)
             if external_call["fchmod", Int32](target, mode) != 0:
                 var code = errno()
-                raise failure("fchmod", path, code)
+                raise path_failure("fchmod", path, code)
             transfer(source, target, path)
     except error:
         close_descriptor(target)

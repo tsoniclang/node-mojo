@@ -3,7 +3,7 @@ from std.ffi import external_call
 
 from .file import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, StatBuffer
 from .file import close_descriptor, is_folder_mode, mode_of, open_path
-from ..system.errors import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR, clear_errno, copied, errno, failure, terminated
+from ..system.errors import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR, clear_errno, copied, errno, path_failure, terminated
 
 comptime AT_REMOVEDIR = Int32(512)
 comptime AT_SYMLINK_NOFOLLOW = Int32(256)
@@ -52,12 +52,12 @@ def create_with_parents(path: String) raises -> Optional[String]:
                 return String(path)
             if code == EEXIST and is_folder(path):
                 return first^
-            raise failure("mkdir", path, code)
+            raise path_failure("mkdir", path, code)
     if code == 0:
         return String(path)
     if code == EEXIST and is_folder(path):
         return None
-    raise failure("mkdir", path, code)
+    raise path_failure("mkdir", path, code)
 
 
 def next_entry(stream: Int, path: String) raises -> Int:
@@ -67,7 +67,7 @@ def next_entry(stream: Int, path: String) raises -> Int:
     if entry == 0:
         var code = errno()
         if code != 0:
-            raise failure("scandir", path, code)
+            raise path_failure("scandir", path, code)
     return entry
 
 
@@ -108,7 +108,7 @@ def scan_folder(path: String, collect_kinds: Bool, mut kinds: List[UInt8]) raise
     var stream = external_call["opendir", Int](name.unsafe_ptr())
     if stream == 0:
         var code = errno()
-        raise failure("scandir", path, code)
+        raise path_failure("scandir", path, code)
     var result = List[String]()
     var found = List[UInt8]()
     try:
@@ -117,7 +117,7 @@ def scan_folder(path: String, collect_kinds: Bool, mut kinds: List[UInt8]) raise
             folder = external_call["dirfd", Int32](stream)
             if folder < 0:
                 var code = errno()
-                raise failure("dirfd", path, code)
+                raise path_failure("dirfd", path, code)
         while True:
             var entry = next_entry(stream, path)
             if entry == 0:
@@ -131,7 +131,7 @@ def scan_folder(path: String, collect_kinds: Bool, mut kinds: List[UInt8]) raise
                     var info = StatBuffer(fill=0)
                     if external_call["fstatat", Int32](folder, entry + 19, info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
                         var code = errno()
-                        raise failure("fstatat", path, code)
+                        raise path_failure("fstatat", path, code)
                     kind = kind_of_mode(mode_of(info))
                 found.append(kind)
     finally:
@@ -150,7 +150,7 @@ def unlink_at(folder: Int32, entry: Int, flags: Int32, path: String, force: Bool
     if external_call["unlinkat", Int32](folder, entry + 19, flags) != 0:
         var code = errno()
         if not (force and code == ENOENT):
-            raise failure("unlink", path + "/" + copied(entry + 19), code)
+            raise path_failure("unlink", path + "/" + copied(entry + 19), code)
 
 
 def remove_at(folder: Int32, entry: Int, path: String, force: Bool) raises:
@@ -168,7 +168,7 @@ def remove_at(folder: Int32, entry: Int, path: String, force: Bool) raises:
         if code != ENOTDIR and code != ELOOP:
             if force and code == ENOENT:
                 return
-            raise failure("open", path + "/" + copied(entry + 19), code)
+            raise path_failure("open", path + "/" + copied(entry + 19), code)
     unlink_at(folder, entry, 0, path, force)
 
 
@@ -178,7 +178,7 @@ def empty_folder(descriptor: Int32, path: String, force: Bool) raises:
     if stream == 0:
         var code = errno()
         close_descriptor(descriptor)
-        raise failure("scandir", path, code)
+        raise path_failure("scandir", path, code)
     try:
         while True:
             var entry = next_entry(stream, path)
@@ -197,17 +197,17 @@ def remove_tree(path: String, force: Bool, recursive: Bool) raises:
         var code = errno()
         if force and code == ENOENT:
             return
-        raise failure("lstat", path, code)
+        raise path_failure("lstat", path, code)
     if not is_folder_mode(mode_of(info)):
         if external_call["unlink", Int32](name.unsafe_ptr()) != 0:
             var code = errno()
             if not (force and code == ENOENT):
-                raise failure("unlink", path, code)
+                raise path_failure("unlink", path, code)
         return
     if not recursive:
-        raise failure("rm", path, EISDIR)
+        raise path_failure("rm", path, EISDIR)
     empty_folder(open_path(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW), path, force)
     if external_call["rmdir", Int32](name.unsafe_ptr()) != 0:
         var code = errno()
         if not (force and code == ENOENT):
-            raise failure("rmdir", path, code)
+            raise path_failure("rmdir", path, code)

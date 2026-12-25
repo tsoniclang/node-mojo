@@ -1,7 +1,7 @@
 # The hard and soft memory limits of a Linux cgroup and every visible ancestor.
 from std.ffi import external_call
 from ..fs.file import O_CLOEXEC, close_descriptor, read_from, read_whole
-from ..system.errors import EINTR, ENOENT, ENOTDIR, errno, failure, terminated
+from ..system.errors import EINTR, ENOENT, ENOTDIR, errno, path_failure, terminated
 
 comptime _UNLIMITED = Int64.max
 
@@ -39,7 +39,7 @@ def _number(path: String, optional: Bool) raises -> Int64:
         if optional and (code == ENOENT or code == ENOTDIR):
             return _UNLIMITED
         if code != EINTR:
-            raise failure("open", path, code)
+            raise path_failure("open", path, code)
     try:
         var data = read_from(file, path)
         var text = StringSpan(unsafe_from_utf8=Span(data)).strip()
@@ -51,7 +51,7 @@ def _number(path: String, optional: Bool) raises -> Int64:
                 return Int64(value)
         except:
             pass
-        raise failure("read", path, 5)
+        raise path_failure("read", path, 5)
     finally:
         close_descriptor(file)
 
@@ -88,7 +88,7 @@ def hierarchy(groups: String, mounts: String, remaining: Bool) raises -> Int64:
             continue
         var fields = pair[0].split(" ")
         if len(fields) < 5:
-            raise failure("read", "/proc/self/mountinfo", 5)
+            raise path_failure("read", "/proc/self/mountinfo", 5)
         var root = _unescape(fields[3])
         var mount = _unescape(fields[4])
         var folder = mount.copy()

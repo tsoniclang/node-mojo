@@ -2,7 +2,7 @@
     "statNumbersTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "statOptionalTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "readBytesTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
-    "readTextTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "readTextTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "writeBytesTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "writeTextTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "cpNative": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}]},

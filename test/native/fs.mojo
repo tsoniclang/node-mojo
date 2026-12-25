@@ -46,7 +46,7 @@ def basics(root: String) raises:
     section("fs/append")
     write(root + "/append.txt", "first")
     writeText(root + "/append.txt", "second", True)
-    print(readText(root + "/append.txt"))
+    print(readText(root + "/append.txt", "utf8"))
 
     section("fs/bytes")
     var data: List[UInt8] = [0, 1, 2, 255]
@@ -60,7 +60,7 @@ def basics(root: String) raises:
     write(root + "/from.txt", "new")
     write(root + "/to.txt", "old and longer")
     copyContents(root + "/from.txt", root + "/to.txt")
-    print(readText(root + "/to.txt"))
+    print(readText(root + "/to.txt", "utf8"))
 
     section("fs/empty")
     write(root + "/empty.txt", "")
@@ -69,7 +69,7 @@ def basics(root: String) raises:
 
     section("fs/text-utf8")
     write(root + "/text.txt", "café 😀")
-    print(readText(root + "/text.txt"))
+    print(readText(root + "/text.txt", "utf8"))
     print(statNumbers(root + "/text.txt", True)[1])
 
 
@@ -132,7 +132,7 @@ def more(root: String) raises:
 
     # Copy onto itself keeps the contents; the mode of the source goes to the target.
     copyContents(base + "/file", base + "/file")
-    check("copy-onto-itself", readText(base + "/file") == "content")
+    check("copy-onto-itself", readText(base + "/file", "utf8") == "content")
     var large = List[UInt8](capacity=300000)
     for index in range(300000):
         large.append(UInt8(index % 251))
@@ -140,7 +140,7 @@ def more(root: String) raises:
     copyContents(base + "/large", base + "/large-copy")
     var copy = readBytes(base + "/large-copy")
     check("copy-large", copy == large)
-    check("read-proc", readText("/proc/self/status").startswith("Name:"))
+    check("read-proc", readText("/proc/self/status", "utf8").startswith("Name:"))
 
     _ = makeFolder(base + "/keep", False)
     check("list", len(listFolder(base)) == 4)
@@ -186,10 +186,10 @@ def trees(root: String) raises:
     check("copy-link", readLink(root + "/tree-copy/link") == file)
     check("copy-dangling", readLink(root + "/tree-copy/dangling") == tree + "/missing")
     cpNative(tree + "/link", root + "/resolved", False, True, True, False, False, False)
-    check("copy-dereference", readText(root + "/resolved") == "contents")
+    check("copy-dereference", readText(root + "/resolved", "utf8") == "contents")
     write(file, "new")
     cpNative(file, root + "/resolved", False, False, False, False, False, False)
-    check("copy-preserve", readText(root + "/resolved") == "contents")
+    check("copy-preserve", readText(root + "/resolved", "utf8") == "contents")
 
 
 def main() raises:

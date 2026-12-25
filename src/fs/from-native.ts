@@ -1,5 +1,7 @@
 // What `stat` gives, for node:fs and node:fs/promises: the mode, the size, and the seconds and nanoseconds of the last
 // change of the contents.
+import { normalizeEncoding } from "../buffer/encoding";
+import { validateTextEncoding } from "./options";
 import { Dirent, Stats } from "./stats";
 
 export function toStats(found: int64[4]): Stats {
@@ -20,4 +22,10 @@ export function validateLength(length: int64): void {
 
 export function validatePosition(position: int64 | null): void {
     if (position !== null && position < 0) throw new Error("ERR_OUT_OF_RANGE: The position cannot be negative");
+}
+
+export function fileEncoding(encoding: string): string {
+    validateTextEncoding(encoding);
+    try { return normalizeEncoding(encoding); }
+    catch { throw new Error("ERR_INVALID_ARG_VALUE: Unknown file encoding " + encoding); }
 }
