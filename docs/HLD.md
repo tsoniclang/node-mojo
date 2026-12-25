@@ -94,6 +94,7 @@ independent of a port to macOS.
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
+| `network/{address,socket,context,selection,tls,openssl}.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 loading |
 | `network/errors.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
 | `console/pipe.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 

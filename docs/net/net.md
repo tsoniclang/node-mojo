@@ -31,6 +31,38 @@ Return a fresh array with exact rules first, then subnets and ranges
 in reverse insertion order within each group. Verify duplicate mapped
 addresses and both spellings of a lookup in the prefix client.
 
+## Private files
+
+Use the [shared transport](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md)
+from `src/network/`. Pin address, socket, context and tls with their
+native modules and rules, `connection.ts`, `turns.ts`, `openssl.mojo`,
+`selection.mojo` and `src/streams/wait.ts`. The shared sources own
+the Linux socket, OpenSSL and resolver operations and their effects.
+
+- `src/net/options.ts` checks address and path inputs, chooses the
+  family and converts native addresses to public values. The optional
+  local bind uses the shared connection before any connect attempt.
+  `options.mojo` and `options.rules.json` supply the two defaults.
+  Program-thread reads and updates need only the calling thread's
+  `Defaultable` state. The native getters and setters cannot fail,
+  run application code or store a loan. The setter's public range
+  check precedes the native update. `__init__.mojo` marks the package.
+- `src/net/socket.ts` owns the connection, its byte directions,
+  single-reader check, pause, decoder, timeout and completion. The
+  wrapper retains the endpoint's listeners across a reconnect.
+  A new connection gets a fresh state. Outstanding operations stay
+  with the old connection, including cancellation and close errors.
+  Count output when queued and input when received. Keep one idle
+  timeout on the loop until activity, close or a timeout change.
+- `src/net/server.ts` owns the listener and accept operation. Once the
+  socket is listening, arm one accept. The accept loop refers to the
+  source weakly. A connection has one shared lifetime across callbacks.
+  A separate count and waiter list let the server wait for the last
+  close without retaining an accepted connection. Record only clients
+  admitted under the limit. Transport callbacks wrap the same private
+  handles for TCP and TLS. The last endpoint owner stops the transport
+  and drops its deliveries if the application has not closed it.
+
 ## Connections and listeners
 
 Connect waits for the shared nonblocking operation and validates the
