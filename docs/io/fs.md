@@ -164,10 +164,10 @@ and propagate saved system errors.
 Pin the common `src/fs/streams.ts`. It checks the encoding,
 orders the range and supplies the default flags. Pass the individual
 arguments to `src/fs/stream-open.ts`. It calls `validatePosition` from
-`fs/from-native.ts` and passes uint32 modes directly. The declarations
-in `fs/stream-open.ts`, their effects in `fs/stream-open.rules.json`
-and their implementations in `fs/stream-open.mojo` configure a
-NativeStream for the program loop. Reject a NUL in the path at
+`fs/from-native.ts` and passes uint32 modes directly. The native stream owner in
+`stream/native.ts`, `stream/native.rules.json` and `stream/native.mojo`
+keeps the open request with the NativeStream on the program loop.
+Creating a request does no I/O and cannot fail. Reject a NUL in the path at
 construction. Flag errors and operating system failures belong to
 the open job. Honor explicit positions, the inclusive end, mode and
 automatic close. Refuse a zero read high-water mark before opening as required by
