@@ -18,18 +18,23 @@ value classes are copied from `os/values.ts`. Variables are read with
 | --- | --- |
 | `devNull`, `endianness` | `/dev/null` and LE on the supported platform |
 | `machine`, `release`, `version`, `type` | uname fields |
-| `freemem`, `totalmem`, `uptime`, `loadavg` | system information, three load averages and elapsed boot time. Check memory totals against 9007199254740991 bytes. |
+| `freemem`, `totalmem`, `uptime`, `loadavg` | `MemAvailable` of /proc/meminfo in KiB times 1024. If that file or field is absent use `sysinfo`. Total memory and load averages each take one `sysinfo` call. Scale the memory fields by `mem_unit` and each load by 1/65536. Uptime uses `clock_gettime(CLOCK_BOOTTIME)` including fractional seconds. Check memory totals against 9007199254740991 bytes. |
 | `getPriority`, `setPriority` | use the current process for an omitted pid. Check −20 through 19 before setting. Distinguish a successful value of −1 from an errno. |
-| `cpus` | read CPU model, frequency and per-processor ticks. Convert to MHz and milliseconds with the platform tick rate. An unknown speed is zero. |
+| `cpus` | read CPU model, frequency and per-processor ticks. Convert to MHz and milliseconds with the platform tick rate. An unknown speed is zero. Read irq alone, excluding softirq. |
 | `userInfo` | read the password record for the current id and copy out the public fields |
 | `networkInterfaces` | getifaddrs, sorted by name with addresses in platform order. Copy the address fields before freeing the list. |
-| `constants` | build fresh signal, errno and priority maps from Linux names and values |
+| `constants` | build fresh maps in `os.ts` from the Node signal, errno and priority names and numbers for Linux x64 and arm64. Both use the same values. |
+
+The shared installed OS case compares all constant names and values with
+Node in both directions. Compare fluctuating measurements with tolerance.
+Read the memory and CPU records into local buffers. A missing MemAvailable
+field or missing meminfo file permits the fallback. Propagate other errors.
 
 ## Rules
 
 `os.rules.json` covers the native queries. The architecture query uses
 the compilation target. `processors` falls back from affinity to online
-processors and finally one, so both operations are total. Their inputs
+processors and finally one, so both operations are total. The boot time query uses a valid clock id and local timespec, so it is total on Linux. Their inputs
 and the scratch affinity mask are local. System, CPU, host, network and
 priority queries can also run on any thread because they use local
 records, release acquired storage before returning and read thread-local
