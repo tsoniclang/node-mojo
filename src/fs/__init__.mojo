@@ -4,12 +4,17 @@ from std.ffi import external_call
 from ..fsfile import StatBuffer, copy_whole, mode_of, read_whole, write_whole
 from ..fstree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
 from ..fstree import scan_folder
-from ..syserror import EINTR, copied, errno, failure, terminated
+from ..syserror import EINTR, ENOENT, ENOTDIR, copied, errno, failure, terminated
 
 comptime AT_FDCWD = Int32(-100)
 
 
 def statNumbers(path: String, follow: Bool) raises -> Array[Int64, 4]:
+    var found = statOptional(path, follow, True)
+    return found.take()
+
+
+def statOptional(path: String, follow: Bool, required: Bool) raises -> Optional[Array[Int64, 4]]:
     var name = terminated(path)
     var info = StatBuffer(fill=0)
     var status: Int32
@@ -19,6 +24,8 @@ def statNumbers(path: String, follow: Bool) raises -> Array[Int64, 4]:
         status = external_call["lstat", Int32](name.unsafe_ptr(), info.unsafe_ptr())
     if status != 0:
         var code = errno()
+        if not required and (code == ENOENT or (follow and code == ENOTDIR)):
+            return None
         var call: StaticString = "stat" if follow else "lstat"
         raise failure(call, path, code)
     var result = Array[Int64, 4](fill=0)
@@ -191,7 +198,8 @@ def directoryKinds(path: String, mut kinds: List[UInt8]) raises -> List[String]:
 def makeTemporary(prefix: String) raises -> String:
     var name = terminated(prefix + "XXXXXX")
     if external_call["mkdtemp", Int](name.unsafe_ptr()) == 0:
-        raise failure("mkdtemp", prefix, errno())
+        var code = errno()
+        raise failure("mkdtemp", prefix, code)
     return String(from_utf8_lossy=Span(name)[0 : len(name) - 1])
 
 
@@ -203,7 +211,8 @@ def fullPath(path: String) raises -> String:
     var name = terminated(path)
     var address = external_call["realpath", Int](name.unsafe_ptr(), Int(0))
     if address == 0:
-        raise failure("realpath", path, errno())
+        var code = errno()
+        raise failure("realpath", path, code)
     var result = copied(address)
     external_call["free", NoneType](address)
     return result^
@@ -213,20 +222,23 @@ def renameEntry(source: String, target: String) raises:
     var old = terminated(source)
     var new = terminated(target)
     if external_call["rename", Int32](old.unsafe_ptr(), new.unsafe_ptr()) != 0:
-        raise failure("rename", source, target, errno())
+        var code = errno()
+        raise failure("rename", source, target, code)
 
 
 def makeLink(target: String, path: String) raises:
     var content = terminated(target)
     var name = terminated(path)
     if external_call["symlink", Int32](content.unsafe_ptr(), name.unsafe_ptr()) != 0:
-        raise failure("symlink", target, path, errno())
+        var code = errno()
+        raise failure("symlink", target, path, code)
 
 
 def removeFile(path: String) raises:
     var name = terminated(path)
     if external_call["unlink", Int32](name.unsafe_ptr()) != 0:
-        raise failure("unlink", path, errno())
+        var code = errno()
+        raise failure("unlink", path, code)
 
 
 def removeEntry(path: String, force: Bool, recursive: Bool) raises:

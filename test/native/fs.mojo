@@ -2,7 +2,7 @@
 from check import check, section
 from tsonic_native.node_mojo.fs import (
     copyContents, fullPath, listFolder, makeFolder, makeLink, makeTemporary, pathExists, readBytes, readText,
-    removeFile, renameEntry, statNumbers, writeBytes, writeText,
+    removeFile, renameEntry, statNumbers, statOptional, writeBytes, writeText,
 )
 
 
@@ -21,6 +21,8 @@ def fails(path: String, code: String, action: String) -> Bool:
             _ = readBytes(path)
         elif action == "stat":
             _ = statNumbers(path, True)
+        elif action == "lstat-optional":
+            _ = statOptional(path, False, False)
         elif action == "mkdir":
             _ = makeFolder(path, False)
         elif action == "mkdirs":
@@ -115,6 +117,11 @@ def more(root: String) raises:
     _ = makeFolder(base, False)
     check("mkdir-recursive-existing", not fails(base, "EEXIST", "mkdirs"))
     write(base + "/file", "content")
+    check("stat-missing", not statOptional(base + "/missing", True, False))
+    check("lstat-missing", not statOptional(base + "/missing", False, False))
+    check("stat-parent", not statOptional(base + "/file/x", True, False))
+    check("lstat-parent", fails(base + "/file/x", "ENOTDIR", "lstat-optional"))
+    check("stat-required", fails(base + "/file/x", "ENOTDIR", "stat"))
     check("mkdirs-over-file", fails(base + "/file", "EEXIST", "mkdirs"))
     check("mkdirs-below-file", fails(base + "/file/x/y", "ENOTDIR", "mkdirs"))
     check("read-folder", fails(base, "EISDIR", "read"))

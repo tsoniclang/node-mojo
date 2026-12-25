@@ -26,7 +26,8 @@ def programArguments() -> List[String]:
 def workingFolder() raises -> String:
     var address = external_call["getcwd", Int](Int(0), Int(0))
     if address == 0:
-        raise failure("getcwd", errno())
+        var code = errno()
+        raise failure("getcwd", code)
     var result = copied(address)
     external_call["free", NoneType](address)
     return result^

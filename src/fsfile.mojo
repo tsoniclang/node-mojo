@@ -53,7 +53,8 @@ def close_written(descriptor: Int32, path: String) raises:
 def info_of(descriptor: Int32, path: String) raises -> StatBuffer:
     var info = StatBuffer(fill=0)
     if external_call["fstat", Int32](descriptor, info.unsafe_ptr()) != 0:
-        raise failure("fstat", path, errno())
+        var code = errno()
+        raise failure("fstat", path, code)
     return info^
 
 
@@ -140,9 +141,11 @@ def copy_over(source: Int32, info: StatBuffer, path: String) raises:
         # The same file: emptying the target would empty the source.
         if found[0] != info[0] or found[1] != info[1]:
             if external_call["ftruncate", Int32](target, Int(0)) != 0:
-                raise failure("ftruncate", path, errno())
+                var code = errno()
+                raise failure("ftruncate", path, code)
             if external_call["fchmod", Int32](target, mode) != 0:
-                raise failure("fchmod", path, errno())
+                var code = errno()
+                raise failure("fchmod", path, code)
             transfer(source, target, path)
     except error:
         close_descriptor(target)

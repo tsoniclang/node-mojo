@@ -1,5 +1,6 @@
 {
     "statNumbers": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "statOptional": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "pathExists": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "readBytes": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "readText": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},

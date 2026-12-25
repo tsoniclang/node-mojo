@@ -2,7 +2,6 @@
 from std.ffi import external_call
 from std.os import getuid
 from std.pwd import getpwuid
-from std.sys.info import CompilationTarget
 
 from .fsfile import O_CLOEXEC, close_descriptor, read_from, read_whole
 from .syserror import EINTR, ENOENT, clear_errno, copied, errno, failure
@@ -10,6 +9,7 @@ from .syserror import EINTR, ENOENT, clear_errno, copied, errno, failure
 comptime AF_INET = UInt16(2)
 comptime AF_INET6 = UInt16(10)
 comptime AF_PACKET = UInt16(17)
+comptime IFF_LIVE = UInt32(0x1 | 0x40)  # IFF_UP and IFF_RUNNING
 comptime IFF_LOOPBACK = UInt32(8)
 
 
@@ -87,15 +87,11 @@ def same_c_text(left: Int, right: Int) -> Bool:
 
 def mac_text(block: Int) -> String:
     var length = Int(byte_at(block + 11))
-    if length > 8:
-        length = 8
-    if length == 0:
-        return String("00:00:00:00:00:00")
-    var text = String(unsafe_uninit_length=length * 3 - 1)
+    var text = String(unsafe_uninit_length=17)
     var out = text.unsafe_ptr_mut()
     var digits = "0123456789abcdef".as_bytes()
-    for i in range(length):
-        var value = Int(byte_at(block + 12 + i))
+    for i in range(6):
+        var value = Int(byte_at(block + 12 + i)) if i < length else 0
         if i > 0:
             out.unsafe_offset(3 * i - 1)[] = UInt8(58)
         out.unsafe_offset(3 * i)[] = digits[value >> 4]
@@ -120,7 +116,7 @@ def address_text(block: Int, family: UInt16) raises -> String:
     return c_string(Span(text))
 
 
-def targetArchitecture() -> String: return String("x64") if CompilationTarget.is_x86() else String("arm64")
+def targetArchitecture() -> String: return String("x64")
 
 
 def processors() -> UInt32:
@@ -358,7 +354,7 @@ def networkSnapshot(
         var node = head
         while node != 0:
             var block = word_at(node, 24)
-            if block != 0:
+            if block != 0 and (dword_at(node, 16) & IFF_LIVE) == IFF_LIVE:
                 var family = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
                 if family == AF_PACKET:
                     var nameAddress = word_at(node, 8)
@@ -374,7 +370,7 @@ def networkSnapshot(
         node = head
         while node != 0:
             var block = word_at(node, 24)
-            if block != 0:
+            if block != 0 and (dword_at(node, 16) & IFF_LIVE) == IFF_LIVE:
                 var family = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
                 if family == AF_INET or family == AF_INET6:
                     var nameAddress = word_at(node, 8)

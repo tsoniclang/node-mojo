@@ -13,6 +13,7 @@ export {
 } from "./fs/options";
 
 declare function statNumbers(path: string, follow: boolean): int64[4];
+declare function statOptional(path: string, follow: boolean, required: boolean): int64[4] | null;
 declare function pathExists(path: string): boolean;
 declare function readBytes(path: string): uint8[];
 declare function readText(path: string): string;
@@ -138,12 +139,8 @@ export function writeFileSync(path: string, data: string): void { writeText(path
 export function writeFileSync(path: string, data: Slice<uint8>): void { writeBytes(path, data, false); }
 
 function statWithOptions(path: string, follow: boolean, options: StatOptions): Stats | null {
-    try {
-        return toStats(statNumbers(path, follow));
-    } catch (error) {
-        if (!(options.throwIfNoEntry ?? true) && error.message.startsWith("ENOENT:")) return null;
-        throw move(error);
-    }
+    const values = statOptional(path, follow, options.throwIfNoEntry ?? true);
+    return values === null ? null : toStats(values);
 }
 
 export function statSync(path: string, options: StatOptions): Stats | null {
