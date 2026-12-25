@@ -31,8 +31,10 @@ every other stage, including one whose construction fails partway.
 ## Native endpoints
 
 `src/stream/__init__.mojo` and `src/stream.rules.json` own the program's
-default water marks. The in-memory values are total and local to the
-loop. `src/stream/platform.mojo` and `src/stream/platform.rules.json`
+default water marks. One Defaultable state per loop stores the two
+uint32 values. Node 26.13.1 on Linux starts at 65536 bytes and 16
+objects. Get and set pass uint32 directly. Neither operation can fail,
+because all representable inputs are valid. `src/stream/platform.mojo` and `src/stream/platform.rules.json`
 supply handle adoption, take, ended, wait, detach, pause, write, end
 and close. A NativePort keeps the native endpoint alive. An adopted
 endpoint owns its close, a process stream wrapper only detaches.
