@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "72876798977f01d7e104f2a633145acb1923fa09",
+    "commit": "c35afa97eb86632bf7c0dd5a1f8061b934c18166",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -45,11 +45,12 @@
       "src/timers/promises.ts",
       "src/timers/tokens.rules.json",
       "src/timers/tokens.ts",
+      "src/tls/options.ts",
       "src/url/parts.ts"
     ]
   },
   "globals-mojo": {
-    "commit": "363ee96d41056ce4c8427041f9de0d764620daf1",
+    "commit": "bdbdea1273d0111e8373f9c388b601534e16f558",
     "files": [
       "src/console/pipe.mojo",
       "src/events/wake.mojo",

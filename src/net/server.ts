@@ -23,7 +23,7 @@ class Service {
     readonly pause: boolean;
     readonly keepAlive: boolean;
     readonly keepDelay: uint32;
-    readonly tls: TlsOptions | null;
+    readonly tls: Mutex<TlsOptions | null>;
     readonly socket: Mutex<NativeSocket | null>;
     readonly used: Atomic<boolean>;
     readonly active: Atomic<boolean>;
@@ -40,7 +40,7 @@ class Service {
         this.pause = options.pauseOnConnect ?? false;
         this.keepAlive = options.keepAlive ?? false;
         this.keepDelay = options.keepAliveInitialDelay ?? 0;
-        this.tls = copy(tls);
+        this.tls = new Mutex<TlsOptions | null>(copy(tls));
         this.socket = new Mutex<NativeSocket | null>(null);
         this.used = new Atomic<boolean>(false);
         this.active = new Atomic<boolean>(false);
@@ -63,6 +63,11 @@ class Service {
         using guard = this.socket.lock();
         const socket = replace(guard.value, null);
         if (socket !== null) socketClose(socket);
+    }
+
+    security(): TlsOptions | null {
+        using guard = this.tls.lock();
+        return copy(guard.value);
     }
 
     maximum(): int32 | null {
@@ -107,6 +112,9 @@ async function serve(owner: owned<Weak<Service>>, socket: NativeSocket, wire: ow
         const client = new SocketHandle(copy(wire));
         connected = true;
         deliver(server, client);
+    } catch (error) {
+        if (connected) throw move(error);
+        report(owner, error);
     } finally {
         if (!connected) wire.value.finish();
     }
@@ -130,7 +138,7 @@ function accepted(owner: Weak<Service>, socket: NativeSocket): void {
     }
     const state = new Wire(new Connection(), server.value.clients, server.value.half, server.value.pause);
     server.value.clients.value.count.store(count + 1);
-    const task = serve(copy(owner), socket, new Shared<Wire>(move(state)), copy(server.value.tls));
+    const task = serve(copy(owner), socket, new Shared<Wire>(move(state)), server.value.security());
     const errors = copy(server.value.errors);
     server.value.pending.start(move(task), move((error: Error): void => { emitError(errors, error); }));
 }
@@ -259,6 +267,14 @@ export class ServerHandle {
     listen(port: uint32, host: string): Task<AddressInfo> { return listenTcp(copy(this.source), port, host); }
     listenPath(path: string): Task<void> { return listenPath(copy(this.source), path); }
     close(): Task<void> { return close(copy(this.source)); }
+
+    replaceTls(options: owned<TlsOptions>): void {
+        let previous: TlsOptions | null = null;
+        {
+            using guard = this.source.value.tls.lock();
+            previous = replace(guard.value, move(options));
+        }
+    }
 
     setMaxConnections(value: int32): void {
         using guard = this.source.value.limit.lock();

@@ -250,8 +250,9 @@ async function write(channel: owned<Channel>, bytes: owned<uint8[]>, keepInput: 
 async function shutdown(channel: owned<Channel>, closing: boolean): Task<void> {
     const socket = channel.transport();
     const secure = channel.tls();
-    if (secure !== null && !channel.retired.value.load()) await closeSecure(move(secure));
-    socketEnd(socket, closing);
+    let complete = false;
+    if (secure !== null && !channel.retired.value.load()) complete = await closeSecure(move(secure));
+    socketEnd(socket, closing || complete);
     channel.retired.value.store(true);
 }
 
@@ -361,12 +362,13 @@ export class Connection implements Copyable {
     write(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), false); }
     upload(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), true); }
     retire(): void { this.channel.retired.value.store(true); }
-    finishResponse(): void {
+    finishNow(): void {
         try {
             const secure = this.channel.tls();
-            if (secure !== null && !this.channel.retired.value.load()) notify(secure);
+            if (secure !== null && !this.channel.retired.value.load() &&
+                this.channel.writer.idle() && secure.writing.idle()) notify(secure);
         } catch {
-            // The final response is complete even if the alert cannot be sent.
+            // A final release closes the descriptor even when the alert cannot be sent.
         } finally {
             this.channel.abort();
         }

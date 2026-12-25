@@ -70,7 +70,7 @@ export class Wire {
         if (this.destroyed.load()) return;
         this.destroyed.store(true);
         this.online.store(false);
-        this.connection.abort();
+        this.connection.finishNow();
         this.changed.wake();
         if (this.accepted !== null) this.accepted.value.leave();
         using guard = this.timer.lock();

@@ -6,10 +6,10 @@ build uses Linux x86-64, Mojo 1.3.0 and the Node 26.13.1 interface.
 ## Evidence
 
 The reference inventory has 2,554 rows and 2,098 distinct public
-declarations requiring a use. The provider supplies 906 complete
+declarations requiring a use. The provider supplies 1,023 complete
 rows. The WriteStream header has no stream interfaces yet. Of 270
-installed common clients, 130 match, reaching 754 declarations. The
-remaining 140 require operations the provider does not supply yet.
+installed common clients, 145 match, reaching 864 declarations. The
+remaining 125 require operations the provider does not supply yet.
 [Missing signatures](../test/contract/missing.json) and
 [uncovered declarations](../test/contract/uncovered.json) are distinct.
 Every operation in [pending clients](../test/pending.json) must produce
@@ -26,6 +26,7 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 | Streams | Check the 20 in-memory clients, including early close, canceled operations, transfer chains, final output and sink completion before EOF. The descriptor checks cover a slow pipe, a terminal, both pending directions and the last worker lease. |
 | Buffers | Check byte operations, invalid input, base64 and text codecs including incremental decoding across split characters. |
 | Network | Check all 15 net clients including local sockets, explicit binds, cancellation, reset, reactivation, late errors, mapped addresses and duplicate listeners. |
+| TLS | Check all 15 TLS clients, two groups of ten failed handshakes, live context replacement, peer certificate fields against Node and a 50 MB final write after the peer sends its close alert. |
 
 The form check compares the shared files with the commits in
 [form.json](../form.json), including the shared URL sources and pipe

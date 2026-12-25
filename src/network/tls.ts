@@ -157,7 +157,8 @@ export function notify(secure: Secure): void {
     writeNow(secure.socket, data, 0);
 }
 
-export async function closeSecure(secure: owned<Secure>): Task<void> {
-    tlsShutdown(secure.session);
+export async function closeSecure(secure: owned<Secure>): Task<boolean> {
+    const complete = tlsShutdown(secure.session);
     await flush(copy(secure));
+    return complete;
 }

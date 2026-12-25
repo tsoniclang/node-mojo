@@ -119,6 +119,10 @@ def check_node(mut loop: rt_loop.Loop) raises:
     var sock = node_network_socket.socketOpen(4, False)
     node_network_socket.socketClose(loop, sock)
     _ = node_network_tls.tlsSession(context, False)
+    if not node_tls.nativeCiphers():
+        raise Error("Missing TLS ciphers")
+    if node_tls_peer._quoted("subject") != '\"subject\"':
+        raise Error("TLS name encoding")
     var network_defaults = node_net_options.Defaults()
     _ = node_net_options.defaultFamily(network_defaults)
     _ = node_os.totalMemory()
