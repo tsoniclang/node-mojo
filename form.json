@@ -1,12 +1,13 @@
 {
   "node-js": {
-    "commit": "aa3f6fc3b60818681f809ed4b258a17c3e309cff",
+    "commit": "e541410cf9df2db9e060a587e4ae525d3f1ec519",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
       "src/buffer.ts",
       "src/buffer/encoding.ts",
       "src/events.ts",
+      "src/events/wake.rules.json",
       "src/events/wake.ts",
       "src/fs/options.ts",
       "src/fs/stats.ts",
@@ -15,6 +16,26 @@
       "src/process/values.ts",
       "src/querystring.ts",
       "src/querystring/options.ts",
+      "src/stream.ts",
+      "src/stream/completion.ts",
+      "src/stream/composition.ts",
+      "src/stream/consumers.ts",
+      "src/stream/contracts.ts",
+      "src/stream/duplex.ts",
+      "src/stream/endpoint.ts",
+      "src/stream/pass-through.ts",
+      "src/stream/pipeline.ts",
+      "src/stream/promises.ts",
+      "src/stream/readable-core.ts",
+      "src/stream/readable.ts",
+      "src/stream/sequence-source.ts",
+      "src/stream/state.ts",
+      "src/stream/transform/core.ts",
+      "src/stream/transform/stage.ts",
+      "src/stream/transform/state.ts",
+      "src/stream/values.ts",
+      "src/stream/writable-core.ts",
+      "src/stream/writable.ts",
       "src/timers.ts",
       "src/timers/promises.ts",
       "src/timers/tokens.rules.json",
@@ -23,10 +44,14 @@
     ]
   },
   "globals-mojo": {
-    "commit": "a2f6841d81c9f1f5ce78702644fa55df9274a8bb",
+    "commit": "f6ef3464504947d3a30df1f68707f5048780c541",
     "files": [
       "src/console/pipe.mojo",
       "src/intl/icu.mojo",
+      [
+        "src/streams/wait.mojo",
+        "src/events/wake.mojo"
+      ],
       "src/text/hex.ts",
       "src/text/utf8.ts",
       "src/timers/handles.mojo",

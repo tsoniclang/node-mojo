@@ -242,42 +242,6 @@
         "Interface: close(): void", "Interface: constructor(handle: owned<InterfaceHandle>)", "Interface: getPrompt(): string", "Interface: isClosed(): boolean", "Interface: lines(): AsyncSequence<string>", "Interface: pause(): void", "Interface: prompt(): void",
         "Interface: prompt(preserveCursor: boolean): void", "Interface: question(query: string): Task<string>", "Interface: resume(): void", "Interface: setPrompt(prompt: string): void", "Interface: write(data: string): void", "function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface", "function createInterface(options: owned<ReadLineOptions>): Interface"
     ]],
-    ["stream.ts", [
-        "function getDefaultHighWaterMark(objectMode: boolean): uint32", "function isDisturbed(stream: Readable): boolean", "function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void"
-    ]],
-    ["stream/composition.ts", [
-        "function compose(first: owned<StreamStage>, ...others: owned<StreamStage[]>): Duplex"
-    ]],
-    ["stream/consumers.ts", [
-        "function bytes(source: owned<ReadableSource>): Task<uint8[]>", "function text(source: owned<ReadableSource>): Task<string>", "function text(source: owned<ReadableSource>, encoding: string): Task<string>"
-    ]],
-    ["stream/contracts.ts", [
-        "ReadableSource: close(): void", "ReadableSource: read(): Task<uint8[] | null>", "StreamCompletion: finished(): Task<void>", "StreamStage: close(): void", "StreamStage: end(): Task<void>", "StreamStage: read(): Task<uint8[] | null>", "StreamStage: write(data: owned<uint8[]>): Task<void>",
-        "WritableSink: close(): void", "WritableSink: end(): Task<void>", "WritableSink: write(data: owned<uint8[]>): Task<void>"
-    ]],
-    ["stream/duplex.ts", [
-        "Duplex: close(): void", "Duplex: constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>)", "Duplex: constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>, completion: Completion)", "Duplex: end(): Task<void>", "Duplex: finished(): Task<void>", "Duplex: isClosed(): boolean", "Duplex: read(): Task<uint8[] | null>",
-        "Duplex: values(): AsyncSequence<uint8[]>", "Duplex: write(data: owned<uint8[]>): Task<void>", "Duplex: write(data: string): Task<void>"
-    ]],
-    ["stream/pass-through.ts", [
-        "PassThrough: close(): void", "PassThrough: constructor()", "PassThrough: end(): Task<void>", "PassThrough: finished(): Task<void>", "PassThrough: isClosed(): boolean", "PassThrough: read(): Task<uint8[] | null>", "PassThrough: values(): AsyncSequence<uint8[]>",
-        "PassThrough: write(data: owned<uint8[]>): Task<void>", "PassThrough: write(data: string): Task<void>"
-    ]],
-    ["stream/pipeline.ts", [
-        "function finished(stream: owned<StreamCompletion>): Task<void>", "function pipeline(source: owned<ReadableSource>, destination: owned<WritableSink>): Task<void>", "function pipeline(source: owned<ReadableSource>, stage: owned<StreamStage>, destination: owned<WritableSink>): Task<void>", "function pipeline(source: owned<ReadableSource>, stages: owned<StreamStage[]>, destination: owned<WritableSink>): Task<void>"
-    ]],
-    ["stream/readable.ts", [
-        "Readable: close(): void", "Readable: constructor(source: owned<AsyncSequence<uint8[]>>)", "Readable: constructor(source: owned<ReadableSource>)", "Readable: finished(): Task<void>", "Readable: isClosed(): boolean", "Readable: isDisturbed(): boolean", "Readable: pipe(destination: owned<WritableSink>): Task<void>",
-        "Readable: read(): Task<uint8[] | null>", "Readable: static from(data: owned<uint8[]>): Readable", "Readable: static from(source: owned<AsyncSequence<uint8[]>>): Readable", "Readable: static from(source: owned<Sequence<uint8[]>>): Readable", "Readable: static from(text: string): Readable", "Readable: values(): AsyncSequence<uint8[]>"
-    ]],
-    ["stream/transform/stage.ts", [
-        "Transform: close(): void", "Transform: constructor(duplex: owned<Duplex>)", "Transform: constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>)", "Transform: constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>)", "Transform: end(): Task<void>", "Transform: finished(): Task<void>", "Transform: isClosed(): boolean",
-        "Transform: read(): Task<uint8[] | null>", "Transform: values(): AsyncSequence<uint8[]>", "Transform: write(data: owned<uint8[]>): Task<void>", "Transform: write(data: string): Task<void>"
-    ]],
-    ["stream/writable.ts", [
-        "Writable: close(): void", "Writable: constructor(sink: owned<WritableSink>)", "Writable: end(): Task<void>", "Writable: finished(): Task<void>", "Writable: isClosed(): boolean", "Writable: writableEnded(): boolean", "Writable: write(data: owned<uint8[]>): Task<void>",
-        "Writable: write(data: string): Task<void>"
-    ]],
     ["tls.ts", [
         "SecureContext: constructor(handle: owned<SecureContextHandle>)", "Server: address(): AddressInfo | null", "Server: close(): Task<void>", "Server: constructor(handle: owned<ServerHandle>)", "Server: getConnections(): Task<uint32>", "Server: getTicketKeys(): uint8[]", "Server: listen(port: uint32): Task<AddressInfo>",
         "Server: listen(port: uint32, host: string): Task<AddressInfo>", "Server: onClose(handler: owned<() => void>): origins<EventSubscription, handler>", "Server: onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>", "Server: onListening(handler: owned<() => void>): origins<EventSubscription, handler>", "Server: onSecureConnection(handler: owned<(socket: owned<TLSSocket>) => Task<void>>): origins<EventSubscription, handler>", "Server: setSecureContext(options: ServerOptions): void", "Server: setTicketKeys(keys: Slice<uint8>): void",

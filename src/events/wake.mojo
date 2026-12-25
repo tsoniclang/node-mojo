@@ -1,23 +1,22 @@
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Signal
 
+
 @fieldwise_init
-struct WakeHandle(ImplicitlyCopyable, Movable, Identifiable):
+struct NativeSignal(ImplicitlyCopyable, Identifiable):
     var signal: Signal
 
     def __is__(self, other: Self) -> Bool:
-        var a = self.signal.token
-        var b = other.signal.token
-        return a.slot == b.slot and a.turn == b.turn
+        return self.signal.token.slot == other.signal.token.slot and self.signal.token.turn == other.signal.token.turn
 
 
-def createWakeHandle(mut loop: Loop) -> WakeHandle:
-    return WakeHandle(Signal(loop))
+def nativeSignal(mut loop: Loop) -> NativeSignal:
+    return NativeSignal(Signal(loop))
 
 
-def waitFor(handle: WakeHandle) -> Pending[NoneType]:
-    return handle.signal.pending()
+def nativeWait(signal: NativeSignal) -> Pending[NoneType]:
+    return signal.signal.pending()
 
 
-def wakeWait(mut loop: Loop, handle: WakeHandle):
-    handle.signal.wake(loop)
+def nativeWake(mut loop: Loop, signal: NativeSignal):
+    signal.signal.wake(loop)

@@ -1,6 +1,6 @@
 {
-    "WakeHandle": { "category": "handle", "identity": true },
-    "createWakeHandle": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
-    "waitFor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
-    "wakeWait": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
+    "NativeSignal": { "category": "handle", "identity": true },
+    "nativeSignal": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "nativeWait": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "nativeWake": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
 }

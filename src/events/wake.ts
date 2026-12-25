@@ -1,14 +1,14 @@
-declare class WakeHandle implements ImplicitlyCopyable {
+declare class NativeSignal implements ImplicitlyCopyable {
 }
 
-declare function createWakeHandle(): WakeHandle;
-declare function waitFor(handle: WakeHandle): Task<void>;
-declare function wakeWait(handle: WakeHandle): void;
+declare function nativeSignal(): NativeSignal;
+declare function nativeWait(handle: NativeSignal): Task<void>;
+declare function nativeWake(handle: NativeSignal): void;
 
 class WakeState {
     signaled: boolean;
     pendingId: uint64;
-    pendingHandle: WakeHandle | null;
+    pendingHandle: NativeSignal | null;
     nextId: uint64;
 
     constructor() {
@@ -22,9 +22,9 @@ class WakeState {
 class WakeGuard {
     private readonly state: Weak<Mutex<WakeState>>;
     private readonly id: uint64;
-    private readonly handle: WakeHandle;
+    private readonly handle: NativeSignal;
 
-    constructor(state: Weak<Mutex<WakeState>>, id: uint64, handle: WakeHandle) {
+    constructor(state: Weak<Mutex<WakeState>>, id: uint64, handle: NativeSignal) {
         this.state = copy(state);
         this.id = id;
         this.handle = handle;
@@ -43,7 +43,7 @@ class WakeGuard {
             } catch {
             }
         }
-        wakeWait(this.handle);
+        nativeWake(this.handle);
     }
 }
 
@@ -57,7 +57,7 @@ export class Wake implements Copyable {
     async wait(): Task<void> {
         const state = copy(this.state);
         let pendingId: uint64 = 0;
-        let handle: WakeHandle;
+        let handle: NativeSignal;
         {
             using guard = state.value.lock();
             if (guard.value.pendingHandle !== null) {
@@ -69,17 +69,17 @@ export class Wake implements Copyable {
             }
             pendingId = guard.value.nextId + 1;
             guard.value.nextId = pendingId;
-            handle = createWakeHandle();
+            handle = nativeSignal();
             guard.value.pendingId = pendingId;
             guard.value.pendingHandle = handle;
         }
         const attempt = new WakeGuard(state.weak(), pendingId, handle);
-        await waitFor(handle);
+        await nativeWait(handle);
     }
 
     wake(): void {
         const state = copy(this.state);
-        let target: WakeHandle | null = null;
+        let target: NativeSignal | null = null;
         {
             using guard = state.value.lock();
             const pending = guard.value.pendingHandle;
@@ -92,7 +92,7 @@ export class Wake implements Copyable {
             }
         }
         if (target !== null) {
-            wakeWait(target);
+            nativeWake(target);
         }
     }
 }
