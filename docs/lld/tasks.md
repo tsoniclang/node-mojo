@@ -8,7 +8,7 @@ single sender from `pending.sender(loop)`. Descriptor waits use
 
 | Module | Design |
 | --- | --- |
-| `node:fs/promises` | `fs/promises.ts` checks the inputs inside the task, so that every error arrives in the task, and awaits the functions of `fs/promises.mojo`. Each of these gives `loop.work` a struct that calls the blocking function of `fs/__init__.mojo`, `fsfile.mojo` or `fstree.mojo`. The task owns the bytes of `writeFile` until the work is done, also if nobody waits for it any more. Close temporary handles before completing. Report the same codes as the synchronous calls. With `throwIfNoEntry` false, `lstat` returns null on ENOENT and rejects ENOTDIR. The task `stat` takes only a path. The target owns the pool. |
+| `node:fs/promises` | `fs/promises.ts` checks the inputs inside the task, so that every error arrives in the task, and awaits the functions of `fs/promises.mojo`. Each of these gives `loop.work` a struct that calls the blocking function of `fs/__init__.mojo`, `fsfile.mojo`, `fstree.mojo`, `fs/handle.mojo` or `fs/copy.mojo`. The task owns the bytes of `writeFile` until the work is done, also if nobody waits for it any more. Close temporary handles before completing. Report the same codes as the synchronous calls except for the [direct copy of a dangling link](fs.md#directory-and-copy-policies). With `throwIfNoEntry` false, `lstat` returns null on ENOENT and rejects ENOTDIR. The task `stat` takes only a path. The target owns the pool. |
 | `node:timers/promises` | `setTimeout` refuses a time above 2147483647 in the task, then awaits `loop.sleep`. No thread sleeps for it. |
 
 ## internal/wake
@@ -28,8 +28,8 @@ It submits an owned work item through the loop of the calling thread and
 returns its `Pending` directly. It can run on any thread because each
 thread owns its loop. Submission has no synchronous error channel. An
 invalid argument fails inside the task. All other errors, including a
-worker's coded system error, travel through the result. Only owned paths,
-byte lists and ordinary scalar fields cross threads. Move an owned input
+worker's coded system error, travel through the result. The work item owns its inputs. A [handle job](fs.md#file-handles) also keeps a
+reference to the open descriptor until completion. Move an owned input
 once. A worker holds no program loan, calls no program code and never uses
 a loop. A cancelled wait releases any late result, including an opened
 descriptor. Tests separate the call from awaiting a failure.
