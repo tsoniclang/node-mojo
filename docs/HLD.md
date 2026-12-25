@@ -78,6 +78,8 @@ The tree lists the current groups and the package layout for phase A.
         os.ts, os.mojo, os.rules.json
         os/values.ts            shared snapshots
         process.ts, process.mojo, process.rules.json
+        account.mojo            process credential lookup and changes
+        cgroup.mojo             mounted memory controller hierarchy
         process/values.ts       shared snapshots and validation
         pipe.mojo               write protection for Linux descriptors
         fs.ts, fs.rules.json
@@ -149,6 +151,8 @@ separately. Phase C requires all clients.
 Check both scopes against the same public inventory in both directions,
 including every overload, field order, access, ownership, origins and
 abilities. Compare path syntax, files, results and error codes with Node.
+Native tests use the driver checkout’s runtime sources under the same
+`tsonic_runtime` package name as installed clients.
 Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
 node-js `test/paths.mjs` supplies both generated path comparisons. The

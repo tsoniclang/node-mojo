@@ -70,6 +70,33 @@ run on any thread. Except for the total operations above, propagate
 system errors by code, invalid host records as EIO and unrepresentable
 values as ERR_OUT_OF_RANGE. Release all temporary storage on every exit.
 
+## System records and changes
+
+`cgroup.mojo` locates the memory controller of the calling process.
+Match its group with the root field of a visible mount and read each
+level up to that mount. Respect finite `memory.max` and `memory.high`
+on v2 and hard and soft limits on v1. A level with no controller adds
+no constraint. A system error other than an absent file propagates.
+Deduct usage at the level whose limit it belongs to. The constraint
+query alone needs no usage reads.
+
+`account.mojo` resolves user and group names through reentrant libc
+lookups with call-local scratch storage. Missing names and user ids give
+`ERR_UNKNOWN_CREDENTIAL`. Resolve every name before changing groups.
+Run process credential and mask changes only on the program thread.
+Read the mask from `/proc/self/status` so a query never changes it.
+Translate only the documented signals. Linux lacks `SIGBREAK`.
+
+The executable path resolves `/proc/self/exe`. The title begins with
+the first program argument. A title update sets the Linux thread name
+and retains the full title on the program thread because the kernel name
+holds at most 15 bytes. A lookup of the environment copies only the
+requested text. Names come from the live `environ` array. As on Node,
+an empty name and one containing `=` cannot store a variable. Reject
+embedded NUL first. Without a listener emit a warning on descriptor 2
+with its type, code, message and optional detail. Subscriptions belong
+to the event group.
+
 ## Native rules
 
 `programArguments` copies immutable startup arguments. `onFirstThread`,
