@@ -64,7 +64,11 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   A separate count and waiter list let the server wait for the last
   close without retaining an accepted connection. Record only clients
   admitted under the limit. Transport callbacks wrap the same private
-  handles for TCP and TLS. Copy the current TLS settings under a short
+  handles for TCP and TLS. Start connection listeners before handing
+  the endpoint to the application protocol. A complete first request can
+  already be waiting in the input and may immediately close that endpoint.
+  Both groups use the same ordered delivery and error handling.
+  Copy the current TLS settings under a short
   lock when admitting an incoming connection. Replace the whole prepared
   setting in one operation and release the previous setting outside the
   lock. No selector runs under the lock. Report a failed handshake to

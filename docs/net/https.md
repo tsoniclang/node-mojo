@@ -13,8 +13,9 @@ uses that same composition for a server. Retain the
 [shared TLS listener](tls.md#implementation) in both wrappers. Hand
 the closed endpoint associated with a failed handshake to
 `onClientError`, as well as reporting the error to `onError`. A
-successful connection delivers HTTPS and TLS listeners on the same
-endpoint. Keep host verification and
+successful connection starts TLS listeners before HTTP on the same
+endpoint so they observe the established protocol and server name even
+if the first request ends the connection immediately. Keep host verification and
 the HTTP Host field separate. Include verification and credential
 settings in reuse decisions. Never reuse an authenticated connection
 under a different trust policy. Secure settings are prepared before
