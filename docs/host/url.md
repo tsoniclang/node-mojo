@@ -62,9 +62,13 @@ changes to the same fields. Accesses take valid handles and replace or
 return owned values directly, without fallible system calls. No storage
 method can fail, invoke a callback or keep a borrowed input.
 
-The shared `intl/icu.mojo`, `url/host.mojo` and `url/host.rules.json` come from
-globals-mojo. Its [domain rules](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md#domains) cover both directions. The shared ICU dependency is the `icu` conda package or the system library. Domain conversions use a thread-safe loader and call-local
-allocated results, so they may run on any thread. Each releases its
+The shared `intl/icu.{ts,mojo,rules.json}`, `url/host.mojo` and `url/host.rules.json` come from
+globals-mojo. Its [domain rules](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md#domains) cover both directions. The shared ICU dependency is the `icu` conda package or the system library. The shared `common()`
+operation selects an ICU release from 99 down to 74 on first use. The
+service belongs to the calling thread. Domain conversion may run on any
+thread because it requests that thread's own handle and allocates results
+for each call. Only the Intl operations on the web provider need the
+additional formatting library. Each releases its
 result exactly once. The library load can fail. Invalid input gives the
 empty conversion result specified by Node. No native call retains a loan
 or calls the program. Check both domain directions, invalid updates,

@@ -34,7 +34,7 @@ distinct from that file. The byte check alone proves no public signature.
 owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
-`src/intl/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
+`src/intl/icu.{ts,mojo,rules.json}`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
 The same source owns `src/network/__init__.mojo` and `src/network/errors.mojo`
 for system error handling, `src/text/cstring.mojo` for borrowed C buffers,
 `src/text/base64.mojo` for the Base64 alphabet and byte operations,
