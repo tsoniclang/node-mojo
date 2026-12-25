@@ -170,7 +170,8 @@ and their implementations in `fs/stream-open.mojo` configure a
 NativeStream for the program loop. Reject a NUL in the path at
 construction. Flag errors and operating system failures belong to
 the open job. Honor explicit positions, the inclusive end, mode and
-automatic close. A zero high water mark on a regular read yields EOF.
+automatic close. Refuse a zero read high-water mark before opening as required by
+section 4 of the common design. A write mark of zero remains valid.
 
 The Tsonic port starts the pool open on adoption. The one open result
 wakes the first waiting read, write or end. Keep an open failure as

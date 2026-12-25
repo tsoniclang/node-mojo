@@ -42,7 +42,10 @@ detach, pause, write, end and close for the shared platform adapter.
 individual native operations. `src/stream/descriptor.mojo` owns the
 descriptor lease and regular file jobs. Reuse the open flags, reads
 and writes of `fs/handle.mojo`. Each job receives a lease and values,
-never a pointer to an owner on the loop. A NativePort keeps the native
+never a pointer to an owner on the loop. Mojo releases a value at
+its last use. Keep the descriptor owner alive until after the system
+call. A consuming worker calls a borrowed method on itself for all
+I/O so that extracting a descriptor number cannot end its lease. A NativePort keeps the native
 endpoint alive. An adopted
 endpoint owns its close, a process stream wrapper only detaches.
 Descriptor readiness uses the runtime, regular files use pool jobs and
