@@ -77,6 +77,10 @@ response for late access. Awaiting or cancelling one waiter does not
 take another waiter's response. Start handlers in registration order.
 Keep each task observed by the shared delivery service through failure,
 including after close. Unlink each wait before releasing its last owner.
+Keep listener storage empty until a subscription needs it. A
+notification with no listeners does no work on the delivery queue.
+Use the parsed head directly for routing. Create public Headers once
+for each handler. Automatic fields belong to serialization alone.
 
 `src/http/outgoing.ts` freezes fields before the first write. A complete
 body in end can supply its byte length at that point. For streamed
@@ -133,7 +137,11 @@ already started. Never send a second answer. A failing response handler closes t
 then the remaining listeners still observe any later handler failure.
 
 One deadline covers each head and a second covers the request including
-that head. Never renew either on an incoming byte. Enforce the 16 KiB byte
+that head. Never renew either on an incoming byte. Decode available
+bytes before suspending. Arm the header deadline only for an unfinished
+head and the request deadline only while input remains. Arm them before
+the first wait or handoff to a handler. A disabled idle timer needs
+no callback. An active deadline remains armed across later reads. Enforce the 16 KiB byte
 limit, the configured field count, keep-alive idle limit and requests
 per connection. `src/http/deadline.ts` owns cancellable timers, using
 the loop's refresh operation only for activity-based idle timers.
