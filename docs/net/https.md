@@ -15,6 +15,18 @@ settings in reuse decisions. Never reuse an authenticated connection
 under a different trust policy. Secure settings are prepared before
 a message is written. An unsuccessful handshake delivers no request.
 
+Reuse belongs to the selected agent only. Identify the peer by hostname
+and port and include the effective SNI, ordered ALPN, protocol and
+version bounds, cipher, signature and curve settings, verification
+flag and credential contents. Use length-delimited components with
+distinct absent and empty forms. Use the existing digest operation on
+sensitive inputs so no idle key holds a credential or passphrase.
+All current clients have the same local binding and address family
+selection. The public form has no custom client identity callback.
+If one is exposed, forbid reuse between different callbacks. Check
+each identity and policy component in isolation, especially a verified
+request following one that permitted an untrusted peer.
+
 A secure server ends listening through the HTTP server's close path.
 Active sockets retain their TLS session through HTTP body completion.
 Upgrade ownership includes the secure channel and any read-ahead.
