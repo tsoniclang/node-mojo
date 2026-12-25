@@ -169,10 +169,12 @@ and propagate saved system errors.
 
 Pin the common `src/fs/streams.ts`. It checks the encoding,
 orders the range and supplies the default flags. Pass the individual
-arguments to `src/fs/stream-open.ts`. It calls `validatePosition` from
+path, flags and options to `src/fs/stream-open.ts`. It calls `validatePosition` from
 `fs/from-native.ts` and passes uint32 modes directly. The native stream owner in
 `stream/native.ts`, `stream/native.rules.json` and `stream/native.mojo`
 keeps the open request with the NativeStream on the program loop.
+Store the path, flags, mode and automatic close decision first, then
+apply the start, end and high-water mark before adoption.
 Creating a request does no I/O and cannot fail. Reject a NUL in the path at
 construction. Flag errors and operating system failures belong to
 the open job. Honor explicit positions, the inclusive end, mode and
@@ -197,6 +199,7 @@ loop. Registration and event reads can fail. Inspecting a closed flag
 does not use the kernel and cannot fail.
 
 Use `src/fs/file.mojo` and `src/fs/tree.mojo` for the private file
-and directory primitives. Shared system error conversion belongs to
-`src/system/errors.mojo`, with `src/system/__init__.mojo` as package
+and directory primitives. System error constants and file-specific messages belong to
+`src/system/errors.mojo`, importing the common errno and error text
+helpers from `src/network/errors.mojo`. Use `src/system/__init__.mojo` as package
 root. Group the copy options into one typed record for both forms.

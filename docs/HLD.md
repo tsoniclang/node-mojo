@@ -35,7 +35,8 @@ owns the private URL parser and domain conversion. Take
 `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
 `src/intl/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
-The same source owns `src/console/pipe.mojo`, which protects pipe writes,
+The same source owns `src/network/__init__.mojo` and `src/network/errors.mojo`
+for system error handling, `src/console/pipe.mojo`, which protects pipe writes,
 `src/timers/handles.mojo`, the callback timer and registration code,
 and `src/streams/wait.mojo`, the loop signal adapter. The last file
 is installed as `src/events/wake.mojo` beside its declaration. A pair
@@ -85,13 +86,14 @@ independent of a port to macOS.
 
 | Owner | Linux only |
 | --- | --- |
-| `__init__.mojo` and `system/errors.mojo` | Linux x86-64 target check, errno values, glibc `__errno_location` and `strerrorname_np` |
+| `__init__.mojo` and `system/errors.mojo` | Linux x86-64 target check, system error constants, paths and file failures |
 | `fs/file.mojo`, `fs/tree.mojo` and `fs/` | `stat`, `statfs` and `dirent` layouts, file flags and mode bits, `AT_*` values, clock numbers and `copy_file_range` |
 | `os.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
 | `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
+| `network/errors.mojo` | glibc `__errno_location`, `strerrorname_np`, `strerror` and C text conversion |
 | `console/pipe.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 
 ## 4. Directories
@@ -150,7 +152,8 @@ The module pages name additions and the paths of private files.
         url/params.ts, url/params.mojo, url/params.rules.json    shared URL handles
         url/legacy.ts           legacy URL operations
         crypto.ts, crypto/__init__.mojo, crypto.rules.json
-        system/errors.mojo           errno, C strings and failures
+        network/errors.mojo          shared errno and C error text
+        system/errors.mojo           constants and file failures
         fs/file.mojo             whole-file operations
         fs/tree.mojo             directory operations and tree removal
     test/
