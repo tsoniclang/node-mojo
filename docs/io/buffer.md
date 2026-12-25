@@ -33,6 +33,13 @@ input. One UTF-16LE reader handles pairs. The caller chooses strict
 failure or replacement. The same file owns UTF-8 output and lowercase
 hexadecimal output, also used by crypto.
 
+Pin `src/text/base64.mojo` from globals-mojo. Its `decode_buffer`
+accepts both alphabets in the same input, ignores non-alphabet bytes
+and stops at the first padding byte. `encode64` writes whole groups
+directly into the incremental decoder's result and returns the number
+of input bytes consumed. It adds padding only for standard Base64 at
+the end. Neither operation retains a loan or has a fallible host call.
+
 Buffer.byteLength uses the source byte count for hex and base64 and
 subtracts up to two trailing padding characters before counting base64
 groups. Actual decoding accepts whitespace and stops at padding or an

@@ -29,6 +29,7 @@ on an initialized decoder consumes bytes locally without a host call,
 callback or exceptional path for malformed source text.
 
 Use the shared [byte operations](buffer.md#native-text-primitives).
+The returned byte count from `encode64` determines the Base64 remainder.
 Store at most three pending bytes, and combine only those bytes with
 the beginning of the next slice. An odd final UTF-16LE byte without its
 other half gives no character. A complete, unpaired surrogate gives

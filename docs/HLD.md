@@ -36,7 +36,9 @@ owns the private URL parser and domain conversion. Take
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
 `src/intl/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
 The same source owns `src/network/__init__.mojo` and `src/network/errors.mojo`
-for system error handling, `src/console/pipe.mojo`, which protects pipe writes,
+for system error handling and borrowed C buffers,
+`src/text/base64.mojo` for the Base64 alphabet and byte operations,
+`src/console/pipe.mojo`, which protects pipe writes,
 `src/timers/handles.mojo`, the callback timer and registration code,
 and `src/streams/wait.mojo`, the loop signal adapter. The last file
 is installed as `src/events/wake.mojo` beside its declaration. A pair
@@ -152,7 +154,8 @@ The module pages name additions and the paths of private files.
         url/params.ts, url/params.mojo, url/params.rules.json    shared URL handles
         url/legacy.ts           legacy URL operations
         crypto.ts, crypto/__init__.mojo, crypto.rules.json
-        network/errors.mojo          shared errno and C error text
+        network/errors.mojo       shared errno and C error text
+        text/base64.mojo          shared Base64 byte groups
         system/errors.mojo           constants and file failures
         fs/file.mojo             whole-file operations
         fs/tree.mojo             directory operations and tree removal
