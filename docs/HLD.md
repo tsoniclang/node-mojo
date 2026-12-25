@@ -172,7 +172,8 @@ The module pages name additions and the paths of private files.
         platform/numbers.ts     installed numeric and text boundaries, with numbers.out
         platform/socket-lifetime.ts  listener release on drop, with socket-lifetime.out
         network/pressure.ts     installed half-close and listener checks
-        network/pressure.mjs    Linux limits for the listener checks
+        network/pressure.mjs    Linux limits and TLS identities for the listener checks
+        network/tls.ts          installed TLS half-close and context replacement
         native/<module>.mojo    native clients
         native/fsremove.mojo    isolated tree-removal test
         native/codecs.mojo      encoding vectors and split inputs
