@@ -3,10 +3,15 @@ import { cwd, env } from "../process";
 import { extensionOf, reduced, withoutSuffix } from "./parts";
 import { Root, after, isDriveLetter, isSeparator, rootOf, shareOf, startsWithDrive } from "./win32root";
 
-export function basename(path: string): string { return lastPart(path); }
+export function basename(path: string): string { return basename(path, ""); }
 
 export function basename(path: string, suffix: string): string {
-    return suffix === path ? "" : withoutSuffix(lastPart(path), suffix);
+    const floor = startsWithDrive(path) ? after(path, after(path, path.start)) : path.start;
+    let end = path.end;
+    while (end !== floor && endsWithSeparator(path, end)) end = end.previous() ?? floor;
+    let start = end;
+    while (start !== floor && !endsWithSeparator(path, start)) start = start.previous() ?? floor;
+    return withoutSuffix(path, start, end, suffix);
 }
 
 export function dirname(path: string): string {
@@ -34,7 +39,7 @@ export function dirname(path: string): string {
     return path.slice(path.start, found);
 }
 
-export function extname(path: string): string { return extensionOf(lastPart(path)); }
+export function extname(path: string): string { return extensionOf(basename(path)); }
 
 export function isAbsolute(path: string): boolean {
     if (isSeparator(path.start.code)) return true;
@@ -228,16 +233,6 @@ function withOneSeparator(path: string): string {
         found += 1;
     }
     return found < 2 ? path : "\\" + path.slice(place);
-}
-
-// The last part, not counting a drive in front and separators at the end.
-function lastPart(path: string): string {
-    const floor = startsWithDrive(path) ? after(path, after(path, path.start)) : path.start;
-    let end = path.end;
-    while (end !== floor && endsWithSeparator(path, end)) end = end.previous() ?? floor;
-    let start = end;
-    while (start !== floor && !endsWithSeparator(path, start)) start = start.previous() ?? floor;
-    return path.slice(start, end);
 }
 
 // The separator in front of the last part, at `floor` or behind it.

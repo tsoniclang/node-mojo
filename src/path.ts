@@ -2,10 +2,11 @@
 import { extensionOf, reduced, withoutSuffix } from "./path/parts";
 import { cwd } from "./process";
 
-export function basename(path: string): string { return lastPart(path); }
+export function basename(path: string): string { return basename(path, ""); }
 
 export function basename(path: string, suffix: string): string {
-    return suffix === path ? "" : withoutSuffix(lastPart(path), suffix);
+    const end = trimmed(path);
+    return withoutSuffix(path, partStart(path, end), end, suffix);
 }
 
 export function dirname(path: string): string {
@@ -18,7 +19,7 @@ export function dirname(path: string): string {
     return path.slice(path.start, before);
 }
 
-export function extname(path: string): string { return extensionOf(lastPart(path)); }
+export function extname(path: string): string { return extensionOf(basename(path)); }
 
 export function isAbsolute(path: string): boolean { return path.startsWith("/"); }
 
@@ -109,11 +110,6 @@ function joinAll(inputs: Slice<string>): string {
     }
     if (used.count === 0) return ".";
     return normalize(used.join("/"));
-}
-
-function lastPart(path: string): string {
-    const end = trimmed(path);
-    return path.slice(partStart(path, end), end);
 }
 
 // Where the part that ends at `end` begins.

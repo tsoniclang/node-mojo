@@ -26,8 +26,13 @@ export function reduced(path: string, above: boolean): string {
     return kept.join("/");
 }
 
-// A last part without the suffix, unless the part is the suffix.
-export function withoutSuffix(name: string, suffix: string): string {
-    if (suffix.isEmpty || name === suffix || !name.endsWith(suffix)) return name;
-    return name.slice(name.start, name.findLast(suffix) ?? name.end);
+// Node keeps trailing separators when a longer suffix matches the whole component.
+export function withoutSuffix(path: string, start: Position, end: Position, suffix: string): string {
+    const name = path.slice(start, end);
+    if (suffix.isEmpty) return name;
+    if (suffix === path) return "";
+    if (name === suffix) return name;
+    if (name.endsWith(suffix)) return name.slice(name.start, name.findLast(suffix) ?? name.end);
+    if (suffix.endsWith(name) && suffix.offset16(suffix.end) <= path.offset16(path.end)) return path.slice(start);
+    return name;
 }
