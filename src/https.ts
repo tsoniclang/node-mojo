@@ -55,6 +55,7 @@ export class Server {
     listen(port: uint32): Task<AddressInfo> { return this.delegate.listen(port); }
     address(): AddressInfo | null { return this.delegate.address(); }
     close(): Task<void> { return this.delegate.close(); }
+    closed(): Task<void> { return this.delegate.closed(); }
 
     async getConnections(): Task<uint32> {
         return this.handle.listener.server.source.value.clients.value.count.load();

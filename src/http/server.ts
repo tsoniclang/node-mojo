@@ -1,3 +1,4 @@
+import { CloseWait } from "../net/closed";
 import { EventSubscription } from "../events";
 import type { Duplex } from "../stream";
 import { ServerHandle as Listener } from "../net/server";
@@ -35,6 +36,13 @@ export class Server {
 
     listen(port: uint32): Task<AddressInfo> { return this.listen(port, ""); }
     address(): AddressInfo | null { return this.handle.listener.address(); }
+
+    async closed(): Task<void> {
+        if (this.address() === null) return;
+        const wait = new CloseWait();
+        const signal = copy(wait.ready);
+        await wait.wait(this.onClose(move((): void => { signal.wake(); })));
+    }
 
     async close(): Task<void> {
         this.handle.registry.value.closing.store(true);

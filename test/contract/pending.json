@@ -38,6 +38,7 @@
     ["http2/break.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],
     ["http2/cancel.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],
     ["http2/clear.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],
+    ["http2/closed.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],
     ["http2/failure.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],
     ["http2/handshake.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],
     ["http2/late-errors.ts", {"module": "node:http2", "diagnostics": ["LINK07 node:http2"]}],

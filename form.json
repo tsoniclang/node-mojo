@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "964f253dbd8d2978642e633ac982e78bdce2f806",
+    "commit": "b5714e45a3ca74b60756565042ade398608aba97",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -17,6 +17,7 @@
       "src/https/options.ts",
       "src/net/addresses.ts",
       "src/net/blocklist.ts",
+      "src/net/closed.ts",
       "src/net/ip.ts",
       "src/os/values.ts",
       "src/path/parts.ts",

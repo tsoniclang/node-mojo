@@ -37,6 +37,7 @@
         "intl/icu",
         "net/addresses",
         "net/blocklist",
+        "net/closed",
         "net/blocks",
         "net/handles",
         "net/ip",
