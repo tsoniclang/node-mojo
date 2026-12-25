@@ -52,7 +52,11 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   wrapper retains the endpoint's listeners across a reconnect.
   A new connection gets a fresh state. Outstanding operations stay
   with the old connection, including cancellation and close errors.
-  Count output when queued and input when received. Keep one idle
+  Count output when queued and input when received. Each wire uses
+  the byte high-water mark of `node:stream` at creation. Once the
+  queued writes reach it, issue one drain when the queue empties.
+  An interrupted write cannot leave bytes counted in the queue.
+  Keep one idle
   timeout on the loop until activity, close or a timeout change.
 - `src/net/server.ts` owns the listener and accept operation. Once the
   socket is listening, arm one accept. The accept loop refers to the
