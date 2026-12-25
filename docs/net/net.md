@@ -67,7 +67,10 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   handles for TCP and TLS. Copy the current TLS settings under a short
   lock when admitting an incoming connection. Replace the whole prepared
   setting in one operation and release the previous setting outside the
-  lock. No selector runs under the lock.
+  lock. No selector runs under the lock. Report a failed handshake to
+  the ordinary server error listeners and the private handshake error
+  listeners before releasing the count. HTTPS passes the latter the
+  same, now closed, endpoint for its client error event.
   The last endpoint owner stops the transport
   and drops its deliveries if the application has not closed it.
 

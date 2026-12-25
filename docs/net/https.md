@@ -9,7 +9,12 @@ are in `contract/cases/https` of node-js.
 `src/https.ts` owns overloads and the secure agent.
 `src/https/options.ts` owns settings. `src/https/handles.ts` supplies
 a TLS connection to the existing HTTP client and `src/https/server.ts`
-uses that same composition for a server. Keep host verification and
+uses that same composition for a server. Retain the
+[shared TLS listener](tls.md#implementation) in both wrappers. Hand
+the closed endpoint associated with a failed handshake to
+`onClientError`, as well as reporting the error to `onError`. A
+successful connection delivers HTTPS and TLS listeners on the same
+endpoint. Keep host verification and
 the HTTP Host field separate. Include verification and credential
 settings in reuse decisions. Never reuse an authenticated connection
 under a different trust policy. Secure settings are prepared before

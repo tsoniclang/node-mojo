@@ -67,7 +67,11 @@ context and protocol go to the shared selector before processing resumes.
 Reject an unoffered protocol and report a throwing callback to the
 server. Replacing a context validates and prepares the new one first,
 leaving the old one in service on failure. Keep the original callbacks
-and their lifetime across a replacement.
+and their lifetime across a replacement. The shared `src/tls/handles.ts`
+builds and updates the listener for TLS and HTTPS. Both use the same
+context preparation and callback selection. Re-export `SecureContext`
+from this private file. Its native handle and the private context
+accessor are in `src/tls/handles.mojo` and `handles.rules.json`.
 
 `src/tls/peer.mojo` reads the peer certificate from a living session.
 Serialize subject and issuer attributes as Node records. Preserve
@@ -84,9 +88,10 @@ a live connection.
 ## Native rules and proof
 
 OpenSSL calls and stored session inspections follow the shared rules.
-`src/tls/__init__.mojo` keeps the opaque SecureContext identity of the
+`src/tls/handles.mojo` keeps the opaque SecureContext identity of the
 shared context. Wrapping and unwrapping it cannot fail since these
-operations only retain that reference. Protocol, cipher and peer
+operations only retain that reference. `src/tls/__init__.mojo` owns
+protocol, cipher and peer inspection. Protocol, cipher and peer
 inspection use the live session. List ciphers from a temporary OpenSSL
 context. Include the two TLS 1.3 CCM suites in the discovery request and
 list only suites OpenSSL supplies. Node 26.13.1 returns these names even
