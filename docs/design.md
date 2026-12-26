@@ -266,6 +266,7 @@ compiler options and host.
 ### Files of platform
 
 - `test/platform/fs.ts`, `test/platform/fs.out`
+- `test/platform/http2.ts`, `test/platform/http2.out`
 - `test/platform/worker-limits.ts`, `test/platform/worker-limits.out`
 - `test/platform/numbers.out`
 - `test/platform/numbers.ts`
