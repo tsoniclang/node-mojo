@@ -92,12 +92,5 @@
     ["worker_threads/limits.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
     ["worker_threads/live.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
     ["worker_threads/port-release.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/transfer.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["zlib/chunk-size.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}],
-    ["zlib/codecs.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}],
-    ["zlib/dictionary.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib", "15:26 NUM01 expected int32 found Integer"]}],
-    ["zlib/modes.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}],
-    ["zlib/parameters.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}],
-    ["zlib/pipeline.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}],
-    ["zlib/tasks.ts", {"module": "node:zlib", "diagnostics": ["LINK07 node:zlib"]}]
+    ["worker_threads/transfer.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}]
 ]

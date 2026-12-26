@@ -34,8 +34,9 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | values | string_decoder | Incomplete character sequences | buffer, text | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
 | delivery | timers | Scheduled calls and ticks | — | `src`, `src/timers` | `src/timers/promises.ts`, `src/timers.ts` | `docs/io/timers.md` | `contract/cases/timers` |
 | delivery | events | Listener ownership and waits | system, timers | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
-| delivery | streams | Shared wait queue | events | `src/streams` | — | `docs/design.md` | `test/network` |
+| delivery | streams | Shared wait queue and compression codecs | events | `src/streams` | — | `docs/design.md` | `test/network` |
 | delivery | stream | Byte streams and transforms | events, string_decoder, system | `src`, `src/stream`, `src/stream/transform` | `src/stream/consumers.ts`, `src/stream/promises.ts`, `src/stream.ts` | `docs/io/stream.md` | `contract/cases/stream` |
+| services | zlib | Compression, decompression and CRC-32 | events, stream, streams, text | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | fs | Files, watches and descriptors | buffer, path, stream, string_decoder, system, text | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | fs, os, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | console | Lines, groups, counters and timings | — | `src/console` | — | `docs/host/console.md` | `contract/cases/console` |
@@ -203,6 +204,10 @@ compiler options and host.
 
 ### Files of streams
 
+- `src/streams/__init__.mojo`
+- `src/streams/brotli.mojo`
+- `src/streams/compression.mojo`
+- `src/streams/input.mojo`
 - `src/streams/wait.ts`
 
 ### Files of network
@@ -271,6 +276,7 @@ compiler options and host.
 - `test/native/fsremove.mojo`
 - `test/native/process.mojo`
 - `test/native/stream.mojo`
+- `test/native/zlib.mojo`
 
 ### Files of support
 

@@ -223,6 +223,19 @@ def intl() raises:
     web_intl_values.validate_unit("meter")
 
 
+def compression() raises:
+    _ = node_streams_input.CodecInput()
+    _ = node_streams_compression.nativeCodec(15, False)
+    _ = node_streams_brotli.BrotliDecoder(16384)
+    _ = node_zlib_brotli.BrotliEncoder(None, None, None, 16384)
+    _ = node_zlib_zstd.ZstdCodec(False, None, 16384)
+    _ = node_zlib_codec.Settings("gzip", None, None)
+    _ = node_zlib_native.Options("gzip", None, None)
+    var bytes = List[UInt8]()
+    if node_zlib_crc32.checksum(Span(bytes), 0) != 0:
+        raise Error("Empty CRC")
+
+
 def main() raises:
     var loop = rt_loop.Loop()
     try:
@@ -237,6 +250,7 @@ def main() raises:
         intl()
         check_node(loop)
         crypto(loop)
+        compression()
     finally:
         try:
             loop^.end()

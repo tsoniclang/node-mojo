@@ -38,8 +38,8 @@
         "intl/icu",
         "net/addresses",
         "net/blocklist",
-        "net/closed",
         "net/blocks",
+        "net/closed",
         "net/handles",
         "net/ip",
         "net/options",
@@ -108,6 +108,9 @@
         "url/percent",
         "url/query",
         "url/record",
-        "url/setters"
+        "url/setters",
+        "zlib/native",
+        "zlib/options",
+        "zlib/stream"
     ]
 }

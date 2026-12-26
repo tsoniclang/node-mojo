@@ -50,11 +50,13 @@
       "src/timers/tokens.rules.json",
       "src/timers/tokens.ts",
       "src/tls/options.ts",
-      "src/url/parts.ts"
+      "src/url/parts.ts",
+      "src/zlib.ts",
+      "src/zlib/options.ts"
     ]
   },
   "globals-mojo": {
-    "commit": "637581a9948c1f793419ce69c83deaf79ea24fbe",
+    "commit": "8d13cb66c975846fe4c2a6ea61a37cb45588b06e",
     "files": [
       "src/events/wake.mojo",
       "src/intl/icu.mojo",
@@ -86,6 +88,10 @@
       "src/network/token.ts",
       "src/network/turns.ts",
       "src/network/write.ts",
+      "src/streams/__init__.mojo",
+      "src/streams/brotli.mojo",
+      "src/streams/compression.mojo",
+      "src/streams/input.mojo",
       "src/streams/wait.ts",
       "src/system/errno.mojo",
       "src/system/write.mojo",
