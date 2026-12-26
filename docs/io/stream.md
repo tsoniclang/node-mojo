@@ -21,12 +21,15 @@ both the public functions and calls through interfaces.
 | `platform.ts` | Adapt the native endpoint without consuming bytes in a readiness notification |
 
 A read yields fresh bytes or null at EOF. Empty data is distinct from
-EOF. A waiting reader owns its registration until the next turn and
+EOF. A waiting reader keeps its registration until the wait settles and
 releases it on failure, close or cancellation. A second read fails
 without disturbing the first. Keep complete writes in order, stop
 accepting writes at end, finish them before signaling completion.
-Close cancels pending work. Preserve the first failing stage and close
-every other stage, including one whose construction fails partway.
+Close cancels pending work. Pipelines take already constructed stages.
+On failure, close all endpoints, including those whose transfers have
+only just started. Collect transfer errors in link order. Prefer the
+first error other than premature close. Cleanup still follows the
+language rules when a close itself throws.
 
 In `sequence-source.ts` the endpoint records premature close and discards
 any buffered item under the lock. Outside the lock it releases its pump task,
@@ -70,21 +73,21 @@ a listener.
 
 A NativeStream shares one owner through an ArcPointer. A NativePort
 is explicitly copyable. Its native Adoption holds that stream, whether
-the adoption owns its close, and its pause and closed flags. Access stays on the registering loop. Use the socket
-owner for socket I/O. Create owned sockets and pipes nonblocking.
+the adoption owns its close, and its pause and closed flags. Access
+stays on the registering loop. The descriptor owner keeps the lease
+for socket I/O. Create owned sockets and pipes nonblocking.
 Never change O_NONBLOCK on a borrowed or inherited descriptor. Such
 changes also affect other processes with the same open file.
 
-For borrowed input, poll with timeout zero before each read, including
-a retry after a wake. A pending reader uses loop.readable on an empty
+For a borrowed nonregular input, poll with timeout zero before each read,
+including retries after wakes. A pending reader uses loop.readable on an empty
 pipe or socket. A paused reader waits on a Signal. The portable queue
 already controls demand and the order of writers. The active writer
-owns one byte array and its current offset. Advance after each short
-write. Retry EINTR. On EAGAIN await loop.writable. Blocking output on
+owns one byte array and its current offset. Advance by the count
+actually accepted after each write. Retry EINTR. On EAGAIN await loop.writable. Blocking output on
 an inherited descriptor retains its blocking behavior. Use MSG_NOSIGNAL
 for socket writes and the shared pipe operation for other descriptors.
-Count bytes actually accepted, even if a later write fails. Complete
-the callback once with the outcome of the entire operation.
+Complete the write task once for the entire operation.
 
 An adoption can identify a borrowed standard descriptor from its live
 lease without failure. Report input and output errors for these ports
@@ -135,8 +138,8 @@ The shared `stream/break.ts` checks generator cleanup after one item and
 during a pending pull. Closing must neither deliver the item nor pull again.
 
 Exercise empty chunks, busy reads, close before wake, early sequence
-exit, writes blocked on a slow sink, final flush, failed transform
-construction, completed pipelines, a sink failure and a borrowed process
+exit, writes blocked on a slow sink, final flush, an error in the
+transform callback, completed pipelines, a sink failure and a borrowed process
 descriptor still usable after closing a wrapper.
 
 In both builds and with thread checking, write 1 MiB to a pipe
