@@ -36,8 +36,9 @@ that slot to the constructor. A request selects its pool through the slot.
 The input type makes these two operations internal to the package.
 
 The HTTP client takes the method, path, timeout and Host setting in
-a private message record. Borrow the optional headers separately and
-copy their fields only once. Use this form from both protocols. A
+a private message record. Copy the supplied fields so later changes
+by the caller have no effect. The public `Headers` methods copy the
+values on reading and again on writing. Both protocols use this path. A
 manager can keep TLS connection defaults for a secure agent. It
 does not import HTTPS types.
 
