@@ -106,6 +106,7 @@ function notify(handle: Adoption, drain: boolean, message: string): void {
 
 export async function hostWrite(port: NativePort, data: owned<uint8[]>): Task<void> {
     const handle = port.handle;
+    const file = port.file !== null;
     let waited = false;
     try {
         if (opening(handle)) await waitOpen(handle);
@@ -126,7 +127,7 @@ export async function hostWrite(port: NativePort, data: owned<uint8[]>): Task<vo
             } else offset += written;
         }
     } catch (error) {
-        if (port.file !== null) failedFile(handle, copy(error.message));
+        if (file) failedFile(handle, copy(error.message));
         notify(handle, false, error.message);
         throw move(error);
     }
