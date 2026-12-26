@@ -21,7 +21,8 @@ Invoke with the loop as the only input, outside any loan of the timer
 record. Mark a one-shot handle closed before entering the callback.
 Refresh resets a live timeout relative to the current time without
 copying its callback. Closing detaches the registration immediately.
-An interval supplies the next delay only if still open after invocation.
+An interval handler returns its next delay. The loop uses it only if the
+registration is still live and no refresh has supplied a new deadline.
 Run the handler's end exactly once after a failed or final call, or on
 cancellation. A self-cancel ends only after return. Forward a failure
 of invocation or end through the loop's Failure path.
@@ -36,8 +37,8 @@ After main only background tasks keep the program running. A timer alone does no
 `src/timers/wait.ts` declares the private operations of `src/timers/wait.mojo`.
 Their effects are in `src/timers/wait.rules.json`. A one-shot wait returns
 the result of `loop.sleep`, including delay zero for an immediate. Closing
-this Pending removes its timer. Only JavaScript needs a separate guard
-to abort a native promise. No second cancellation action is necessary.
+this Pending removes its timer. The reference flag has no effect
+on a one-shot wait. JavaScript needs a separate promise abort guard.
 For repeated ticks one Handler owns an interval registration, with a
 shared count of ready ticks and at most one waiting Signal. Consume
 a ready tick immediately, or take the pending value of the Signal.
@@ -49,7 +50,8 @@ loop token, including when the handler has been detached.
 ## Native rules and checks
 
 Dropping a pending one-shot task on Mojo cancels the wait. Exercise
-that release in `test/platform/timer-release.ts`. The shared ticks
+that release in `test/platform/timer-release.ts`. The client checks that
+shutdown does not wait for the long timeout. The shared ticks
 client consumes or explicitly closes each operation.
 
 Creation and cancellation of an in-memory loop record, boolean flag
