@@ -1,44 +1,72 @@
 # node:dns
 
-The [common dns contract](https://github.com/tsoniclang/node-js/blob/main/docs/net/dns.md)
-fixes signatures, ordering, errors and limits. The installed clients
-are in `contract/cases/dns` of node-js.
+The [common contract](https://github.com/tsoniclang/node-js/blob/main/docs/net/dns.md)
+defines the two entry points, records, failure timing and omissions.
 
-## Two resolvers
+## System lookup
 
-`src/dns.ts` owns validation and result selection. `src/dns/promises.ts`
-forwards the public declarations. Pin `src/dns/records.ts` for portable
-record classes. System address and reverse service lookup run on the
-existing pool through the [shared address layer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/socket.md).
-Keep the selected family, order, flags and port. Never consult a
-configured raw resolver for a system lookup.
+Pin the public overloads, resolver, order check and record classes from
+node-js. The provider in `platform.ts` selects the system resolver or a
+raw DNS query. For address and reverse service lookup use the existing
+[shared address layer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/socket.md).
+A literal address needs no worker. Other names, and the service of an
+address and port, use the loop's worker pool. Pass through family, flags,
+port and order. The Linux hint constants apply on Linux only. Sort by
+family stably when an explicit or default order requires it. System
+lookup is independent of the servers of a raw resolver.
 
-`src/dns/__init__.mojo`, `src/dns/query.mojo` and `src/dns.rules.json`
-use c-ares 1.34.6, libcares.so.2, only for explicit raw queries. Load
-at first query. Configure the channel with its owning resolver's
-servers, local address and retry settings. Wait on the runtime loop
-for c-ares descriptors and the next timeout. Apply the ready events
-through ares_process_fd and re-evaluate the interests. Cancel the
-timer and waits before destroying the channel. A new setting affects
-only the resolver on which it was set. No service thread.
+## Raw queries
 
-## Results and errors
+The native default state holds the result order and a resolver for
+the module operations. Each `Resolver` owns separate options. Store
+timeout, tries, server addresses and local binds. A change affects
+future queries on that resolver alone. Load libcares.so.2 from c-ares
+1.34 or later when its service is needed. Constructing an ordinary
+resolver only stores settings. Configuration errors and missing symbols
+report the corresponding operation. A query reports failure at await.
 
-The native query owns its context until c-ares completes, including
-a synchronous callback, failure or cancellation. The nonraising C
-callback copies the record data before c-ares releases it. Tsonic
-performs public dispatch after returning from C. Preserve response
-order, optional fields, repeated text chunks, TTL and empty records.
-Map c-ares status from its numeric value. A cancellation cannot produce
-a second visible result. Each resolver belongs to a single loop thread.
-Stored options can be read without failure. Construction of an ordinary
-resolver does not load a library. Missing c-ares and system errors are
-delivered to the calling operation.
+Give each live query its own channel. c-ares cancels a whole channel,
+so sharing across tasks would cancel unrelated queries on release of
+one task. Copy the options at the call and apply them when opening the
+channel. Use the socket-state callback of `ares_init_options` to track
+every read and write interest and `ares_timeout` for the next deadline.
+The loop already owns descriptor readiness, timeouts and signals.
+`wait.ts` awaits the first ready descriptor, timer or cancellation,
+drops the other waits, then calls c-ares. Only after detachment may a
+descriptor close or return to c-ares. There is no service thread.
+`cancel()` marks and wakes current queries of this resolver. A new
+query starts unaffected. Cancellation and a normal answer each settle
+a task at most once. On release the channel ends before its callback
+context. Never call a program handler from c-ares.
 
-## Proof
+## Records and native boundary
 
-The Mojo 1.3.0 ABI probe on Linux x64 passes the same context through
-an ares_gethostbyname callback for the literal loopback address under
--O3 and -O1 with AddressSanitizer. The installed local DNS control
-checks all record families and a sparse response. Include cancellation,
-server changes, reverse lookup, family selection and a missing library.
+`channel.mojo` owns the C ABI, resolver configuration, channel and
+nonraising callbacks. The callback retains one copy of the c-ares
+answer for access after return. `native.mojo` binds these operations to
+the loop and exposes typed field readers. `answers.ts` selects the record
+classes and copies the requested fields. Keep answer order, optional
+fields, repeated text chunks, TTL and byte arrays. Use the c-ares record
+accessors for A, AAAA, CAA, CNAME, MX, NAPTR, NS, PTR, SOA, SRV, TLSA and
+TXT. Unrepresented records have no public variant. The error mapping
+uses the numeric c-ares status. Stored result order, cancellation flags,
+socket interests and signal registrations require no host calls that
+can fail. Operations that load a library, query the system or read
+external data can fail. The resolver and every callback context are
+local to their program loop.
+
+## Checks
+
+The Linux x86-64 Mojo callback test passes a context through
+`ares_gethostbyname` for a literal loopback address under -O3 and
+-O1 with AddressSanitizer. Four installed clients cover both exports,
+system lookup, order, invalid input, record values, a local DNS server
+with mixed answers, cancellation and subsequent reuse. The Node
+reference checks the server before the same case on each target.
+
+### Files of dns
+
+- `src/dns.ts`, `src/dns/promises.ts`, `src/dns/records.ts` are pinned from node-js.
+- `src/dns/platform.ts`, `src/dns/answers.ts`, `src/dns/wait.ts`
+- `src/dns/native.ts`, `src/dns/native.rules.json`, `src/dns/native.mojo`
+- `src/dns/__init__.mojo`, `src/dns/channel.mojo`

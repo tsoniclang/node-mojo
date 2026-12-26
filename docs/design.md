@@ -48,6 +48,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | querystring | Legacy query syntax | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
 | network | network | Shared TCP, UDP, TLS and HTTP transport | events, streams, system, text | `src/network` | — | `docs/design.md` | `test/network` |
 | network | net | Connections and listeners | events, network, stream, streams, string_decoder, timers | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
+| network | dns | System lookup and DNS queries | events, network, text | `src`, `src/dns` | `src/dns.ts`, `src/dns/promises.ts` | `docs/net/dns.md` | `contract/cases/dns` |
 | network | dgram | UDP packets and listeners | buffer, events, net, network | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
 | network | tls | Secure connections | events, net, network, stream, system, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
 | network | http | Requests and HTTP/1 servers | events, net, network, stream, streams, string_decoder, text, timers, tls, url | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
@@ -75,7 +76,6 @@ input order and callbacks with a prescribed C signature are listed
 below. An unused exception fails.
 
 The module pages for the remaining groups are
-[dns](net/dns.md),
 [worker_threads](host/worker_threads.md),
 [tty](io/tty.md),
 [readline](io/readline.md).
@@ -85,6 +85,10 @@ The module pages for the remaining groups are
 | File | Function | Inputs | Reason |
 | --- | --- | ---: | --- |
 | `src/child_process.ts` | `SpawnSyncResult.constructor` | 6 | The common spawn result takes all six public output fields. |
+| `src/dns/records.ts` | `NaptrRecord.constructor` | 6 | The public constructor takes the six NAPTR fields. |
+| `src/dns/records.ts` | `SoaRecord.constructor` | 7 | The public constructor takes the seven SOA fields. |
+| `src/dns/records.ts` | `AnyNaptrRecord.constructor` | 6 | The tagged NAPTR result has the same six public inputs. |
+| `src/dns/records.ts` | `AnySoaRecord.constructor` | 7 | The tagged SOA result has the same seven public inputs. |
 | `src/fs/stats.ts` | `Dirent.constructor` | 9 | The public entry takes both names and seven kind flags. |
 | `src/fs/stats.ts` | `StatFs.constructor` | 7 | The public snapshot requires seven file system counters. |
 | `src/os/values.ts` | `CpuInfo.constructor` | 7 | The public processor record requires the model, speed and five times. |
