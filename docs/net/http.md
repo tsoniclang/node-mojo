@@ -86,7 +86,9 @@ the connection through its lease. Server rejection lets the server send
 its final error response. Start handlers in registration order.
 Pass each returned handler task to the shared background dispatch operation,
 which also reports late failures. The request owns a single response reader
-registration. Releasing it cancels the reader after the current turn.
+registration. The reader fails its exchange before its task completes so
+that releasing the registration cannot cancel a pending failure callback.
+Releasing it cancels the reader after the current turn.
 Unlink each wait before releasing its last owner.
 Allocate a slot's list on first subscription or when storing its error route. A
 notification with no listeners starts no background work.

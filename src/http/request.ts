@@ -138,34 +138,40 @@ export class Request {
 }
 
 async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Exchange>>, method: string): Task<void> {
-    let wire = exchange.value.wire();
-    while (wire === null) {
-        if (exchange.value.closed.load()) return;
-        await exchange.value.changed.next();
-        wire = exchange.value.wire();
-    }
-    if (wire === null) return;
-    let decoder = new Decoder(true, method, fieldLimit);
-    while (true) {
-        const head = decoder.head();
-        if (head === null) {
-            const bytes = await wire.read(16384);
-            if (bytes === null) throw new Error("ECONNRESET: socket hang up");
-            exchange.value.idle.touch();
-            decoder.put(move(bytes));
-            continue;
+    // Report a read failure in the reader itself. Cancellation can release a
+    // completed child before a separate observer gets its next turn.
+    try {
+        let wire = exchange.value.wire();
+        while (wire === null) {
+            if (exchange.value.closed.load()) return;
+            await exchange.value.changed.next();
+            wire = exchange.value.wire();
         }
-        const request = owner.upgrade();
-        if (request === null) return;
-        if (head.status < 200 && head.status !== 101) {
-            request.value.inform(head);
-            continue;
+        if (wire === null) return;
+        let decoder = new Decoder(true, method, fieldLimit);
+        while (true) {
+            const head = decoder.head();
+            if (head === null) {
+                const bytes = await wire.read(16384);
+                if (bytes === null) throw new Error("ECONNRESET: socket hang up");
+                exchange.value.idle.touch();
+                decoder.put(move(bytes));
+                continue;
+            }
+            const request = owner.upgrade();
+            if (request === null) return;
+            if (head.status < 200 && head.status !== 101) {
+                request.value.inform(head);
+                continue;
+            }
+            const upgrade = decoder.upgraded();
+            const input = new Shared<Input>(new Input(copy(exchange), move(head), move(decoder)));
+            if (upgrade) request.value.switchProtocol(input, wire);
+            else request.value.publish(input);
+            return;
         }
-        const upgrade = decoder.upgraded();
-        const input = new Shared<Input>(new Input(copy(exchange), move(head), move(decoder)));
-        if (upgrade) request.value.switchProtocol(input, wire);
-        else request.value.publish(input);
-        return;
+    } catch (error) {
+        exchange.value.fail(error);
     }
 }
 
@@ -182,8 +188,7 @@ export class ClientRequestHandle {
             if (active !== null) active.value.timeout();
         }));
         const exchange = copy(writer.value.exchange);
-        const pending = receive(request.weak(), copy(exchange), writer.value.method);
-        this.reader = watchSource(dispatch(move(pending), move((error: Error): void => { exchange.value.fail(error); })));
+        this.reader = watchSource(receive(request.weak(), move(exchange), writer.value.method));
         this.writer = move(writer);
         this.request = move(request);
     }
