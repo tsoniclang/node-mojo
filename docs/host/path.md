@@ -30,7 +30,8 @@ The following rows describe POSIX paths.
 | `extname` | from the last `.` of the last part, unless it is the first character or the part is `..` |
 
 Reduce slash-separated components once. The prefix of the split list
-is the stack of retained names. Pop only a normal component for `..`,
+is the stack of retained names. Lend each component for comparison,
+then exchange it with a discarded slot if it moves. Pop only a normal component for `..`,
 keep unresolved parents on relative paths and join the retained slice.
 The same operation serves POSIX and Windows paths after separating
 the root. Check repeated slashes, parents above the root, Unicode
