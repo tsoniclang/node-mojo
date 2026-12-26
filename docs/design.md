@@ -133,6 +133,12 @@ error path. The loop ends outstanding registrations at program exit.
 
 The system descriptor module owns the two native `stat` layouts. Both use eighteen 64-bit words. Read device identity, inode, mode and size using the host layout. The access and modification times are adjacent pairs of words. The same module owns open flags, nonblocking mode, close-on-exec and duplication. Preserve existing status flags when enabling nonblocking mode. Reexport error codes from the shared `system/errno` table.
 
+Descriptor writes, stream readiness checks, synchronous child transfers and the
+initial worker message all use `Poll` and `poll` from the copy of
+`system/write.mojo`. That module owns the host-specific count width for
+the entire program. Each caller keeps the records until the call returns
+and handles the ready events or the system error.
+
 ## 5. Native dependencies
 
 The [operating system boundary](HLD.md#operating-systems) uses glibc
