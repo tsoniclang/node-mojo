@@ -2,7 +2,7 @@ from std.memory import ArcPointer
 from std.sys.info import CompilationTarget
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending
-from . import watch_linux, watch_darwin
+from . import inotify_linux, fsevents
 
 trait Watching(Movable, Deinitable):
     @staticmethod
@@ -22,7 +22,7 @@ trait Watching(Movable, Deinitable):
         ...
 
 
-comptime _State: Watching = watch_linux.State if CompilationTarget.is_linux() else watch_darwin.State
+comptime _State: Watching = inotify_linux.State if CompilationTarget.is_linux() else fsevents.State
 
 
 @fieldwise_init

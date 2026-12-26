@@ -206,13 +206,13 @@ def host_calls(directory: String) raises:
     comptime if CompilationTarget.is_linux():
         _ = node_system_os_linux.processors()
         _ = node_process_linux.executablePath()
-        _ = node_fs_watch_linux.start(directory, directory, True)
+        _ = node_fs_inotify_linux.start(directory, directory, True)
         _ = node_fs_transfer_linux.fileSystemNumbers(directory)
         _ = node_process_cgroup.hierarchy("", "", False)
     else:
         _ = node_system_os_darwin.processors()
         _ = node_process_darwin.executablePath()
-        _ = node_fs_watch_darwin.start(directory, directory, True)
+        _ = node_fs_fsevents.start(directory, directory, True)
         _ = node_fs_transfer_darwin.fileSystemNumbers(directory)
 
 

@@ -1,6 +1,6 @@
 # The cases of node:fs, through the native functions that fs.ts calls.
 from tsonic_native.node_mojo.fs.copy import CopyLinks, CopyPolicy
-from tsonic_native.node_mojo.fs import watch_linux
+from tsonic_native.node_mojo.fs import inotify_linux
 from check import check, section
 from std.sys.info import CompilationTarget
 from std.ffi import external_call
@@ -210,7 +210,7 @@ def trees(root: String) raises:
 def check_overflow(root: String) raises:
     comptime if CompilationTarget.is_linux():
         # The kernel reports IN_Q_OVERFLOW with wd=-1 and no cookie or filename.
-        var state = watch_linux.start(root, "", False)
+        var state = inotify_linux.start(root, "", False)
         state.cursor = 0
         state.used = 4
         state.words[0] = 0xffffffff
@@ -255,9 +255,9 @@ def check_tree(mut loop: Loop, root: String) raises:
     write(other + "/child/file", "payload")
     makeLink(other, folder + "/link")
     var source = watchOpen(folder, "watch", True)
-    var probe: Optional[watch_linux.State] = None
+    var probe: Optional[inotify_linux.State] = None
     comptime if CompilationTarget.is_linux():
-        probe = watch_linux.start(folder, "watch", True)
+        probe = inotify_linux.start(folder, "watch", True)
         check("no descent through links", len(probe.value().paths) == 2)
     check("quiet initial walk", not watchNext(source))
     renameEntry(other, folder + "/in")
@@ -292,7 +292,7 @@ def check_partial(root: String) raises:
     try:
         var source = watchOpen(root + "/watch", "watch", True)
         comptime if CompilationTarget.is_linux():
-            var probe = watch_linux.start(root + "/watch", "watch", True)
+            var probe = inotify_linux.start(root + "/watch", "watch", True)
             probe.add(root + "/absent", "absent", False)
         else:
             # The queue is already open when its root fails to register.
