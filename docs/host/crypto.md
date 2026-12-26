@@ -22,7 +22,7 @@ on Linux. Load only libcrypto and only when needed.
 
 Use the shared [provider operations](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/crypto.md)
 in `material.mojo`, `handles.mojo`, `pkey.mojo`, `functions.mojo` and
-`derivation.mojo`. Pin each from globals-mojo. The network loader
+`derivation.mojo`. Pin each from globals-mojo. The [shared system loader](https://github.com/tsoniclang/globals-mojo/blob/main/docs/design.md#openssl-loader)
 opens libcrypto. The buffer helpers convert the named encodings.
 Reject a NUL in an algorithm name before calling a C routine.
 

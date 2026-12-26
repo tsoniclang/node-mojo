@@ -26,7 +26,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | values | package | Linux target and ABI check | — | `src` | — | `docs/design.md` | `test/support` |
 | values | text | Shared bytes, C strings, encoding and UTC clock | — | `src/text` | — | `docs/design.md` | `test/native` |
 | values | intl | Lazy ICU symbol lookup | — | `src/intl` | — | `docs/design.md` | `test/native` |
-| values | system | Linux descriptor and error operations | text | `src/system` | — | `docs/design.md` | `test/native` |
+| values | system | OpenSSL loader, Linux descriptors and errors | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | assert | Assertions and failure checks | — | `src`, `src/assert` | `src/assert/strict.ts`, `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
 | values | path | Lexical path operations | system | `src`, `src/path` | `src/path/posix.ts`, `src/path/win32.ts`, `src/path.ts` | `docs/host/path.md` | `contract/cases/path` |
 | values | os | Host queries and constants | system, text | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
@@ -40,12 +40,12 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | fs | Files, watches and descriptors | buffer, path, stream, string_decoder, system, text | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | console | Lines, groups, counters and timings | — | `src/console` | — | `docs/host/console.md` | `contract/cases/console` |
-| services | crypto | OpenSSL operations | system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
+| services | crypto | OpenSSL operations | buffer, string_decoder, system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
 | services | querystring | Legacy query syntax | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
 | network | network | Shared TCP, TLS and HTTP transport | events, streams, system, text | `src/network` | — | `docs/design.md` | `test/network` |
 | network | net | Connections and listeners | events, network, stream, streams, string_decoder, timers | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
-| network | tls | Secure connections | events, net, network, stream, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
+| network | tls | Secure connections | events, net, network, stream, system, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
 | network | http | Requests and HTTP/1 servers | events, net, network, stream, streams, string_decoder, text, timers, tls, url | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
 | network | https | HTTP with TLS | crypto, events, http, net, network, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
 | tests | form | Copy from pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
@@ -203,6 +203,7 @@ compiler options and host.
 - `src/system/descriptor.mojo`
 - `src/system/errno.mojo`
 - `src/system/errors.mojo`
+- `src/system/openssl.mojo`
 - `src/system/write.mojo`
 
 ### Files of streams
@@ -227,7 +228,6 @@ compiler options and host.
 - `src/network/framing.rules.json`
 - `src/network/framing.ts`
 - `src/network/headers.ts`
-- `src/network/openssl.mojo`
 - `src/network/pool.mojo`
 - `src/network/pool.rules.json`
 - `src/network/pool.ts`

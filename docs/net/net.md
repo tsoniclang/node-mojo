@@ -35,7 +35,7 @@ addresses and both spellings of a lookup in the prefix client.
 
 Use the [shared transport](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md)
 from `src/network/`. Pin address, socket, context and tls with their
-native modules and rules, `connection.ts`, `turns.ts`, `openssl.mojo`,
+native modules and rules, `connection.ts`, `turns.ts`, `src/system/openssl.mojo`,
 `selection.mojo` and `src/streams/wait.ts`. The shared sources own
 the Linux socket, OpenSSL and resolver operations and their effects.
 
