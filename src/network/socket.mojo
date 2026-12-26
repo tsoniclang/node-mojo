@@ -488,7 +488,7 @@ def packetData(packet: NativePacket) -> List[UInt8]:
 
 
 # Darwin uses 32-bit counts, so the flags follow the control length in the same word.
-comptime _Count = Int if _linux else Int32
+comptime _Count = Scalar[DType.uint64 if _linux else DType.uint32]
 
 @fieldwise_init
 struct _Message[o: Origin](Movable):

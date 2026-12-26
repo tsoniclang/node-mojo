@@ -134,7 +134,7 @@ def numericAddress(host: String, port: UInt16, scope: UInt32) raises -> Optional
     if result < 0:
         var saved = errno()
         raise failure("inet_pton", saved)
-    endpoint.header(family, 28 if ipv6 else 16)
+    endpoint.header(family, UInt32(28 if ipv6 else 16))
     endpoint.data[2] = UInt8(port >> 8)
     endpoint.data[3] = UInt8(port & 255)
     if scope != 0:
@@ -152,7 +152,7 @@ def _hints(flags: Int32) -> Int32:
 
 
 def _resolver_error(call: StaticString, result: Int32, saved: Int32) -> Error:
-    if result == (-11 if _linux else 11):
+    if result == Int32(-11 if _linux else 11):
         return failure(call, saved)
     var code = String("EAI_", result)
     comptime if _linux:

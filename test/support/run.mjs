@@ -32,8 +32,14 @@ writeFileSync(join(modules, "__init__.mojo"), "");
 for (const file of readdirSync(runtime)) {
     if (file.endsWith(".mojo") && file !== "__init__.mojo") symlinkSync(join(runtime, file), join(modules, file));
 }
-const limits = process.env.TSONIC_MOJO_SCOPE === "inherit" ? ["timeout"] : ["systemd-run","--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0",
-    "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout"];
+function limits(seconds) {
+    if (process.platform === "darwin") {
+        const target = process.env.TSONIC_MOJO_ROOT ?? resolve(dirname(driver), "../..");
+        return [process.execPath, join(target, "test/support/darwin.mjs"), seconds, "6144"];
+    }
+    return process.env.TSONIC_MOJO_SCOPE === "inherit" ? ["timeout", seconds] : ["systemd-run","--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0",
+    "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout", seconds];
+}
 
 function run(program, inputs, options) {
     return new Promise(done => execFile(program, inputs, { maxBuffer: 16 * 1024 * 1024, ...options }, (error, output, errors) => done({ ok: error === null, output, errors: errors + (error?.code ?? "") })));
@@ -45,14 +51,15 @@ function expected(output) {
 
 async function check(name, sanitizer) {
     const binary = join(work, name + ".bin");
-    const [program, ...args] = limits;
+    const [program, ...args] = limits("300");
     const flags = sanitizer ? ["-O1", "--sanitize", sanitizer] : ["-O3"];
     const source = name === "modules" ? combined(work, root, runtime) : join(root, "test/native", name + ".mojo");
-    const built = await run(program, [...args, "300",
+    const built = await run(program, [...args,
         mojo, "build", ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), source, "-o", binary], {});
     if (!built.ok) return built.output + built.errors;
     const env = { ...process.env, NODE_MOJO_SET: "x=y é", NODE_MOJO_EMPTY: "" };
-    const { ok, output, errors } = await run(program, [...args, "45", binary, "one two", "é"], { cwd: work, env, timeout: 60000 });
+    const [command, ...inputs] = limits("45");
+    const { ok, output, errors } = await run(command, [...inputs, binary, "one two", "é"], { cwd: work, env, timeout: 60000 });
     if (!ok) return output + errors.slice(0, 4000);
     if (name === "process" && errors !== "0123456789".repeat(20000)) return "Incomplete stderr write";
     if (sanitizer && errors) return errors.slice(0, 4000);
