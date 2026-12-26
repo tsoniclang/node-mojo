@@ -28,6 +28,12 @@ accepting writes at end, finish them before signaling completion.
 Close cancels pending work. Preserve the first failing stage and close
 every other stage, including one whose construction fails partway.
 
+In `sequence-source.ts` the endpoint records premature close and discards
+any buffered item under the lock. Outside the lock it releases its pump task,
+then wakes demand and the reader. Mojo closes the task and its iterator at
+release. The shared pump also checks the close before each pull and before
+accepting the result so that an outstanding promise can end on JavaScript.
+
 ## Native endpoints
 
 `src/stream/__init__.mojo` and `src/stream.rules.json` own the program's
@@ -124,6 +130,9 @@ released active transform detaches its listener and fails completion.
 a blocked sink and an ordered writer. Drop the first end while it waits
 behind a write. The stream, the active operation and all other waiters
 must observe premature close on both a sink and a transform.
+
+The shared `stream/break.ts` checks generator cleanup after one item and
+during a pending pull. Closing must neither deliver the item nor pull again.
 
 Exercise empty chunks, busy reads, close before wake, early sequence
 exit, writes blocked on a slow sink, final flush, failed transform
