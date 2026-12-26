@@ -33,9 +33,10 @@ three pipes while blocked to avoid a full-pipe deadlock.
 
 ## Lifetime
 
-Hold a Linux pidfd from creation through final status. The loop
-waits for readable pidfd and obtains the status with waitid exactly
-once. Keep the final status independent of the input and output
+On Linux keep the pidfd from creation through final status and use
+waitid once the descriptor is readable. On macOS use waitpid after
+the private kqueue signals exit or reports that the child already exited.
+Collect the status exactly once, independently of the input and output
 streams. A signal or timeout uses the stable child identity. A
 completed launch delivers exit before close. Both touched output streams
 finish or close before the close event. An explicit kill and a timer ending on

@@ -18,7 +18,7 @@ before exit. No listener runs until registration is complete.
 
 ## Messages
 
-Use Linux Unix-domain socket pairs for the two ends of a channel.
+Use a Unix-domain socket pair for the two ends of each channel on Linux and macOS.
 A message starts with a one-byte kind and a four-byte little-endian length.
 The payload has that many UTF-8 or raw bytes. Empty text, empty bytes and null have distinct kinds.
 Copy a lent source before returning. Nonblocking operations use the
