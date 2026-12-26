@@ -359,7 +359,7 @@ compiler options and host.
 - `test/network/pressure.ts`
 - `test/network/tls.ts`
 
-### Files of native
+### Native controls
 
 Each native test builds against the selected tsonic-mojo runtime.
 On macOS the runtime's Darwin supervisor limits each command and its
@@ -380,6 +380,8 @@ The socket control in globals-mojo uses the same leak check. This detects
 unreachable allocations at exit. Scribbling freed allocations and recording
 allocation stacks help diagnose failures. These modes cannot certify the
 absence of invalid reads or writes.
+
+### Files of native
 
 - `test/native/callback.mojo`
 - `test/native/check.mojo`

@@ -33,9 +33,11 @@ for (const file of readdirSync(runtime)) {
     if (file.endsWith(".mojo") && file !== "__init__.mojo") symlinkSync(join(runtime, file), join(modules, file));
 }
 const mac = process.platform === "darwin";
+const target = process.env.TSONIC_MOJO_ROOT ?? resolve(dirname(driver), "../..");
+const { memoryCheck } = await import(join(target, "test/support/build.mjs"));
+const memory = memoryCheck();
 function limits(seconds) {
     if (mac) {
-        const target = process.env.TSONIC_MOJO_ROOT ?? resolve(dirname(driver), "../..");
         return [process.execPath, join(target, "test/support/darwin.mjs"), seconds, "6144"];
     }
     return process.env.TSONIC_MOJO_SCOPE === "inherit" ? ["timeout", seconds] : ["systemd-run","--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0",
@@ -50,24 +52,23 @@ function expected(output) {
     return [...output.matchAll(/^== (.*)$/gm)].map(([line, name]) => name === "own" ? line + "\n" : line + "\n" + readFileSync(join(cases, name + ".out"), "utf8")).join("");
 }
 
-async function check(name, sanitizer) {
-    console.log(process.platform, name, sanitizer || "optimized");
+async function check(name, mode) {
+    console.log(process.platform, name, mode.name);
     const binary = join(work, name + ".bin");
     const [program, ...args] = limits("300");
-    const flags = sanitizer ? ["-O1", "--sanitize", sanitizer] : ["-O3"];
     const source = name === "modules" ? combined(work, root, runtime) : join(root, "test/native", name + ".mojo");
     const built = await run(program, [...args,
-        mojo, "build", ...(process.platform === "darwin" ? ["-j", "2"] : []), ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), source, "-o", binary], {});
+        mojo, "build", ...(process.platform === "darwin" ? ["-j", "2"] : []), ...mode.flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), source, "-o", binary], {});
     if (!built.ok) return built.output + built.errors;
     const env = { ...process.env, NODE_MOJO_SET: "x=y é", NODE_MOJO_EMPTY: "" };
     const [command, ...inputs] = limits("45");
     const { ok, output, errors } = await run(command, [...inputs, binary, "one two", "é"], { cwd: work, env, timeout: 60000 });
     if (!ok) return output + errors.slice(0, 4000);
     if (name === "process" && errors !== "0123456789".repeat(20000)) return "Incomplete stderr write";
-    if (sanitizer && errors) return errors.slice(0, 4000);
+    if (mode !== optimized && errors) return errors.slice(0, 4000);
     const want = expected(output);
     if (output !== want || !output) return `wanted:\n${want}\nis:\n${output}`;
-    if (mac && !sanitizer && ["callback", "stream", "process", "fs", "fsremove"].includes(name)) {
+    if (memory.leaks && mode === optimized && ["callback", "stream", "process", "fs", "fsremove"].includes(name)) {
         console.log(process.platform, name, "leaks with MallocScribble and MallocStackLogging");
         const [supervisor, ...prefix] = limits("150");
         const cwd = mkdtempSync(join(work, name + "-"));
@@ -77,10 +78,12 @@ async function check(name, sanitizer) {
     return null;
 }
 
+const optimized = { name: "optimized", flags: ["-O3"] };
+const thread = { name: "thread", flags: ["-O1", "--sanitize", "thread"] };
 function builds(name) {
-    const modes = [""];
-    if (!mac && (name === "stream" || name === "callback")) modes.push("address");
-    if (name === "stream") modes.push("thread");
+    const modes = [optimized];
+    if (!memory.leaks && (name === "stream" || name === "callback")) modes.push(memory);
+    if (name === "stream") modes.push(thread);
     return modes;
 }
 
@@ -92,7 +95,7 @@ await Promise.all(Array.from({ length: 2 }, async () => {
         const errors = [];
         for (const mode of builds(name)) {
             const reason = await check(name, mode);
-            if (reason !== null) errors.push(`${mode || "-O3"}\n${reason}`);
+            if (reason !== null) errors.push(`${mode.name}\n${reason}`);
         }
         if (errors.length) failed.push(`FAIL ${name}\n${errors.join("\n")}`);
     }
