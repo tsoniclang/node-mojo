@@ -6,16 +6,16 @@ are in `contract/cases/http` of node-js.
 
 ## Messages and agents
 
-`src/http.ts` owns the public overloads. `src/http/{headers,options}.ts`
+`src/http.ts` exports request, get and createServer from `src/http/{client,server}.ts`.
 are the portable sources from node-js. The private `src/network/token.ts`
 is the shared ASCII test. Use the URL endpoint owned by globals-mojo for
 string requests. Check the selected scheme, then use the host, port and
 path of that endpoint. `src/http/tables.ts` supplies the Node method and
 status names. Look up a single status directly and build the whole
 map only for `STATUS_CODES()`. Check both against the reference. `src/http/handles.ts` owns each shared connection
-and message lifetime. `src/http/{client,server}.ts` accept requests and
-manage listening, reuse, idle limits and cancellation. An agent queues
-work by connection key and returns only a live, fully drained connection.
+and message lifetime. The listener owns accepted exchanges.
+The agent grants leases by key. Reuse requires a live connection
+with the previous message fully drained.
 The server stops accepting before reporting close. Outstanding requests
 finish or receive cancellation once.
 
@@ -25,7 +25,7 @@ and all read-ahead to the caller. Use the single [HTTP/1 parser and
 writer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/http.md).
 Do not normalize duplicate fields until the public header view asks
 for it. A response can emit information before its final headers.
-An aborted, timed-out or malformed message invalidates its connection.
+An abort, an expired request deadline or a framing error disallows reuse.
 Preserve the first cause while releasing input, output and queued work.
 
 An `Agent` is a `Copyable` handle to a mutable connection pool. Use
@@ -79,11 +79,11 @@ was aborted` before waking response waiters. Use the exchange rejection
 path without raising a second error event. Client rejection discards
 the connection through its lease. Server rejection lets the server send
 its final error response. Start handlers in registration order.
-Route each handler through the shared background dispatch operation,
-including after close. The request owns a single response reader
+Pass each returned handler task to the shared background dispatch operation,
+which also reports late failures. The request owns a single response reader
 registration. Releasing it cancels the reader after the current turn.
 Unlink each wait before releasing its last owner.
-Keep listener storage empty until a subscription needs it. A
+Allocate a slot's list on first subscription or when storing its error route. A
 notification with no listeners starts no background work.
 Use the parsed head directly for routing. Create public Headers once
 for each handler. Automatic fields belong to serialization alone.
@@ -99,7 +99,7 @@ bytes, independently of reading the response. Hold no guard across
 a wait or application call.
 
 `writeHead` commits the headers immediately and keeps their bytes until
-the first write, end, explicit flush or the end of this turn. A later
+the first write, end, explicit flush or the scheduled immediate. A later
 header change fails. Combine a head, body and terminator of up to 16 KiB
 in one write. The transport has no vectored writes. Send larger bodies
 separately without copying a fixed-length payload. A HEAD response, 204
@@ -204,8 +204,8 @@ a second request arriving when the response ends. Repeat the last
 case 10,000 times at 20 ms on one connection. Compare a 12-byte
 answer on 100 connections and a 100 MB transfer with Node on a single
 server thread, measuring time, CPU and peak resident memory.
-`test/network/measure.mjs` runs both installed and Node servers with the
-same client. `test/network/measure.ts` is the installed server.
+Run `node test/network/measure.mjs speed` for both servers with the
+same client. Use `race` for delayed requests against the installed server in `test/network/measure.ts`.
 Measure each server's user and system time separately through
 `resourceUsage()` (Linux getrusage). Sample on the same control
 connection just before and after each timed workload. Keep elapsed
@@ -217,8 +217,8 @@ On 2026-12-26 the two servers run on an AMD Ryzen 9 5900X, Linux
 7.0.0-44-generic on Ubuntu 26.04.1 x86-64. Node 26.13.1 runs the
 JavaScript server and both clients. Mojo 1.3.0 builds the installed
 Tsonic program with node-mojo 0.1.0 (`4015bfc`) and the shared
-network files of globals-mojo `637581a`. Pin the server to CPU 0
-and the client to CPU 1, separate physical cores. The short run uses
+network files of globals-mojo `637581a`. With CPUs 0 and 1 allowed,
+the runner pins each server to CPU 0. The client inherits the allowed set. The short run uses
 100 persistent connections, 10 warm-up and 500 measured requests each.
 The large run transfers one 100,000,000-byte body. A separate test of
 delayed requests runs on the same CPU set.
