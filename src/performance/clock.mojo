@@ -67,7 +67,7 @@ struct Timeline(Defaultable, Movable):
     var active: List[NativeObserver]
 
     def __init__(out self):
-        var age = 0.0
+        var age: Float64
         try:
             age = process_age() * 1000.0
         except:
