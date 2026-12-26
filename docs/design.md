@@ -358,8 +358,9 @@ compiler options and host.
 Each native test builds against the selected tsonic-mojo runtime.
 On macOS the runtime's Darwin supervisor limits each command and its
 descendants to 6 GiB and 300 seconds for a build or 45 seconds for
-a run. Each build uses two compilation threads and one of the shared
-supervisor’s two build slots. Linux uses the existing systemd scope and timeout.
+a run. Use two compilation threads per build. Follow the
+[Mac concurrency limits](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#7-limits-of-a-run)
+across all runners. Linux uses the existing systemd scope and timeout.
 
 - `test/native/callback.mojo`
 - `test/native/check.mojo`

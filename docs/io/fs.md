@@ -245,7 +245,9 @@ and `rename` for changes of name or directory membership. A file watch
 supplies the last component. A directory watch supplies the path
 relative to its root. A kernel queue overflow fails the watch explicitly.
 
-For a recursive root register each directory before reading it. Reuse
+For the native Mac event stream see [Darwin arm64](#darwin-arm64).
+
+On Linux, register each directory under a recursive root before reading it. Reuse
 the directory scan with file kinds. Never descend through a child
 symlink. The parent watch covers changes to the link. The initial walk
 registers existing directories silently. After creation or move into
@@ -259,7 +261,7 @@ and unlinkat. Their C signatures must agree with the socket file
 checks and cleanup in the same program. The combined native program
 watches and removes a temporary directory alongside those operations.
 
-All operations run on the initiating loop. Registration, the event read
+The initiating loop delivers all events. Registration, the event read
 and the readiness wait may fail. Their inputs do not cross a wait by
 borrow. Inspecting the closed flag and transferring the name are local
 and total. Closing an already closed watch does nothing. No native call

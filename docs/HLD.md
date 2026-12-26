@@ -107,27 +107,27 @@ independent of the host.
 | `system/worker.mojo` | Unix socket credentials, descriptor inheritance and parent loss through `PR_SET_PDEATHSIG` or a dispatch process source |
 | `child_process/launch.mojo`, `child_process/pump.mojo`, `child_process/system.mojo` | Native spawn actions and pipes, child status through a pidfd on Linux or a private kqueue on macOS, waiting and signals |
 | `worker_threads/frames.mojo`, `worker_threads/native.mojo` | Unix socket pairs, process number, `msghdr` and `SCM_RIGHTS` |
-| `fs/__init__.mojo`, `fs/file.mojo`, `fs/handle.mojo`, `fs/tree.mojo`, `fs/copy.mojo` | `statfs` and `dirent` layouts, `AT_*` values, clock numbers and `copy_file_range` |
-| `fs/inotify.mojo` | Nonblocking inotify descriptors, events and watch ownership |
+| `fs/__init__.mojo`, `fs/file.mojo`, `fs/handle.mojo`, `fs/tree.mojo`, `fs/copy.mojo` and `fs/transfer_{linux,darwin}.mojo` | Host file and directory layouts, flags and clocks, Linux `copy_file_range` and Darwin `fcopyfile` |
+| `fs/inotify.mojo`, `fs/watch_linux.mojo` and `fs/watch_darwin.mojo` | [File watches](io/fs.md#file-watches) use inotify on Linux. On [Darwin](io/fs.md#darwin-arm64) use kqueue for one file and FSEvents for a folder tree |
 | `stream/descriptor.mojo`, `stream/native.mojo` | Polling, file and pipe reads, socket sends and shutdown |
-| `os.ts`, `os/constants.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
-| `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
-| `process/native.mojo`, `events/registry.mojo` | Linux termios and window-size layout, raw mode, terminal ioctls and standard descriptors |
+| `os.ts`, `os/constants.ts`, `os.mojo` and `system/os_{linux,darwin}.mojo` | Identity, interfaces, processors, uptime and memory. Linux uses affinity, sysinfo and procfs. Darwin uses sysctl and Mach |
+| `process.ts`, `process/__init__.mojo`, `process/linux.mojo` and `process/darwin.mojo` | Process and thread identity and usage. Linux uses procfs and getrusage. Darwin uses proc_pid_rusage and Mach |
+| `process/native.mojo`, `events/registry.mojo` | Host termios and window-size layouts, raw mode, terminal ioctls and standard descriptors |
 | `readline/edit.mojo` | glibc or libSystem locale handles and terminal column widths |
 | `performance/clock.mojo`, `system/clock.mojo` | Native clock and process start time from globals-mojo |
 | `events/signals.mojo` | Linux eventfd or macOS EVFILT_SIGNAL, pending mask and saved dispositions. `system/signals.mojo` supplies names and numbers |
-| `process/account.mojo` | glibc user and group records and credential calls |
-| `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
+| `process/account.mojo` | Host user and group records and credential calls |
+| `process/cgroup.mojo` | Linux `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `system/openssl.mojo` | OpenSSL 3 library loading and native loader flags |
 | `crypto/native.mojo` | `getrandom` on Linux, `arc4random_buf` on macOS, OpenSSL operations |
 | `crypto/algorithms.mojo`, `crypto/derivation.mojo`, `crypto/functions.mojo`, `crypto/hash.mojo`, `crypto/signing.mojo`, `crypto/kdf.mojo`, `crypto/keys.mojo`, `crypto/material.mojo`, `crypto/pkey.mojo`, `crypto/transform.mojo` | Symbol calls into the loaded OpenSSL libraries |
-| `network/address.mojo`, `network/socket.mojo`, `network/context.mojo`, `network/selection.mojo`, `network/tls.mojo`, `tls/peer.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 |
+| `network/address.mojo`, `network/socket.mojo`, `network/context.mojo`, `network/selection.mojo`, `network/tls.mojo`, `tls/peer.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), host resolver and socket ABI, OpenSSL 3 |
 | `dns/channel.mojo`, `dns/native.mojo` | c-ares from `system/libraries.mojo`, resolver events and numeric network address conversion |
-| `http2/engine.mojo`, `http2/frames.mojo` | `libnghttp2.so.14` and its native callbacks |
+| `http2/engine.mojo`, `http2/frames.mojo` | nghttp2 from `system/libraries.mojo` and its native callbacks |
 | `streams/brotli.mojo`, `streams/compression.mojo`, `zlib/brotli.mojo`, `zlib/zstd.mojo` | Host names from `system/libraries.mojo` and loading for Brotli, zlib and Zstandard |
 | `text/cstring.mojo` | Length and conversion of borrowed C strings |
-| `text/clock.mojo` | glibc calendar layout, `gmtime_r` and the real-time clock |
-| `system/errno.mojo` | `std.ffi` thread error, shared system error names and `strerror` |
+| `text/clock.mojo` | Host calendar layout, `gmtime_r` and the real-time clock |
+| `system/errno.mojo` and `system/libraries.mojo` | The [shared platform tables](https://github.com/tsoniclang/globals-mojo/blob/main/docs/design.md#4-shared-platform-operations) supply error numbers and library names for both packages |
 | `system/write.mojo` and `intl/icu.mojo` | [Shared native bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/design.md#5-native-files) for protected writes and ICU loading |
 
 ## 4. Directories
