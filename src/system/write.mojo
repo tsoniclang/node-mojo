@@ -6,6 +6,8 @@ from .errno import EAGAIN, EINTR, EIO, errno
 from .linux import write_once as _linux_write
 from .macos import write_once as _mac_write
 
+comptime MSG_NOSIGNAL = Int32(0x4000 if CompilationTarget.is_linux() else 0x80000)
+
 
 @fieldwise_init
 struct _PollRequest(TrivialRegisterPassable):

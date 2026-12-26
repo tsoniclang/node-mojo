@@ -4,6 +4,7 @@ from std.sys.info import CompilationTarget
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending
 from .address import Endpoint, INET, INET6, UNIX, NativeAddress, addressScope
+from ..system.write import MSG_NOSIGNAL
 from ..system.errno import (
     EAFNOSUPPORT, EAGAIN, ECONNABORTED, ECONNRESET, EINPROGRESS, EINTR, EINVAL, EIO,
     ENOTCONN, EPROTO, errno, failure
@@ -11,7 +12,6 @@ from ..system.errno import (
 
 comptime _linux = CompilationTarget.is_linux()
 comptime _FLAGS = Int32(0o2000000 | 0o4000) if _linux else Int32(0)  # SOCK_CLOEXEC | SOCK_NONBLOCK
-comptime _NOSIGNAL = Int32(0x4000 if _linux else 0x80000)
 comptime _PEEK = Int32(0x42 if _linux else 0x82)
 comptime _TRUNC = Int32(32 if _linux else 16)
 comptime _HERE = Int32(-100 if _linux else -2)
@@ -354,7 +354,7 @@ def socketWrite(sock: NativeSocket, bytes: Span[UInt8, _], offset: UInt32) raise
     if not rest:
         return 0
     while True:
-        var result = external_call["send", Int](fd, rest.unsafe_ptr(), len(rest), _NOSIGNAL)
+        var result = external_call["send", Int](fd, rest.unsafe_ptr(), len(rest), MSG_NOSIGNAL)
         if result > 0:
             return UInt32(result)
         if result == 0:
@@ -546,7 +546,7 @@ def _send(sock: NativeSocket, bytes: Span[UInt8, _], destination: Optional[Nativ
         message.name = Int(destination.value().state[].data.unsafe_ptr())
         message.length = Int(destination.value().state[].length)
     while True:
-        var count = external_call["sendmsg", Int](fd, Pointer(to=message), _NOSIGNAL)
+        var count = external_call["sendmsg", Int](fd, Pointer(to=message), MSG_NOSIGNAL)
         if count == len(bytes):
             return True
         if count >= 0:
