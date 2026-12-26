@@ -103,19 +103,23 @@ for an error without another receiver goes through this same runtime
 path. Keep the response of an HTTP request handler and ordinary
 failures observed by a caller with their existing receiver.
 
-`src/events/signals.mojo` owns one Linux nonblocking close-on-exec pipe.
+`src/events/signals.mojo` owns one Linux nonblocking close-on-exec eventfd.
 Only the program loop starts and consumes it. Linux x86-64 uses the
 glibc sigaction fields and offsets. Mojo 1.3 has no mutable module
 variables. One private assembly expression in this module supplies
-the address of the process-wide word `tsonic_node_signal`. Read and
-write the descriptor atomically. Publish it before installing the
-first handler and keep both ends until process exit because a handler
+the address of the 16-byte, eight-byte aligned `tsonic_node_signal`.
+Its two atomic words hold the descriptor and pending signal mask.
+Publish the descriptor before installing the first handler and keep
+it until process exit because a handler
 on another thread may still be writing after disposition restoration.
 An arm64 port needs its own address instruction and checked ABI layout. The first subscription
 saves the old disposition and installs the handler with SA_RESTART.
-The handler saves errno, writes a signal number and restores errno.
-The reader dispatches in arrival order. Only repetitions may coalesce
-when the pipe fills. On final detach restore the saved disposition,
+The handler saves errno, sets the bit at signal number minus one,
+writes one to the eventfd and restores errno. A full counter already
+has a wake pending. The loop reads the counter before exchanging the
+mask with zero so a concurrent arrival cannot go missing. It delivers
+one notification per set bit, in increasing signal number. On final
+detach restore the saved disposition,
 retaining the program's protection against SIGPIPE. Never run the
 callbacks in a signal context. Report installation and reading errors
 with their saved system code. A child receives default dispositions

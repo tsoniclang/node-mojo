@@ -186,7 +186,10 @@ A resize listens to SIGWINCH only for a terminal and compares the
 new dimensions with the last reported pair. Closing an output wrapper
 leaves the signal disposition and process streams alone. Each signal
 subscription restores the old disposition on final removal. Report
-unavailable signals and system errors at registration. Test listeners
+unavailable signals and system errors at registration. JavaScript follows
+Node. Mojo coalesces repeated signals in a pending mask and dispatches
+different signals in increasing number within each batch. Applications
+must not count signals or rely on cross-signal arrival order. Test listeners
 added and removed during delivery, repeated removal, self-removal
 and release of captured owners.
 
