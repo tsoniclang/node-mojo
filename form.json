@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "74d6bd6f1e70d65e68e88d9fdeb95ca8cf3fa1f2",
+    "commit": "ad4a2598e6cf6adefc77f66f6b35a1f19d3390cd",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -9,6 +9,8 @@
       "src/crypto.ts",
       "src/crypto/state.rules.json",
       "src/crypto/state.ts",
+      "src/dgram.ts",
+      "src/dgram/state.ts",
       "src/events.ts",
       "src/events/wake.rules.json",
       "src/events/wake.ts",
@@ -61,7 +63,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "8b510309e4b37d447da5e6b2f9b31893a046b828",
+    "commit": "a6203ffbed4142250f4372494b7280e0827adda8",
     "files": [
       "src/crypto/derivation.mojo",
       "src/crypto/functions.mojo",

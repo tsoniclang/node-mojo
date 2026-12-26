@@ -21,8 +21,8 @@ declare function socketConnected(sock: NativeSocket): void;
 export declare function socketDisconnect(sock: NativeSocket): void;
 export declare function socketEnd(sock: NativeSocket, closing: boolean): void;
 export declare function socketDelay(milliseconds: uint32): Task<void>;
-declare function socketReadable(sock: NativeSocket): Task<void>;
-declare function socketWritable(sock: NativeSocket): Task<void>;
+export declare function socketReadable(sock: NativeSocket): Task<void>;
+export declare function socketWritable(sock: NativeSocket): Task<void>;
 declare function socketRead(sock: NativeSocket, count: uint32, closing: boolean): uint8[] | null;
 declare function socketWrite(sock: NativeSocket, bytes: Slice<uint8>, offset: uint32): uint32;
 export declare function socketReuse(sock: NativeSocket, reusePort: boolean): void;
@@ -30,6 +30,8 @@ export declare function socketOnlyV6(sock: NativeSocket, enabled: boolean): void
 export declare function socketNoDelay(sock: NativeSocket, enabled: boolean): void;
 export declare function socketKeepAlive(sock: NativeSocket, enabled: boolean, milliseconds: uint32): void;
 export declare function socketReset(sock: NativeSocket): void;
+export declare function socketSetBuffer(sock: NativeSocket, send: boolean, size: uint32): void;
+export declare function socketGetBuffer(sock: NativeSocket, send: boolean): uint32;
 export declare function socketTTL(sock: NativeSocket, ttl: uint32, multicast: boolean): void;
 export declare function socketFlag(sock: NativeSocket, broadcast: boolean, enabled: boolean): void;
 export declare function socketMembership(
@@ -38,8 +40,8 @@ export declare function socketMembership(
 
 export declare function packetAddress(packet: NativePacket): NativeAddress;
 export declare function packetData(packet: NativePacket): uint8[];
-declare function socketReceive(sock: NativeSocket): NativePacket | null;
-declare function socketSend(sock: NativeSocket, bytes: Slice<uint8>, destination: owned<NativeAddress | null>): boolean;
+export declare function socketReceive(sock: NativeSocket): NativePacket | null;
+export declare function socketSend(sock: NativeSocket, bytes: Slice<uint8>, destination: owned<NativeAddress | null>): boolean;
 
 export async function connectTo(sock: NativeSocket, address: NativeAddress): Task<void> {
     if (!socketStart(sock, address)) {
@@ -91,18 +93,4 @@ export async function writeTo(sock: NativeSocket, bytes: owned<uint8[]>): Task<v
         offset = writeNow(sock, bytes, offset);
         if (offset < bytes.count) await socketWritable(sock);
     }
-}
-
-export async function receiveFrom(sock: NativeSocket): Task<NativePacket> {
-    while (true) {
-        const packet = socketReceive(sock);
-        if (packet !== null) return packet;
-        await socketReadable(sock);
-    }
-}
-
-export async function sendTo(
-    sock: NativeSocket, bytes: owned<uint8[]>, destination: NativeAddress | null
-): Task<void> {
-    while (!socketSend(sock, bytes, destination)) await socketWritable(sock);
 }

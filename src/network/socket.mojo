@@ -340,6 +340,21 @@ def socketReset(sock: NativeSocket) raises:
     _set(sock, 1, 13, linger.unsafe_ptr(), 8)
 
 
+def socketSetBuffer(sock: NativeSocket, send: Bool, size: UInt32) raises:
+    _number(sock, 1, Int32(7 if send else 8), Int32(size))
+
+
+def socketGetBuffer(sock: NativeSocket, send: Bool) raises -> UInt32:
+    var size = UInt32(0)
+    var length = UInt32(4)
+    if external_call["getsockopt", Int32](
+        sock.descriptor(), Int32(1), Int32(7 if send else 8), Pointer(to=size), Pointer(to=length)
+    ) != 0:
+        var saved = errno()
+        raise failure("getsockopt", saved)
+    return size
+
+
 def socketTTL(sock: NativeSocket, ttl: UInt32, multicast: Bool) raises:
     if sock.state[].family == INET6:
         _number(sock, 41, Int32(18 if multicast else 16), Int32(ttl))
@@ -431,15 +446,18 @@ def _receive(fd: Int32, mut bytes: List[UInt8], mut sender: Endpoint) raises -> 
             raise failure("recvmsg", saved)
 
 
-def socketReceive(sock: NativeSocket) raises -> Optional[NativePacket]:
+def socketReceive(mut buffer: StreamBuffer, sock: NativeSocket) raises -> Optional[NativePacket]:
     var fd = sock.descriptor()
     var sender = Endpoint()
-    var bytes = List[UInt8](capacity=65536)
-    bytes.resize(unsafe_uninit_length=65536)
-    var count = _receive(fd, bytes, sender)
+    if buffer.data.capacity() < 65536:
+        buffer.data = List[UInt8](capacity=65536)
+    buffer.data.resize(unsafe_uninit_length=65536)
+    var count = _receive(fd, buffer.data, sender)
     if count < 0:
         return None
-    var item = _Packet(NativeAddress(ArcPointer(sender^)), received(bytes, count))
+    var bytes = List[UInt8](capacity=count)
+    bytes.extend(Span(buffer.data)[:count])
+    var item = _Packet(NativeAddress(ArcPointer(sender^)), bytes^)
     return NativePacket(ArcPointer(item^))
 
 
