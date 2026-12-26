@@ -22,7 +22,7 @@ value classes are copied from `os/values.ts`. Read the fixed variable names with
 | `getPriority`, `setPriority` | use the current process for an omitted pid. Check −20 through 19 before setting. Distinguish a successful value of −1 from an errno. |
 | `cpus` | read CPU model, frequency and per-processor ticks. Read the whole MHz digits as uint32, and convert ticks to milliseconds using the platform tick rate. An unknown speed is zero. Read irq alone, excluding softirq. |
 | `userInfo` | read the password record for the current id and copy out the public fields |
-| `networkInterfaces` | getifaddrs, sorted by name with addresses in platform order. Require both IFF_UP and IFF_RUNNING on link and IP entries. Format six MAC bytes, filling missing bytes with zero. Copy the address fields before freeing the list. |
+| `networkInterfaces` | getifaddrs, sorted by name using `src/text/order.ts`, with addresses in platform order. Require both IFF_UP and IFF_RUNNING on link and IP entries. Format six MAC bytes, filling missing bytes with zero. Copy the address fields before freeing the list. |
 | `constants` | build fresh maps in `os/constants.ts` from the Node signal, errno and priority names and numbers for Linux x64 and arm64. Both use the same values. |
 
 `networkSnapshot` reads link addresses and IP entries in two passes

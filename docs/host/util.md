@@ -15,7 +15,9 @@ without consulting the process unless the public default asks for it.
 `src/util/env.ts` parses environment text directly into a fresh map.
 Skip comments and empty lines, accept optional export, trim unquoted
 values, keep quoted content across lines, expand backslash-n in double
-quotes only and apply later keys last. Never mutate the host.
+quotes only and apply later keys last. Never mutate the host. Order the keys with the same
+text comparison as the interface names in `node:os`, through
+`src/text/order.ts`.
 `src/util/terminal.ts` owns the terminal style names and matching open
 and close sequences. Wrap named styles in order, closing in reverse,
 regardless of the destination. A bad style gives ERR_INVALID_ARG_VALUE.
@@ -32,13 +34,16 @@ UTF-8 byte counts. Write only complete characters to the caller’s span.
 
 For the other labels accepted by Node, `src/util/labels.ts` maps
 [Encoding Standard labels](https://encoding.spec.whatwg.org/encodings.json)
-to the names that Node reports. The user-defined mapping adds a constant
-offset above ASCII. ISO-8859-16 uses its own table for bytes from 160.
-The installed ICU library lacks both of these converters. The other
-labels use ICU through `src/util/decoder.ts` and its Mojo companion. A converter lives with its native handle,
+to the names that Node reports. The host ICU converter decides
+the mapping of each older encoding. The decoder borrows the
+ICU service of its thread and owns the converter in `src/util/decoder.ts`
+and its Mojo companion. A converter lives with its native handle,
 preserves partial input between calls and resets after a flush or
 error. Reading the canonical label never starts a second converter.
-Unsupported labels fail at construction. Never retain a caller’s span.
+Unsupported labels fail at construction. This includes ISO-8859-16 and
+x-user-defined on Mojo. A malformed sequence emits U+FFFD, or fails in
+fatal mode. On failure discard any unfinished input before the next call.
+Never retain a caller’s span.
 
 ## Inspection
 
