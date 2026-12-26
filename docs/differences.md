@@ -12,6 +12,7 @@ numbers and the wire formats of protocols still apply.
 | TLS protocol range | Only TLS 1.2 and TLS 1.3 can be negotiated. Earlier bounds are accepted in a context. | The negotiated version depends on Node and its OpenSSL configuration. |
 | TLS ticket keys | Opaque bytes of the length reported by OpenSSL. | Node supplies 48 opaque bytes. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
+| Recursive file watches | Watch each directory before scanning its children. Report a move into the tree and the names discovered beneath it. Watch changes to a symlink without following it outside the tree. | Node can also report a change at a link when its target changes. Both platforms can combine or repeat events, including during traversal of nested folders. Applications must not rely on the event count. |
 | File sizes, lengths and positions | Nonnegative int64, also above 2⁵³. The filesystem can refuse a value. | A Node Number must remain an exact integer. |
 | Permission modes | Pass uint32 to the Linux mode_t operation. | Node accepts a signed 32-bit range. |
 | Process and system queries | Integer counts, microseconds and bytes go directly through their declared integer types. Measurements with fractional units use floats. | Some native records contain Numbers. |

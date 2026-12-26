@@ -152,6 +152,12 @@ listener. In transport delivery, lend the whole error to `uncaught`.
 The native call retains no loan and forwards the original location and
 prior handler decision. It can call user code and propagate its failure.
 
+A watch closes its listener lists as a unit. Remove the current entries
+under the list lock, then mark them detached and release them outside
+the lock. A listener already running holds its own snapshot reference
+until it returns. A failing source without a listener forwards the
+original failure through the same `uncaught` operation.
+
 The same program registry owns the saved terminal settings. Its terminal
 operations use Linux termios, with no callback or suspension while a
 setting is borrowed. Inspecting the saved mode cannot fail. A change

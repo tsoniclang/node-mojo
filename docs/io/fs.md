@@ -196,14 +196,49 @@ end or error. With autoClose false an explicit close or the last
 owner releases it. Verify cancellation while opening, a waiting write
 to an absent parent, and explicit close after failure in the shared
 stream client.
-`src/fs/watch.ts` and `src/fs/watch-handles.ts` own watch options and
-delivery. `src/fs/watch.mojo` with `src/fs/watch.rules.json` uses
-inotify with close-on-exec and nonblocking mode on Linux. Decode
-a full event before calling back. Reject queue overflow. End outstanding
-waits and remove the watch before closing the descriptor. Early
-iterator exit follows the same path. Keep mutable watch state on one
-loop. Registration and event reads can fail. Inspecting a closed flag
-does not use the kernel and cannot fail.
+
+### File watches
+
+`src/fs/watcher.ts` is the same public wrapper as in node-js. The
+wrapper and the change, error and close adapters in `src/fs/watch.ts`
+use the existing `EventSubscription` and listener lists. The handle
+in `src/fs/watch-handles.ts` owns one listener group, a single pending
+receive task and one watch. The task borrows the handle through a weak
+reference between calls. Dropping a handle closes it. Closing stops a
+waiting read and all future callbacks, even later listeners in the
+current snapshot. A failed read reaches the error listeners before
+close. In their absence it reaches the program's uncaught hook. The
+promises iterator opens the same source on first use, reads on demand
+and closes in `finally`. The persistent setting does not extend main.
+
+`src/fs/inotify.mojo` and the declarations and rules beside it implement
+the Linux-only watch. Allocate one close-on-exec nonblocking inotify
+descriptor, a map from watch number to relative path and one buffer
+for complete kernel records. Wait only after EAGAIN and interrupt the
+loop's outstanding wait before closing the descriptor once. Linux drops
+all its watches on close. Neither callbacks nor iteration use another
+event queue. Each record reports `change` for data or attribute changes
+and `rename` for changes of name or directory membership. A file watch
+supplies the last component. A directory watch supplies the path
+relative to its root. A kernel queue overflow fails the watch explicitly.
+
+For a recursive root register each directory before reading it. Reuse
+the directory scan with file kinds. Never descend through a child
+symlink. The parent watch covers changes to the link. The initial walk
+registers existing directories silently. After creation or move into
+the tree the walk also reports each discovered name once. Retain its
+traversal cursor across calls. A removed or moved-out directory releases
+its subtree with `inotify_rm_watch`. A failed registration such as ENOSPC
+aborts the whole watch and closes the descriptor even partway through
+a tree. Do not rely on a particular number of notifications.
+
+All operations run on the initiating loop. Registration, the event read
+and the readiness wait may fail. Their inputs do not cross a wait by
+borrow. Inspecting the closed flag and transferring the name are local
+and total. Closing an already closed watch does nothing. No native call
+invokes a listener. The callback task yields after 32 records. Check
+recursive delivery on existing and moved directories, immediate close
+inside a listener, early iterator return, overflow and partial failure.
 
 Use `src/system/descriptor.mojo` for open flags, metadata, descriptor
 lifetime primitives, direct and positioned transfers and whole reads.
@@ -234,5 +269,11 @@ root. Group the copy options into one typed record for both forms.
 - `src/fs/streams.ts`
 - `src/fs/tree.mojo`
 - `src/fs/walk.ts`
+- `src/fs/inotify.mojo`
+- `src/fs/inotify.rules.json`
+- `src/fs/inotify.ts`
+- `src/fs/watch-handles.ts`
+- `src/fs/watch.ts`
+- `src/fs/watcher.ts`
 - `src/fs.rules.json`
 - `src/fs.ts`
