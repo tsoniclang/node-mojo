@@ -50,6 +50,9 @@ the Linux socket, OpenSSL and resolver operations and their effects.
 - `src/net/socket.ts` owns the connection, its byte directions,
   single-reader check, pause, decoder, timeout and completion. The
   wrapper retains the endpoint's listeners across a reconnect.
+  The wire retains its first failure before calling error listeners.
+  A late `finished()` waiter gets that failure. Closing before both
+  directions finish without an earlier failure gives a premature close.
   A new connection gets a fresh state. Outstanding operations stay
   with the old connection, including cancellation and close errors.
   Count output when queued and input when received. Each wire uses

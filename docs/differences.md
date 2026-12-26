@@ -10,6 +10,7 @@ numbers and the wire formats of protocols still apply.
 | Performance marks | `js:performance` and `node:perf_hooks` keep separate marks and observers. Each clock uses the process start time from `/proc/self/stat` when available and the first use otherwise. | The two libraries use the same host timeline. |
 | `eventLoopUtilization()` | The first call starts measurement and returns zeroes. | Node starts measuring when its event loop starts. |
 | `node:util` legacy text encodings | Uses the host ICU mapping. ISO-8859-16 and x-user-defined fail at construction with `ERR_ENCODING_NOT_SUPPORTED`. | Node 26 accepts both labels. |
+| HTTP/2 stream completion | The protocol state records a half-close separately. | Node can report the same completion for a half-close and a fully closed stream. |
 | HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field in a request or response under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |
 | TLS protocol range | Only TLS 1.2 and TLS 1.3 can be negotiated. Earlier bounds are accepted in a context. | The negotiated version depends on Node and its OpenSSL configuration. |
 | TLS ticket keys | Opaque bytes of the length reported by OpenSSL. | Node supplies 48 opaque bytes. |

@@ -39,6 +39,7 @@ export class Wire {
     readonly destroyed: Atomic<boolean>;
     readonly online: Atomic<boolean>;
     readonly changed: Waiters;
+    readonly failure: Mutex<string | null>;
     readonly decoder: Mutex<StringDecoder>;
     readonly timer: Mutex<Timeout | null>;
     readonly delay: Atomic<uint32>;
@@ -58,6 +59,7 @@ export class Wire {
         this.destroyed = new Atomic<boolean>(false);
         this.online = new Atomic<boolean>(accepted !== null);
         this.changed = new Waiters();
+        this.failure = new Mutex<string | null>(null);
         this.decoder = new Mutex<StringDecoder>(new StringDecoder());
         this.timer = new Mutex<Timeout | null>(null);
         this.delay = new Atomic<uint32>(0);
@@ -151,6 +153,10 @@ export class Endpoint {
 function fail(owner: Weak<Endpoint>, wire: Shared<Wire>, error: Error): void {
     const endpoint = owner.upgrade();
     if (endpoint === null) return;
+    if (!wire.value.destroyed.load()) {
+        using guard = wire.value.failure.lock();
+        if (guard.value === null) guard.value = copy(error.message);
+    }
     try { emitError(endpoint.value.errors, error); }
     finally { endpoint.value.finish(wire, true); }
 }
@@ -313,6 +319,8 @@ async function send(
 
 async function complete(wire: owned<Shared<Wire>>): Task<void> {
     while (!wire.value.destroyed.load()) await wire.value.changed.next();
+    using guard = wire.value.failure.lock();
+    if (guard.value !== null) throw new Error(copy(guard.value));
     if (!wire.value.eof.load() || !wire.value.sent.load()) throw new Error(prematureCloseMessage());
 }
 
