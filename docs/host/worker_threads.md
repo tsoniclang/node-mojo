@@ -19,8 +19,8 @@ before exit. No listener runs until registration is complete.
 ## Messages
 
 Use Linux Unix-domain socket pairs for the two ends of a channel.
-A message contains a kind, a bounded length and exactly that many
-UTF-8 or raw bytes. Preserve empty text separately from empty bytes.
+A message starts with a one-byte kind and a four-byte little-endian length.
+The payload has that many UTF-8 or raw bytes. Empty text, empty bytes and null have distinct kinds.
 Copy a lent source before returning. Nonblocking operations use the
 shared descriptor waits. A transferred port moves its descriptor with
 SCM_RIGHTS. Mark the sender closed only after transfer is accepted.
@@ -29,8 +29,8 @@ an incomplete frame, a closed receiver or a failed conversion.
 
 Queue delivery until start where required. Subscription changes affect
 future calls, including nested dispatch. A final close detaches every
-remaining registration and prevents later delivery. Broadcast sends
-each other live endpoint of the same name a separate owned value.
+remaining registration and prevents later delivery. A broadcast sends
+a separate owned value to each started receiver of the same name except the sender.
 Closing one receiver leaves other receivers and names independent.
 
 ## Native rules and proof
@@ -38,7 +38,7 @@ Closing one receiver leaves other receivers and names independent.
 The worker can change only its own configured state. Reject changes of
 program credentials and termination through process APIs from a worker.
 Standard streams of a worker use the same lifetime rules as those of
-a child. Identity and flag reads are total. Launch, transfer, runtime
+a child. Stored identity and flag reads are total. Launch, transfer, runtime
 communication and termination report their own errors. All aliases
 belong to one loop. Cross-boundary values are owned, with no reference
 to the caller's stack. An asynchronous main waits for the last message.
@@ -62,8 +62,8 @@ launch. The parent passes its PID and the channel number in two private
 environment entries. On first use, compare the declared parent with
 getppid and the Unix socket credentials. A grandchild of the original
 parent cannot become its worker through inherited strings. Restore
-CLOEXEC, set Linux PR_SET_PDEATHSIG to SIGKILL, compare getppid again
-and remove the two entries. End immediately on loss of the verified
+Set Linux PR_SET_PDEATHSIG to SIGKILL, compare getppid again,
+restore CLOEXEC and remove the two entries. End immediately on loss of the verified
 parent. The parent's existing exit hook terminates live workers.
 Until a worker first uses the module, killing its parent from outside
 can leave that worker running. The parent always obtains the exit from
@@ -101,9 +101,9 @@ history of broadcasts.
 `worker_threads/worker.ts` owns launch, stream selection, initial data,
 online and exit delivery. Use the child launch object and a single
 file action for the child channel. The parent first sends worker data,
-with a distinct tag for null. The child's first use receives it before
-dispatching messages. It is available to subsequent reads by value.
-Nonblocking operations either make progress or yield to the loop.
+with a distinct tag for null. The first parentPort or workerData access receives it
+before dispatching messages. Subsequent reads return the data by value.
+Startup polls synchronously for that frame. Later transfers yield to the loop on backpressure.
 A port reader and a process monitor use the source watcher. A pending
 write uses background dispatch. A reset at the start of a frame is EOF.
 Within the frame it signals an incomplete message. EPIPE and ECONNRESET
@@ -128,7 +128,7 @@ exit, a child that never reads its input and a send after peer close.
 Answer 100 successive messages in order from a worker and a channel
 whose peer has closed. Include a post before the receiving port starts.
 Check both final counts at exit or close over 200 runs.
-Check V8 options separately in `test/platform/worker-limits.ts`.
+`test/platform/worker-limits.ts` checks isolate limits, inheritance and parent loss.
 Check the frame and transfer boundary in `test/native/frames.mojo`.
 
 ### Worker input
