@@ -18,13 +18,21 @@ at a time and drains frame events in order. One writer takes output
 until the engine has none. Register its wait before draining final
 events so a submission during a close listener also wakes the writer.
 Input, a submission or released receive credit can resume the task. This lets a reader advance a flow-controlled
-write without a second write to the socket. `driver.ts` owns both
-tasks, protocol failure, graceful GOAWAY and cancellation. A client
+write without a second write to the socket. `driver.ts` gives both tasks
+to `watchSource` of `events/transport`. The source controls their lifetime.
+Closing the socket and waking the writer ends both loops. The driver owns
+protocol failure, graceful GOAWAY and cancellation. A client
 waiting for the first peer settings closes its socket if the task is
 released. A server exposes the session before its first settings.
 Errors from synchronous and asynchronous handlers take the same path
-through the server error listeners. Keep observing each started task
-through settlement, even after closing the listener.
+through the server error listeners. `delivery.ts` passes each handler task
+and its failure action to `dispatch` of `events/transport` as a background
+call. It runs through settlement, even after closing the listener.
+
+`test/platform/http2.ts` checks that releasing an unfinished connection
+closes its TCP socket before any peer settings arrive. It also releases
+a response wait and a server close wait while retaining another wait
+on each source. Only the remaining waits may observe completion.
 
 `session.ts` owns settings snapshots, ping acknowledgement and outgoing
 requests. `channel.ts` adapts a stream to the existing read, completion
