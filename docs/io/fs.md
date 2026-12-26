@@ -148,6 +148,13 @@ directory prefix, descend only as far as the pattern needs, skip excluded
 directories and apply `matchesGlob` to names within the root. No directory
 stays open across a yield.
 
+`fs/options.ts` supplies the common checked copy settings. In
+`fs/copy.ts` the two symlink choices form a `CopyLinks` value within
+an owned `CopyPolicy`. Its constructors store booleans only. They cannot
+fail, retain loans or enter user code and work on any thread. The same
+policy runs in the caller for `cpSync` and moves into one worker job for
+`cp`. Check options inside the task before scheduling the job.
+
 `fs/copy.mojo` performs the same recursive system operations for `cpSync`
 and the pool job of `cp`. Read file identity before overwriting. Reject
 identical files and destinations below the source. Resolve the nearest
@@ -211,6 +218,8 @@ root. Group the copy options into one typed record for both forms.
 
 - `src/fs/__init__.mojo`
 - `src/fs/copy.mojo`
+- `src/fs/copy.rules.json`
+- `src/fs/copy.ts`
 - `src/fs/file.mojo`
 - `src/fs/from-native.ts`
 - `src/fs/handle.mojo`
