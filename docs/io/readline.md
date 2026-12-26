@@ -36,6 +36,9 @@ the pending display text and the time of the last carriage return.
 A read transfers a completed byte list to the decoder or supplies null
 at EOF. The existing event delivery owner observes pending prompt
 writes. Let them finish on close while reporting unrelated errors.
+For terminal input keep the scalars before and after the cursor in two
+stacks. Use the system character widths in the thread-local C.UTF-8 locale
+for display columns. Restore the prior locale before returning.
 Store escape sequences between reads. Discard incomplete escape sequences
 at EOF. History navigation preserves the unfinished input.
 Use the existing timer queue for deferred answers and the events
