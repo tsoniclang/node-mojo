@@ -98,7 +98,7 @@ SOL_SOCKET and ancillary layout for exactly one SCM_RIGHTS descriptor.
 `worker_threads/descriptor.mojo` owns an attached descriptor until transfer. Never reuse a descriptor number in a
 delayed callback. A transfer keeps the actual descriptor until a byte
 of its header is sent. On Linux receive with MSG_CMSG_CLOEXEC
-and send with MSG_NOSIGNAL. On macOS use SO_NOSIGPIPE, mark both ends
+and send with MSG_NOSIGNAL. On macOS use the native MSG_NOSIGNAL value, mark both ends
 nonblocking and close-on-exec and set FD_CLOEXEC on each received
 descriptor before publication. Reject truncated and multiple transfers,
 closing every delivered descriptor on failure. Read only the
