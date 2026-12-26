@@ -7,7 +7,7 @@
 | `tmpdir` | `os.ts` | the first of `TMPDIR`, `TMP`, `TEMP` that is not empty, else `/tmp`; a trailing `/` is removed unless it is the whole text |
 | `homedir` | `os.ts`, `os.mojo` | `HOME` if it is set, else the entry of the user in the password database (`std.pwd.getpwuid`) |
 | `arch` | `os.mojo` | `x64` on the supported target |
-| `availableParallelism` | `os.mojo` | the number of processors in `sched_getaffinity`, else `sysconf(_SC_NPROCESSORS_ONLN)` |
+| `availableParallelism` | `os.mojo` | Count the processors in `sched_getaffinity`. Fall back to `sysconf(_SC_NPROCESSORS_ONLN)` and then one. |
 | `hostname` | `os.mojo` | `gethostname` |
 
 `os.ts` checks inputs and converts snapshots from `os.mojo`. The portable
@@ -23,7 +23,7 @@ value classes are copied from `os/values.ts`. Read the fixed variable names with
 | `cpus` | read CPU model, frequency and per-processor ticks. Read the whole MHz digits as uint32, and convert ticks to milliseconds using the platform tick rate. An unknown speed is zero. Read irq alone, excluding softirq. |
 | `userInfo` | read the password record for the current id and copy out the public fields |
 | `networkInterfaces` | getifaddrs, sorted by name using `src/text/order.ts`, with addresses in platform order. Require both IFF_UP and IFF_RUNNING on link and IP entries. Format six MAC bytes, filling missing bytes with zero. Copy the address fields before freeing the list. |
-| `constants` | build fresh maps in `os/constants.ts` from the Node signal, errno and priority names and numbers for Linux x64 and arm64. Both use the same values. |
+| `constants` | Build fresh maps in `os/constants.ts` from the Node signal, errno and priority names and numbers for Linux x64. |
 
 `networkSnapshot` reads link addresses and IP entries in two passes
 over one platform list. Publish the names and one owned `NetworkRow`
@@ -41,9 +41,9 @@ field or missing meminfo file permits the fallback. Propagate other errors.
 
 ## Rules
 
-`os.rules.json` covers the native queries. The architecture query uses
-the compilation target. `processors` falls back from affinity to online
-processors and finally one, so both operations are total. The boot time query uses a valid clock id and local timespec, so it is total on Linux. Their inputs
+`os.rules.json` covers the native queries. The architecture query returns
+the fixed name `x64`. It and `processors` always return a value.
+The boot time query uses a valid clock id and local timespec, so it is total on Linux. Their inputs
 and the scratch affinity mask are local. System, CPU, host, network and
 priority queries can also run on any thread because they use local
 records, release acquired storage before returning and read thread-local
