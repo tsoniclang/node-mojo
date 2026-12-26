@@ -56,21 +56,24 @@ A remover holds a weak reference to its list. Internal back references
 to the source must also be weak. A reconnectable source preserves
 listener registrations across close.
 
-At the first asynchronous delivery, register one idle callback with
-the loop. The callback owns the running tasks and retains their error
-listeners. The source keeps the registration token and weak access
-to the group. Observe failures on this thread, invoking the error
-listeners and closing the affected connection. Every settlement requests
-a turn. Only that later turn removes completed tasks. A signal-reading
-task has no other failure receiver. Move its original failure into the
-loop handler on retirement, preserving whether an uncaught listener
-already saw it. In particular, a failure of the uncaught listener
-itself must not reach that listener again. Close marks the
-group closed. Its registration cancels itself when the group is empty
-and closed. Releasing an unclosed source cancels its registration and
-therefore its unfinished tasks. Explicit close allows outstanding
-deliveries to finish even after the wrapper is released. A new connection
-can use a fresh group.
+`dispatch(task, failure)` awaits the owned task. It passes a failure
+to the supplied observer or propagates it when no observer is present.
+Call it as a background statement for independent handlers and writes.
+Their results and failures belong to the program loop even after close.
+There is no per-source list of deliveries. Immediate invocation errors
+still reach the caller of the handler.
+
+A source's own accept, receive, signal or exit watcher must not keep
+the program running. `watchSource(task)` retains one such task through
+an idle registration on this loop. No registration polls for progress.
+Give the task a weak reference to its completion record and a token.
+On completion record any uncaught error and request one turn. That
+turn ends the registration and propagates the error once. This also
+preserves the original failure if the uncaught hook itself fails.
+Closing a source first wakes its pending read. Releasing a request
+can cancel its pending registration. Cancellation releases the task
+after the current callback returns. A listener can close its own
+source without dropping the executing frame.
 
 `src/events/transport.mojo` uses the [shared Delivery handler](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/timers.md#scheduling)
 from `src/timers/handles.mojo`. The private token has loop-local identity

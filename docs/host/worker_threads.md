@@ -43,6 +43,11 @@ communication and termination report their own errors. All aliases
 belong to one loop. Cross-boundary values are owned, with no reference
 to the caller's stack. An asynchronous main waits for the last message.
 
+A broadcast reaches channels in the same process. Each Mojo worker
+is a separate process, so use a port to reach another worker. Worker
+`ref()` and `unref()` have no effect here. A worker alone never keeps
+the program running.
+
 Check both directions, port transfer, cancellation, duplicate and late
 close, copied bytes, text, broadcast, launch failure, streams, identity
 and attempts to change main-process state.
@@ -99,11 +104,21 @@ file action for the child channel. The parent first sends worker data,
 with a distinct tag for null. The child's first use receives it before
 dispatching messages. It is available to subsequent reads by value.
 Nonblocking operations either make progress or yield to the loop.
+A port reader and a process monitor use the source watcher. A pending
+write uses background dispatch. A reset at the start of a frame is EOF.
+Within the frame it signals an incomplete message. EPIPE and ECONNRESET
+while writing close the local port and dispose of any transfer, without
+a message error. Once the process exits, drain the started reader
+through the same operation until no bytes remain immediately available.
+Close it before dispatching exit. An inherited channel cannot delay exit.
+
 The worker and its descriptors are local to that loop. Platform calls
 that read stored fields cannot fail. Launch, descriptor operations,
 startup, waiting, dispatch, conversion and close can fail. Report
 unexpected system errors with the saved system code.
 
+The common `worker_threads/final.ts` client checks 1,000 messages before
+exit, a child that never reads its input and a send after peer close.
 Check V8 options separately in `test/platform/worker-limits.ts`.
 Check the frame and transfer boundary in `test/native/frames.mojo`.
 

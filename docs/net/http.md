@@ -75,10 +75,12 @@ body byte when framing permits it. Breaking iteration before completion
 aborts the connection. `src/http/request.ts` retains the first final
 response for late access. Awaiting or cancelling one waiter does not
 take another waiter's response. Start handlers in registration order.
-Keep each task observed by the shared delivery service through failure,
-including after close. Unlink each wait before releasing its last owner.
+Route each handler through the shared background dispatch operation,
+including after close. The request owns a single response reader
+registration. Releasing it cancels the reader after the current turn.
+Unlink each wait before releasing its last owner.
 Keep listener storage empty until a subscription needs it. A
-notification with no listeners does no work on the delivery queue.
+notification with no listeners starts no background work.
 Use the parsed head directly for routing. Create public Headers once
 for each handler. Automatic fields belong to serialization alone.
 
@@ -119,8 +121,8 @@ is still open.
 Dispatch one request at a time, preserving the unconsumed bytes for the
 next head. Start every attached handler in registration order, even
 when an earlier handler waits. Observe each returned task independently
-through one delivery service per accepted peer. End it on leaving the
-registry, keeping the jobs alive through settlement. An upgrade takes
+through the common background dispatch operation. Detached calls
+keep their arguments alive through settlement. An upgrade takes
 over the socket and keeps a separate lifetime. Drain unread input only after
 the response ends. A task started by a handler can continue reading
 after the handler returns. Report late failures even after

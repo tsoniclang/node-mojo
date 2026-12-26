@@ -64,8 +64,9 @@ HTTPS supplies the TLS policy to HTTP. HTTP sees only the effective
 transport settings.
 
 The compiler owns the loop of each thread, descriptor waits, workers,
-timers, callback release and wake-ups. A library never drains the loop
-when main ends. A program waits in main for the work it needs.
+timers, callback release and wake-ups. A detached call runs to completion
+on the owning loop. After main the runtime waits for background tasks.
+An owned event source or a handle alone does not keep the program alive.
 The reference flag of a handle is observable but does not extend the
 program lifetime. The runtime owns its ending and uncaught failure hooks.
 The [event layer](io/events.md#process-events) owns the process listener
@@ -101,23 +102,37 @@ independent of a port to macOS.
 | Owner | Linux only |
 | --- | --- |
 | `__init__.mojo` and `system/errors.mojo` | Linux x86-64 target check, system error constants, paths and file failures |
-| `system/descriptor.mojo` | `stat` layout, file flags, mode bits, positioning and descriptor operations |
-| `fs/file.mojo`, `fs/tree.mojo` and `fs/` | `statfs` and `dirent` layouts, `AT_*` values, clock numbers and `copy_file_range` |
+| `system/__init__.mojo`, `system/descriptor.mojo` | `stat` layout, file flags, mode bits, positioning and descriptor operations |
+| `system/context.mojo` | libc environment, current directory and dynamic symbol lookup |
+| `system/worker.mojo` | Unix socket credentials, descriptor inheritance, parent identity and `PR_SET_PDEATHSIG` |
+| `child_process/launch.mojo`, `child_process/pump.mojo`, `child_process/system.mojo` | glibc spawn file actions, `pipe2`, pidfds, polling, waiting and signals |
+| `worker_threads/frames.mojo`, `worker_threads/native.mojo` | Unix socket pairs, process number, `msghdr` and `SCM_RIGHTS` |
+| `fs/__init__.mojo`, `fs/file.mojo`, `fs/handle.mojo`, `fs/tree.mojo`, `fs/copy.mojo` | `statfs` and `dirent` layouts, `AT_*` values, clock numbers and `copy_file_range` |
+| `fs/inotify.mojo` | Nonblocking inotify descriptors, events and watch ownership |
+| `stream/descriptor.mojo`, `stream/native.mojo` | Polling, file and pipe reads, socket sends and shutdown |
 | `os.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
 | `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
-| `process/native.mojo` | Linux termios and window-size layout, terminal ioctls, standard descriptors |
+| `process/native.mojo`, `events/registry.mojo` | Linux termios and window-size layout, raw mode, terminal ioctls and standard descriptors |
+| `readline/edit.mojo` | glibc locale handles and terminal column widths |
+| `performance/clock.mojo` | Linux clock numbers and tick frequency |
 | `events/signals.mojo` | Nonblocking eventfd, pending mask, sigaction, SA_RESTART and saved Linux signal dispositions |
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
-| `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |
-| `network/{address,socket,context,selection,tls,openssl}.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 loading |
+| `system/openssl.mojo` | OpenSSL 3 library loading and Linux loader flags |
+| `crypto/native.mojo` | `getrandom` and OpenSSL operations |
+| `crypto/algorithms.mojo`, `crypto/derivation.mojo`, `crypto/functions.mojo`, `crypto/kdf.mojo`, `crypto/keys.mojo`, `crypto/material.mojo`, `crypto/pkey.mojo`, `crypto/transform.mojo` | Symbol calls into the loaded OpenSSL libraries |
+| `network/address.mojo`, `network/socket.mojo`, `network/context.mojo`, `network/selection.mojo`, `network/tls.mojo`, `tls/peer.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 |
+| `dns/channel.mojo`, `dns/native.mojo` | `libcares.so.2`, resolver events and numeric network address conversion |
+| `http2/engine.mojo`, `http2/frames.mojo` | `libnghttp2.so.14` and its native callbacks |
+| `streams/brotli.mojo`, `streams/compression.mojo`, `zlib/brotli.mojo`, `zlib/zstd.mojo` | Linux library names and loading for Brotli, zlib and Zstandard |
+| `text/cstring.mojo` | Length and conversion of borrowed C strings |
 | `text/clock.mojo` | glibc calendar layout, `gmtime_r` and the real-time clock |
 | `system/errno.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
 | `system/write.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
 
 ## 4. Directories
 
-The [implementation status](state.md) lists unfinished groups. A file
+The [implementation status](state.md) lists checks by group. A file
 is at most 600 lines, a function at most 60 lines with at most five inputs.
 Count authored inputs, excluding the receiver and the loop or state
 the compiler supplies. Only public signatures fixed by the common
@@ -177,7 +192,8 @@ through `TSONIC_DRIVER`. Build and run each unchanged client with the
 installed library. `test/contract/pending.json` records each pending client and
 the missing module. Each client runs. Unknown or duplicate paths, a listed
 pass and an unlisted failure all fail the check. Report pending clients
-separately. `test/support/language.mjs` calls `test/contract/scope.mjs` and
+separately. `test/support/language.mjs` calls the pinned JavaScript
+structure checker, `test/contract/scope.mjs` and
 `test/support/run.mjs` from node-js. Its providers and generated sources
 stay in `contract/cases` and the reference support modules. Compare the
 precise sorted missing signatures and uncovered declarations as specified
@@ -199,9 +215,11 @@ standard library so that incompatible C declarations meet in one build.
 Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
 node-js `test/support/paths.mjs` supplies both generated path comparisons. The
-installed runner exercises the real package without stand-ins. It runs
-the provider's `test/platform/numbers.ts` and `test/platform/socket-lifetime.ts` plus generated supplementary
-suffix cases with `--platform`. `test/support/language.mjs` also runs
+installed runner exercises the real package without stand-ins. With
+`--platform` it runs every [platform case](design.md#files-of-platform)
+including checks for worker identity and parent loss, file metadata,
+dangling links, terminal reads, process events, socket lifetime, number
+boundaries and generated path suffix comparisons. `test/support/language.mjs` also runs
 `test/network/pressure.mjs` for the Linux [listener checks](net/net.md#proof)
 and the installed [HTTP](net/http.md#native-rules-and-proof) and
 [HTTPS](net/https.md#native-rules-and-proof) clients.

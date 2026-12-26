@@ -75,13 +75,14 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   the ordinary server error listeners and the private handshake error
   listeners before releasing the count. HTTPS passes the latter the
   same, now closed, endpoint for its client error event.
-  The last endpoint owner stops the transport
-  and drops its deliveries if the application has not closed it.
+  The last endpoint owner stops the transport. An accept loop ends
+  when that listener closes. Detached handlers use the common background
+  dispatch path and can finish after the endpoint closes.
 
 ## Connections and listeners
 
 `ref()` and `unref()` leave the socket unchanged, including after
-close. Main determines the lifetime of the program and the public
+close. Only background work extends main and the public
 socket has no observable reference flag.
 
 Connect waits for the shared nonblocking operation and validates the
@@ -123,8 +124,7 @@ subscription in the shared `ServerHandle`. Net, TLS and HTTP delegate
 to it and HTTPS delegates to HTTP. The service distinguishes an unused
 server, an outstanding bind, a listener, a listener draining clients,
 and a completed close. Its wait covers the listening and draining
-states. Closing removes the listening socket immediately. The service
-owns one drain task in its pending deliveries until the last client
+states. Closing removes the listening socket immediately. One background drain waits until the last client
 leaves, even if the original caller drops its close task. Publish the
 closed state before invoking any close listeners. The caller's task
 owns its wake registration and detaches it on every exit. No timer or

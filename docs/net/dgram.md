@@ -43,7 +43,7 @@ owns its exact byte list and sender address. Preserve an empty datagram.
 Snapshot listeners for a packet and skip detached entries. The last
 listener takes the list, so a single listener receives it without a
 second byte copy. Each earlier listener owns a copy. Observe each
-returned task through `Deliveries` and forward failures to the error
+returned task in the background through `dispatch` and forward failures to the error
 listeners, including after close. A close during callback dispatch
 finishes the current snapshot before the close notification.
 
