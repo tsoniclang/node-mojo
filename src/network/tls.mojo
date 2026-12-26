@@ -130,8 +130,9 @@ struct Session(Movable):
     def create(mut self) raises:
         self.begin()
         ref context = self.initial.state[]
+        var active = context.for_session()
         var make = context.library.tls().get_function[Int]("SSL_new")
-        self.ssl = make(context.pointer)
+        self.ssl = make(active)
         context.check(self.ssl != 0, "SSL_new")
         var attach = symbol[def(Int, Int, Int) thin abi(.c) -> NoneType](context.library.tls(), "SSL_set_bio")
         ref crypto = context.library.crypto()
@@ -253,8 +254,9 @@ def tlsSelect(session: NativeSession, context: NativeContext, var protocols: Lis
     validate_alpn(protocols)
     state.begin()
     context.state[].policy.require_versions()
+    var selected = context.state[].for_session()
     var select = state.initial.state[].library.tls().get_function[Int]("SSL_set_SSL_CTX")
-    if select(state.ssl, context.state[].pointer) != context.state[].pointer:
+    if select(state.ssl, selected) != selected:
         raise Error("ERR_TLS_CONTEXT: SSL_set_SSL_CTX")
     state.active = context
     state.policy()

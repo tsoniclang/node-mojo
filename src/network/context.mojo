@@ -45,12 +45,17 @@ struct Context(Movable):
     var pointer: Int
     var policy: Policy
     var names: List[UInt8]
+    var session_policy: List[UInt8]
     var hooks: Optional[ArcPointer[Hooks]]
 
     def __init__(out self, policy: Policy) raises:
         self.library = OpenSSL()
         self.policy = policy
         self.names = List[UInt8]()
+        self.session_policy = List[UInt8]()
+        if policy.server:
+            self.session_policy.append(UInt8(1 if policy.request else 0))
+            self.session_policy.append(UInt8(1 if policy.strict else 0))
         self.hooks = None
         clear_errors(self.library.crypto())
         ref ssl = self.library.tls()
@@ -84,6 +89,33 @@ struct Context(Movable):
             if text:
                 raise Error(String("ERR_TLS_CONTEXT: ", name, ": ", copied(text)))
             raise Error(String("ERR_TLS_CONTEXT: ", name, " (", code, ")"))
+
+    def add_authority(mut self, cert: Int) raises:
+        if not self.session_policy:
+            raise Error("ERR_TLS_INVALID_STATE: Server context already in use")
+        var encode = self.library.crypto().get_function[Int32]("i2d_X509")
+        var count = Int(encode(cert, Int(0)))
+        if count <= 0:
+            self.check(False, "i2d_X509")
+            return
+        var offset = len(self.session_policy)
+        self.session_policy.resize(offset + count, 0)
+        var output = self.session_policy.unsafe_ptr().unsafe_offset(offset)
+        var size = encode(cert, Pointer(to=output))
+        self.check(Int(size) == count, "i2d_X509")
+
+    def for_session(mut self) raises -> Int:
+        # Both SSL_new and SSL_set_SSL_CTX inherit the context id before lookup.
+        if self.session_policy:
+            var hash = self.library.crypto().get_function[Int]("SHA256")
+            var id = Array[UInt8, 32](fill=0)
+            var done = hash(self.session_policy.unsafe_ptr(), UInt(len(self.session_policy)), id.unsafe_ptr())
+            self.check(done != 0, "SHA256")
+            var set = self.library.tls().get_function[Int32]("SSL_CTX_set_session_id_context")
+            var ok = set(self.pointer, id.unsafe_ptr(), UInt32(len(id)))
+            self.check(ok == 1, "SSL_CTX_set_session_id_context")
+            self.session_policy = List[UInt8]()
+        return self.pointer
 
     def setup(mut self) raises:
         self.check(self.control(self.pointer, 123, Int(self.policy.minimum), 0) == 1, "minVersion")
@@ -154,6 +186,8 @@ def _input(lib: OwnedDLHandle, bytes: Span[UInt8, _]) raises -> Int:
 # take their own reference, so the local reference is always released.
 def _certificate(mut state: Context, cert: Int, authority: Bool, leaf: Bool) raises -> Bool:
     if authority:
+        if state.policy.server:
+            state.add_authority(cert)
         var add = state.library.crypto().get_function[Int32]("X509_STORE_add_cert")
         var ok = add(state.store(state.pointer), cert)
         state.check(ok == 1, "X509_STORE_add_cert")
