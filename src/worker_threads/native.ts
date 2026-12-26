@@ -62,6 +62,7 @@ export declare function streamFor(child: NativeChild, index: int32): NativeStrea
 export declare function endWorker(child: NativeChild): void;
 export declare function keyOf(handle: MessagePortHandle): int64;
 export declare function portIsClosed(handle: MessagePortHandle): boolean;
+export declare function peerEnded(handle: MessagePortHandle): boolean;
 export declare function beginReading(handle: MessagePortHandle): boolean;
 export declare function finishPort(handle: MessagePortHandle): void;
 export declare function receive(handle: MessagePortHandle): int32;

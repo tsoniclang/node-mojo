@@ -1,4 +1,4 @@
-import { Listeners, Deliveries, emitError } from "../events/transport";
+import { Listeners, emitError } from "../events/transport";
 import { Connection } from "../network/connection";
 import { Decoder } from "../network/framing";
 import { Header, Head } from "../network/headers";
@@ -77,7 +77,6 @@ export class Exchange {
     readonly timeout: Slot<() => void>;
     readonly idle: Deadline;
     readonly request: Deadline;
-    readonly deliveries: Deliveries;
 
     constructor(lease: owned<Shared<Lease> | null>, connection: owned<Connection | null>) {
         this.lease = move(lease);
@@ -96,7 +95,6 @@ export class Exchange {
         this.timeout = new Slot<() => void>();
         this.idle = new Deadline();
         this.request = new Deadline();
-        this.deliveries = new Deliveries();
     }
 
     wire(): Connection | null {
@@ -133,7 +131,6 @@ export class Exchange {
             if (wire !== null) wire.abort();
         }
         this.changed.wake();
-        this.deliveries.close();
         fire(this.close);
     }
 

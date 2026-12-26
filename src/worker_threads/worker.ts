@@ -1,6 +1,6 @@
 import { environment, onExit } from "../process";
 import { privateKey, privateListener, dispatchPrivate, endPrivate, removal } from "../events/registry";
-import { Deliveries } from "../events/transport";
+import { watchSource } from "../events/transport";
 import { setImmediate } from "../timers/promises";
 import { Waiters } from "../streams/wait";
 import { workerIdentity } from "../system/context";
@@ -12,7 +12,7 @@ import {
     MessagePortHandle, WorkerHandle, WorkerCreateOptions, WorkerStart, WorkerLimits, inherited,
     streamFor, endWorker
 } from "./native";
-import { createMessageChannel, portClose, sendInitial, portPostMessage, onPortMessage, onPortMessageError } from "./ports";
+import { createMessageChannel, endReader, portClose, sendInitial, portPostMessage, onPortMessage, onPortMessageError } from "./ports";
 
 function workerEnvironment(plan: NativePlan, options: WorkerCreateOptions): void {
     let entries: string[] = [];
@@ -59,7 +59,7 @@ async function monitor(child: NativeChild, port: MessagePortHandle, key: int64, 
         } else {
             dispatchPrivate(key, 2);
         }
-        portClose(port);
+        endReader(port);
         dispatchPrivate(key, 3);
     } finally {
         shutdown.close();
@@ -71,9 +71,7 @@ async function monitor(child: NativeChild, port: MessagePortHandle, key: int64, 
 function activate(child: NativeChild, port: MessagePortHandle, options: WorkerCreateOptions): WorkerHandle {
     const done = new Waiters();
     const events = privateKey();
-    const pending = new Deliveries();
-    pending.start(monitor(child, port, events, copy(done)), null);
-    pending.close();
+    watchSource(monitor(child, port, events, copy(done)));
     return { child, endpoint: port, events, label: options.name, done: move(done) };
 }
 

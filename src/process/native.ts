@@ -1,7 +1,7 @@
 import type { NativeStream } from "../stream/native";
 import { signals } from "../os/constants";
 import { variable } from "../system/context";
-import { Deliveries } from "../events/transport";
+import { watchSource } from "../events/transport";
 import {
     Ticket, streamListener, signalListener, prepareSignal, nextSignal,
     waitSignal, dispatchSignal, removal, reportStream
@@ -67,11 +67,7 @@ export function onSignalNative(signal: string, listener: owned<() => void>): ori
     const ticket = signalListener(number, move((n: int32): void => {
         listener();
     }));
-    if (start) {
-        const work = new Deliveries();
-        work.start(watch(ticket), null);
-        work.close();
-    }
+    if (start) watchSource(watch(ticket));
     return removal(ticket);
 }
 

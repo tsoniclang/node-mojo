@@ -1,10 +1,10 @@
 import { privateKey, privateListener, dispatchPrivate, endPrivate, removal } from "../events/registry";
-import { Deliveries } from "../events/transport";
+import { dispatch, watchSource } from "../events/transport";
 import { setImmediate } from "../timers/promises";
 import { workerIdentity, takeWorkerChannel } from "../system/context";
 import {
     MessagePortHandle, BroadcastChannelHandle, PortPair, parentHandle, dataKind, dataText, dataBytes,
-    pair, partner, keyOf, portIsClosed, beginReading, finishPort, receive, readReady, nextFrame,
+    pair, partner, keyOf, portIsClosed, peerEnded, beginReading, finishPort, receive, readReady, nextFrame,
     byteMessage, readText, readBytes, readPort, postBytes, postText, postEmpty, writeReady, flush,
     joinRoom, roomReader, roomCount, roomTarget, leaveRoom
 } from "./native";
@@ -45,39 +45,51 @@ function portFailure(handle: MessagePortHandle, error: Error): void {
     finally { portClose(handle); }
 }
 
+function drain(handle: MessagePortHandle): void {
+    while (!portIsClosed(handle)) {
+        const result = receive(handle);
+        if (result === 0) return;
+        if (result < 0) {
+            portClose(handle);
+            return;
+        }
+        try { dispatchPrivate(keyOf(handle), 1); }
+        finally { nextFrame(handle); }
+    }
+}
+
+export function endReader(handle: MessagePortHandle): void {
+    try { drain(handle); }
+    catch (error) { portFailure(handle, error); }
+    finally { portClose(handle); }
+}
+
 async function readMessages(handle: MessagePortHandle): Task<void> {
     await setImmediate();
     while (!portIsClosed(handle)) {
-        const result = receive(handle);
-        if (result === 0) {
-            await readReady(handle);
-        } else if (result < 0) {
-            portClose(handle);
-        } else {
-            try { dispatchPrivate(keyOf(handle), 1); }
-            finally { nextFrame(handle); }
-        }
+        drain(handle);
+        if (!portIsClosed(handle)) await readReady(handle);
     }
 }
 
 export function portStart(handle: MessagePortHandle): void {
     if (!beginReading(handle)) return;
-    const pending = new Deliveries();
-    pending.start(readMessages(handle), move((error: Error): void => { portFailure(handle, error); }));
-    pending.close();
+    watchSource(dispatch(readMessages(handle), move((error: Error): void => { portFailure(handle, error); })));
 }
 
 async function writeMessages(handle: MessagePortHandle): Task<void> {
     do {
         await writeReady(handle);
     } while (!flush(handle));
+    if (peerEnded(handle)) endReader(handle);
 }
 
 function sending(handle: MessagePortHandle, started: boolean): void {
-    if (!started) return;
-    const pending = new Deliveries();
-    pending.start(writeMessages(handle), move((error: Error): void => { portFailure(handle, error); }));
-    pending.close();
+    if (!started) {
+        if (peerEnded(handle)) endReader(handle);
+        return;
+    }
+    dispatch(writeMessages(handle), move((error: Error): void => { portFailure(handle, error); }));
 }
 
 export function sendInitial(handle: MessagePortHandle, data: string | uint8[] | null): void {

@@ -2,7 +2,7 @@ import { CloseWait } from "./closed";
 import { AddressInfo, ServerOptions, checkPort } from "./addresses";
 import { Connections, SocketHandle, Wire } from "./socket";
 import { info, pathAddress } from "./options";
-import { Listeners, Deliveries, emitError } from "../events/transport";
+import { Listeners, dispatch, watchSource, emitError } from "../events/transport";
 import { Connection } from "../network/connection";
 import { TlsOptions } from "../network/context";
 import { NativeAddress, addressFamily, lookup } from "../network/address";
@@ -41,7 +41,6 @@ class Service {
     readonly listening: Listeners<() => void>;
     readonly errors: Listeners<(error: Error) => void>;
     readonly closed: Listeners<() => void>;
-    readonly pending: Deliveries;
 
     constructor(options: ServerOptions, tls: TlsOptions | null) {
         this.half = options.allowHalfOpen ?? false;
@@ -59,7 +58,6 @@ class Service {
         this.listening = new Listeners<() => void>();
         this.errors = new Listeners<(error: Error) => void>();
         this.closed = new Listeners<() => void>();
-        this.pending = new Deliveries();
     }
 
     begin(): void {
@@ -97,7 +95,7 @@ function deliver(server: Shared<Service>, socket: SocketHandle, listeners: Liste
         const peer = socket.endpoint.weak();
         try {
             const task = entry.value.handler(copy(socket));
-            server.value.pending.start(move(task), move((error: Error): void => {
+            dispatch(move(task), move((error: Error): void => {
                 try { emitError(errors, error); }
                 finally {
                     const endpoint = peer.upgrade();
@@ -155,7 +153,7 @@ function accepted(owner: Weak<Service>, socket: NativeSocket): void {
     server.value.clients.value.count.store(count + 1);
     const task = serve(copy(owner), socket, new Shared<Wire>(move(state)), server.value.security());
     const errors = copy(server.value.errors);
-    server.value.pending.start(move(task), move((error: Error): void => { emitError(errors, error); }));
+    dispatch(move(task), move((error: Error): void => { emitError(errors, error); }));
 }
 
 async function receive(owner: owned<Weak<Service>>, listener: NativeSocket): Task<void> {
@@ -207,9 +205,9 @@ function launch(server: Shared<Service>, listener: NativeSocket): AddressInfo {
         }
         server.value.phase.store(listening);
         const errors = copy(server.value.errors);
-        server.value.pending.start(receive(server.weak(), listener), move((error: Error): void => {
+        watchSource(dispatch(receive(server.weak(), listener), move((error: Error): void => {
             emitError(errors, error);
-        }));
+        })));
         notify(server.value.listening);
         return move(result);
     } catch (error) {
@@ -269,7 +267,6 @@ async function closed(server: owned<Shared<Service>>): Task<void> {
 async function drain(server: owned<Shared<Service>>): Task<void> {
     while (server.value.clients.value.count.load() !== 0) await server.value.clients.value.changed.next();
     server.value.phase.store(stopped);
-    server.value.pending.close();
     notify(server.value.closed);
 }
 
@@ -285,7 +282,7 @@ async function close(server: owned<Shared<Service>>): Task<void> {
             return;
         }
         const errors = copy(server.value.errors);
-        server.value.pending.start(drain(copy(server)), move((error: Error): void => { emitError(errors, error); }));
+        dispatch(drain(copy(server)), move((error: Error): void => { emitError(errors, error); }));
     }
     await closed(move(server));
 }

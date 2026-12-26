@@ -165,7 +165,6 @@ export async function closeSocket(socket: Shared<Endpoint>): Task<void> {
     const owner = copy(socket);
     owner.value.stop();
     await socketDelay(0);
-    owner.value.pending.close();
     notify(owner.value.closing);
 }
 

@@ -1,4 +1,4 @@
-import { Listeners, Deliveries } from "../events/transport";
+import { Listeners } from "../events/transport";
 import { NativeSocket, socketClose } from "../network/socket";
 import { Turns } from "../network/turns";
 import { RemoteInfo } from "./state";
@@ -22,7 +22,6 @@ export class Endpoint {
     readonly connected: Listeners<() => void>;
     readonly closing: Listeners<() => void>;
     readonly errors: Listeners<(error: Error) => void>;
-    readonly pending: Deliveries;
 
     constructor(family: int32, reuse: boolean, onlyV6: boolean, receiveSize: uint32 | null, sendSize: uint32 | null) {
         this.family = family;
@@ -41,7 +40,6 @@ export class Endpoint {
         this.connected = new Listeners<() => void>();
         this.closing = new Listeners<() => void>();
         this.errors = new Listeners<(error: Error) => void>();
-        this.pending = new Deliveries();
     }
 
     current(): NativeSocket | null {

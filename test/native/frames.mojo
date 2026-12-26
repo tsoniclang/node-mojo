@@ -55,7 +55,7 @@ def pressure() raises:
     check("after large frame", next.receive(sink) == 1 and next.attachment.fd == -1)
     check("ordered next", String(from_utf8=Span(next.data)) == "ok")
     var returns = Outgoing(1, "yes".as_bytes())
-    check("reply", returns.flush(incoming.attachment))
+    check("reply", returns.flush(incoming.attachment) == 1)
     var response = Incoming()
     check("transferred live", response.receive(peer) == 1)
     check("message", String(from_utf8=Span(response.data)) == "yes")
@@ -70,15 +70,49 @@ def interrupted() raises:
     write.attachment = Descriptor(port[0])
     var sink = Descriptor(endpoints[1])
     sink.close()
-    try:
-        _ = write.flush(source)
-        raise Error("accepted a closed receiver")
-    except error:
-        check("interrupted transfer", String(error).startswith("EPIPE:"))
+    check("interrupted transfer", write.flush(source) < 0)
     check("no byte sent", write.sent == 0 and write.attachment.fd == port[0])
     write.attachment.close()
     var end = Incoming()
     check("transfer owner closed", end.receive(peer) == -1)
+
+
+def reset() raises:
+    var endpoints = socket_pair()
+    var source = Descriptor(endpoints[0])
+    var sink = Descriptor(endpoints[1])
+    put(source.fd, "unread".as_bytes())
+    sink.close()
+    var packet = Incoming()
+    check("reset on boundary", packet.receive(source) < 0)
+    var split = socket_pair()
+    var left = Descriptor(split[0])
+    var right = Descriptor(split[1])
+    put(left.fd, "unread".as_bytes())
+    put(right.fd, "x".as_bytes())
+    right.close()
+    try:
+        _ = packet.receive(left)
+        raise Error("accepted a reset in a frame")
+    except error:
+        check("reset inside a frame", String(error).startswith("ERR_MESSAGE_PORT_CLOSED:"))
+
+
+def queued_transfer() raises:
+    var endpoints = socket_pair()
+    var port = socket_pair()
+    var source = Endpoint(endpoints[0], 1)
+    var sink = Descriptor(endpoints[1])
+    var peer = Descriptor(port[1])
+    var bytes = List[UInt8](length=2_097_152, fill=4)
+    check("blocked", source.enqueue(Outgoing(2, Span(bytes))))
+    var packet = Outgoing(1, "deferred".as_bytes())
+    packet.attachment = Descriptor(port[0])
+    check("queued", not source.enqueue(packet^))
+    sink.close()
+    check("peer closed", source.flush() and source.peer_ended)
+    var end = Incoming()
+    check("queue retired", end.receive(peer) < 0)
 
 
 def main() raises:
@@ -86,3 +120,5 @@ def main() raises:
     splits()
     pressure()
     interrupted()
+    reset()
+    queued_transfer()

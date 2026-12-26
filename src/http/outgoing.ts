@@ -1,3 +1,4 @@
+import { dispatch } from "../events/transport";
 import { Header } from "../network/headers";
 import { setImmediate } from "../timers";
 import { httpDate } from "./clock";
@@ -288,7 +289,7 @@ export function write(writer: owned<Shared<Writer>>, data: owned<uint8[]>, final
 
 function enqueue(writer: Shared<Writer>, batch: owned<Batch>): void {
     const pending = send(copy(writer), [], false, move(batch));
-    writer.value.exchange.value.deliveries.start(move(pending), move((error: Error): void => {}));
+    dispatch(move(pending), move((error: Error): void => {}));
 }
 
 export function flush(writer: Shared<Writer>): void {

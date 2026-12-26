@@ -1,5 +1,5 @@
 import { Buffer } from "../buffer";
-import { emitError, Listeners } from "../events/transport";
+import { emitError, Listeners, dispatch, watchSource } from "../events/transport";
 import {
     NativePacket, NativeSocket, packetAddress, packetData, socketClosed, socketDelay, socketReadable, socketReceive
 } from "../network/socket";
@@ -13,7 +13,7 @@ export function notify(list: Listeners<() => void>): void {
     }
 }
 
-function dispatch(owner: Weak<Endpoint>, packet: NativePacket): void {
+function deliverPacket(owner: Weak<Endpoint>, packet: NativePacket): void {
     const endpoint = owner.upgrade();
     if (endpoint === null || endpoint.value.closed.load()) return;
     const entries = endpoint.value.messages.snapshot();
@@ -28,7 +28,7 @@ function dispatch(owner: Weak<Endpoint>, packet: NativePacket): void {
         try {
             const task = entries[i].value.handler(
                 i + 1 === entries.count ? replace(received, []) : Buffer.from(received), move(remote));
-            endpoint.value.pending.start(move(task), move((error: Error): void => {
+            dispatch(move(task), move((error: Error): void => {
                 emitError(errors, error);
             }));
         } catch (error) { emitError(endpoint.value.errors, error); }
@@ -50,7 +50,7 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: NativeSocket): Task
                 await socketReadable(socket);
                 continue;
             }
-            dispatch(owner, packet);
+            deliverPacket(owner, packet);
         } catch (error) {
             if (socketClosed(socket)) return;
             if (!error.message.startsWith("ECONNREFUSED:")) throw move(error);
@@ -66,8 +66,8 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: NativeSocket): Task
 
 export function receiving(endpoint: Shared<Endpoint>, socket: NativeSocket): void {
     const source = endpoint.weak();
-    endpoint.value.pending.start(receive(copy(source), socket), move((error: Error): void => {
+    watchSource(dispatch(receive(copy(source), socket), move((error: Error): void => {
         report(source, error);
-    }));
+    })));
     notify(endpoint.value.listening);
 }

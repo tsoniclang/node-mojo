@@ -1,4 +1,4 @@
-import { Deliveries, Listeners, emitError, emitUncaught } from "../events/transport";
+import { dispatch, Listeners, emitError, emitUncaught } from "../events/transport";
 import { Connection } from "../network/connection";
 import { TlsOptions } from "../network/context";
 import { socketName, socketReset, socketNoDelay, socketKeepAlive } from "../network/socket";
@@ -114,7 +114,6 @@ type Callback = () => Task<void>;
 
 export class Endpoint {
     readonly current: Mutex<Shared<Wire>>;
-    readonly pending: Deliveries;
     readonly connected: Listeners<Callback>;
     readonly timeout: Listeners<Callback>;
     readonly drain: Listeners<Callback>;
@@ -123,7 +122,6 @@ export class Endpoint {
 
     constructor(wire: owned<Shared<Wire>>) {
         this.current = new Mutex<Shared<Wire>>(move(wire));
-        this.pending = new Deliveries();
         this.connected = new Listeners<Callback>();
         this.timeout = new Listeners<Callback>();
         this.drain = new Listeners<Callback>();
@@ -139,7 +137,6 @@ export class Endpoint {
     finish(wire: Shared<Wire>, failed: boolean): void {
         if (wire.value.destroyed.load()) return;
         wire.value.finish();
-        this.pending.close();
         for (const entry of this.closed.snapshot()) {
             if (entry.value.id.load() !== 0) entry.value.handler(failed);
         }
@@ -166,7 +163,7 @@ function fire(endpoint: Shared<Endpoint>, wire: Shared<Wire>, list: Listeners<Ca
         const affected = wire.weak();
         try {
             const task = entry.value.handler();
-            endpoint.value.pending.start(move(task), move((error: Error): void => {
+            dispatch(move(task), move((error: Error): void => {
                 try { emitError(errors, error); }
                 finally {
                     const live = owner.upgrade();

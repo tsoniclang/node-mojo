@@ -7,6 +7,8 @@ from ..system.errors import errno, failure, EAGAIN, EINTR
 comptime _NOSIGNAL = Int32(0x4000)
 comptime _CMSG_CLOEXEC = Int32(0x40000000)
 comptime _HEADER = 5
+comptime _EPIPE = Int32(32)
+comptime _ECONNRESET = Int32(104)
 
 
 @fieldwise_init
@@ -64,7 +66,8 @@ struct Outgoing(Movable):
             self.bytes.append(UInt8(len(data) >> (shift * 8)))
         self.bytes.extend(data)
 
-    def flush(mut self, target: Descriptor) raises -> Bool:
+    # -1 peer closed, 0 wait for writability, 1 complete.
+    def flush(mut self, target: Descriptor) raises -> Int32:
         while self.sent < len(self.bytes):
             var vector: Array[Int, 2] = [
                 Int(self.bytes.unsafe_ptr().unsafe_offset(self.sent)), len(self.bytes) - self.sent
@@ -79,10 +82,12 @@ struct Outgoing(Movable):
                 continue
             var saved = errno()
             if saved == EAGAIN:
-                return False
+                return 0
+            if saved == _EPIPE or saved == _ECONNRESET:
+                return -1
             if saved != EINTR:
                 raise failure("sendmsg", saved)
-        return True
+        return 1
 
 
 def _read(fd: Int32, address: Int, length: Int, mut attachment: Descriptor) raises -> Int:
@@ -105,6 +110,8 @@ def _read(fd: Int32, address: Int, length: Int, mut attachment: Descriptor) rais
         var saved = errno()
         if saved == EAGAIN:
             return -1
+        if saved == _ECONNRESET:
+            return 0
         if saved != EINTR:
             raise failure("recvmsg", saved)
 
@@ -183,6 +190,8 @@ struct Endpoint(Movable):
     var started: Bool
     var writing: Bool
     var closing: Bool
+    var peer_ended: Bool
+    var delivering: Bool
     var header: Incoming
     var sending: Optional[Outgoing]
     var queued: Deque[Outgoing]
@@ -193,6 +202,8 @@ struct Endpoint(Movable):
         self.started = False
         self.writing = False
         self.closing = False
+        self.peer_ended = False
+        self.delivering = False
         self.header = Incoming()
         self.sending = None
         self.queued = Deque[Outgoing]()
@@ -208,10 +219,15 @@ struct Endpoint(Movable):
 
     def flush(mut self) raises -> Bool:
         while self.sending:
-            if not self.sending.value().flush(self.descriptor):
+            var status = self.sending.value().flush(self.descriptor)
+            if status == 0:
                 self.writing = True
                 return False
             self.sending = None
+            if status < 0:
+                self.peer_ended = True
+                self.queued = Deque[Outgoing]()
+                break
             if self.queued:
                 self.sending = self.queued.popleft()
         self.writing = False

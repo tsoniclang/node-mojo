@@ -1,5 +1,5 @@
 import { EventSubscription } from "../events";
-import { Deliveries } from "../events/transport";
+import { dispatch } from "../events/transport";
 import type { WritableSink, StreamCompletion } from "../stream/contracts";
 import type { Duplex } from "../stream";
 import { checkPort } from "../net/addresses";
@@ -153,9 +153,7 @@ function buildUrlRequest(url: string, method: string | null): ClientRequest {
 }
 
 export function startGetEnd(client: ClientRequest): void {
-    const pending = new Deliveries();
-    pending.start(client.end(), move((error: Error): void => {}));
-    pending.close();
+    dispatch(client.end(), move((error: Error): void => {}));
 }
 
 export function request(options: RequestOptions, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest {

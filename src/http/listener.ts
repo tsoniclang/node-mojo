@@ -1,4 +1,4 @@
-import { Deliveries, Entry, Listeners, emitError } from "../events/transport";
+import { dispatch, Entry, Listeners, emitError } from "../events/transport";
 import { SocketHandle } from "../net/socket";
 import { Decoder } from "../network/framing";
 import { interruptible } from "../network/turns";
@@ -23,7 +23,6 @@ class Peer {
     readonly keep: Deadline;
     readonly idle: Atomic<boolean>;
     readonly upgraded: Atomic<boolean>;
-    readonly pending: Deliveries;
 
     constructor(socket: owned<SocketHandle>, id: uint64) {
         this.id = id;
@@ -31,7 +30,6 @@ class Peer {
         this.keep = new Deadline();
         this.idle = new Atomic<boolean>(true);
         this.upgraded = new Atomic<boolean>(false);
-        this.pending = new Deliveries();
     }
 }
 
@@ -209,14 +207,14 @@ async function invoke(
     }
 }
 
-function dispatch(
-    list: Listeners<Request>, input: Shared<Input>, output: Shared<Writer>, errors: Errors, pending: Deliveries
+function deliver(
+    list: Listeners<Request>, input: Shared<Input>, output: Shared<Writer>, errors: Errors
 ): void {
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() === 0) continue;
         const task = invoke(copy(entry), copy(input), copy(output), copy(errors));
         const failed = copy(errors);
-        pending.start(move(task), move((error: Error): void => { emitError(failed, error); }));
+        dispatch(move(task), move((error: Error): void => { emitError(failed, error); }));
     }
 }
 
@@ -227,7 +225,6 @@ function upgrade(
     const socket = asDuplex(peer.value.socket);
     peer.value.upgraded.store(true);
     input.value.exchange.value.end(false, true);
-    const pending = new Deliveries();
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() === 0) continue;
         const request = new IncomingMessage(new IncomingMessageHandle(copy(input)));
@@ -235,7 +232,7 @@ function upgrade(
             const task = entry.value.handler(move(request), copy(socket), [...data]);
             const failed = copy(errors);
             const owner = copy(peer);
-            pending.start(move(task), move((error: Error): void => {
+            dispatch(move(task), move((error: Error): void => {
                 owner.value.socket.close();
                 emitError(failed, error);
             }));
@@ -244,7 +241,6 @@ function upgrade(
             emitError(errors, error);
         }
     }
-    pending.close();
 }
 
 async function serve(
@@ -274,16 +270,16 @@ async function serve(
     }
     const expect = version === "HTTP/1.0" ? null : input.value.head.format.expect;
     if (expect === null) {
-        dispatch(registry.value.requests, input, output, registry.value.errors, peer.value.pending);
+        deliver(registry.value.requests, input, output, registry.value.errors);
     } else if (expect.lower() === "100-continue") {
         if (registry.value.continues.snapshot().count > 0) {
-            dispatch(registry.value.continues, input, output, registry.value.errors, peer.value.pending);
+            deliver(registry.value.continues, input, output, registry.value.errors);
         } else {
             inform(output, 100, new Headers());
-            dispatch(registry.value.requests, input, output, registry.value.errors, peer.value.pending);
+            deliver(registry.value.requests, input, output, registry.value.errors);
         }
     } else if (registry.value.expectations.snapshot().count > 0) {
-        dispatch(registry.value.expectations, input, output, registry.value.errors, peer.value.pending);
+        deliver(registry.value.expectations, input, output, registry.value.errors);
     } else {
         output.value.status(417);
         await write(move(output), [], true);
@@ -412,7 +408,6 @@ export async function accept(registry: owned<Shared<Registry>>, socket: owned<So
         await conversations(copy(registry), copy(peer));
     } finally {
         registry.value.leave(peer);
-        peer.value.pending.close();
         if (!peer.value.upgraded.load()) peer.value.socket.close();
     }
 }

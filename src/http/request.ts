@@ -1,5 +1,5 @@
 import { EventSubscription } from "../events";
-import { Listeners, Deliveries, emitError } from "../events/transport";
+import { Listeners, NativeTurn, dispatch, watchSource, nativeCancel, emitError } from "../events/transport";
 import { Decoder, fieldLimit } from "../network/framing";
 import { Connection } from "../network/connection";
 import { Head } from "../network/headers";
@@ -24,7 +24,6 @@ export class Request {
     readonly upgrades: Listeners<Upgrade>;
     readonly timeouts: Listeners<Timeout>;
     readonly aborted: Listeners<() => void>;
-    readonly reading: Deliveries;
 
     constructor(writer: owned<Shared<Writer>>) {
         this.writer = move(writer);
@@ -34,7 +33,6 @@ export class Request {
         this.upgrades = new Listeners<Upgrade>();
         this.timeouts = new Listeners<Timeout>();
         this.aborted = new Listeners<() => void>();
-        this.reading = new Deliveries();
     }
 
     message(): IncomingMessage | null {
@@ -51,7 +49,7 @@ export class Request {
     watch(task: owned<Task<void>>): void {
         const owner = this.writer.value.exchange.weak();
         const errors = this.writer.value.exchange.value.errors.active();
-        this.writer.value.exchange.value.deliveries.start(move(task), move((error: Error): void => {
+        dispatch(move(task), move((error: Error): void => {
             const live = owner.upgrade();
             if (live === null || live.value.closed.load()) emitError(errors, error);
             else live.value.fail(error);
@@ -150,6 +148,7 @@ async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Excha
 export class ClientRequestHandle {
     readonly writer: Shared<Writer>;
     readonly request: Shared<Request>;
+    private readonly reader: NativeTurn;
 
     constructor(writer: owned<Shared<Writer>>) {
         const request = new Shared<Request>(new Request(copy(writer)));
@@ -160,9 +159,14 @@ export class ClientRequestHandle {
         }));
         const exchange = copy(writer.value.exchange);
         const pending = receive(request.weak(), copy(exchange), writer.value.method);
-        request.value.reading.start(move(pending), move((error: Error): void => { exchange.value.fail(error); }));
+        this.reader = watchSource(dispatch(move(pending), move((error: Error): void => { exchange.value.fail(error); })));
         this.writer = move(writer);
         this.request = move(request);
+    }
+
+    @drop
+    release(this: mut<ClientRequestHandle>): void {
+        nativeCancel(this.reader);
     }
 
     lease(): Shared<Lease> {

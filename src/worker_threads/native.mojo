@@ -115,6 +115,10 @@ def portIsClosed(handle: MessagePortHandle) -> Bool:
     return handle.wire[].closing
 
 
+def peerEnded(handle: MessagePortHandle) -> Bool:
+    return handle.wire[].peer_ended
+
+
 def beginReading(handle: MessagePortHandle) -> Bool:
     if handle.wire[].started or handle.wire[].closing:
         return False
@@ -132,7 +136,11 @@ def finishPort(mut loop: Loop, handle: MessagePortHandle):
 
 
 def receive(handle: MessagePortHandle) raises -> Int32:
-    return handle.wire[].header.receive(handle.wire[].descriptor)
+    if not handle.wire[].started or handle.wire[].delivering:
+        return 0
+    var status = handle.wire[].header.receive(handle.wire[].descriptor)
+    handle.wire[].delivering = status == 1
+    return status
 
 
 def readReady(mut loop: Loop, handle: MessagePortHandle) raises -> Pending[NoneType]:
@@ -141,6 +149,7 @@ def readReady(mut loop: Loop, handle: MessagePortHandle) raises -> Pending[NoneT
 
 def nextFrame(handle: MessagePortHandle):
     handle.wire[].header = Incoming()
+    handle.wire[].delivering = False
     handle.attached[].port = None
 
 

@@ -1,6 +1,6 @@
 import { signals } from "../os/constants";
 import { variable } from "../system/context";
-import { Deliveries } from "../events/transport";
+import { watchSource } from "../events/transport";
 import { setTimeout, Timeout } from "../timers";
 import { Waiters } from "../streams/wait";
 import type { NativeOptions, NativeExecFileOutcome, NativeSpawnSyncOutcome } from "./native";
@@ -118,11 +118,9 @@ export async function execFileNative(
     const error = problem(child);
     if (error !== null) throw new Error(error + ": Child process failed");
     closeInput(child);
-    const pending = new Deliveries();
     const wait = new Waiters();
     const done = wait.next();
-    pending.start(watch(child, handle.timeout, copy(wait)), null);
-    pending.close();
+    watchSource(watch(child, handle.timeout, copy(wait)));
     const output = readAll(child, 1);
     const errors = readAll(child, 2);
     await move(output);

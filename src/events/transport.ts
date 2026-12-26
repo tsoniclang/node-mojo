@@ -1,13 +1,13 @@
 import { EventSubscription } from "../events";
 
-declare class NativeTurn implements ImplicitlyCopyable {
+export declare class NativeTurn implements ImplicitlyCopyable {
     private constructor();
 }
 
 declare function nativeTurn(handler: owned<() => void>): NativeTurn;
 declare function nativeRefresh(turn: NativeTurn): void;
 export declare function uncaught(error: Error): void;
-declare function nativeCancel(turn: NativeTurn): void;
+export declare function nativeCancel(turn: NativeTurn): void;
 
 export class Entry<F> {
     readonly id: Atomic<uint64>;
@@ -98,150 +98,59 @@ export function emitUncaught(list: Listeners<(error: Error) => void>, error: Err
     if (!emitError(list, error)) uncaught(error);
 }
 
-class Job {
-    readonly work: Task<void>;
-    readonly failure: ((error: Error) => void) | null;
-
-    constructor(work: owned<Task<void>>, failure: owned<((error: Error) => void) | null>) {
-        this.work = move(work);
-        this.failure = move(failure);
+export async function dispatch(
+    task: owned<Task<void>>, failure: owned<((error: Error) => void) | null>
+): Task<void> {
+    try {
+        await move(task);
+    } catch (error) {
+        if (failure === null) throw move(error);
+        failure(error);
     }
 }
 
-class Result {
-    readonly id: uint64;
+class Watch {
+    task: Task<void> | null;
     error: Error | null;
-
-    constructor(id: uint64, error: owned<Error | null>) {
-        this.id = id;
-        this.error = move(error);
-    }
-}
-
-class Batch {
-    token: NativeTurn | null;
-    closed: boolean;
-    jobs: Map<uint64, Job>;
-    next: uint64;
-    settled: Result[];
+    turn: NativeTurn | null;
 
     constructor() {
-        this.token = null;
-        this.closed = false;
-        this.jobs = new Map<uint64, Job>();
-        this.next = 0;
-        this.settled = [];
+        this.task = null;
+        this.error = null;
+        this.turn = null;
     }
 }
 
-function retire(group: Shared<Mutex<Batch>>): void {
-    let ready: Result[] = [];
-    {
-        using guard = group.value.lock();
-        ready = replace(guard.value.settled, []);
-    }
-    for (let i: uint32 = 0; i < ready.count; i += 1) {
-        let job: Job | null = null;
-        {
-            using guard = group.value.lock();
-            job = guard.value.jobs.remove(ready[i].id);
-        }
-        const error = replace(ready[i].error, null);
-        if (job === null || error === null) continue;
-        if (job.failure === null) throw move(error);
-        job.failure(error);
-    }
-    using guard = group.value.lock();
-    const token = guard.value.token;
-    if (guard.value.closed && guard.value.jobs.count === 0 && token !== null) nativeCancel(token);
+function finish(owner: Shared<Mutex<Watch>>): void {
+    using guard = owner.value.lock();
+    const turn = guard.value.turn;
+    if (turn !== null) nativeCancel(turn);
+    const error = replace(guard.value.error, null);
+    if (error !== null) throw move(error);
 }
 
-async function watch(
-    task: owned<Task<void>>, owner: owned<Weak<Mutex<Batch>>>, id: uint64
+async function observe(
+    task: owned<Task<void>>, owner: owned<Weak<Mutex<Watch>>>, turn: NativeTurn
 ): Task<void> {
     let error: Error | null = null;
     try { await move(task); }
-    catch (failure) { error = move(failure); }
-    const group = owner.upgrade();
-    if (group === null) return;
-    using guard = group.value.lock();
-    guard.value.settled.add(new Result(id, move(error)));
-    const token = guard.value.token;
-    if (token !== null) nativeRefresh(token);
+    catch (fault) { error = move(fault); }
+    const live = owner.upgrade();
+    if (live === null) return;
+    using guard = live.value.lock();
+    guard.value.error = move(error);
+    nativeRefresh(turn);
 }
 
-class Source {
-    active: Weak<Mutex<Batch>> | null;
-
-    constructor() {
-        this.active = null;
-    }
-
-    current(this: mut<Source>): Shared<Mutex<Batch>> {
-        const weak = copy(this.active);
-        if (weak !== null) {
-            const live = weak.upgrade();
-            if (live !== null) return move(live);
-        }
-        const batch = new Shared<Mutex<Batch>>(new Mutex<Batch>(new Batch()));
-        const owner = copy(batch);
-        const token = nativeTurn(move((): void => { retire(owner); }));
-        {
-            using guard = batch.value.lock();
-            guard.value.token = token;
-        }
-        this.active = batch.weak();
-        return move(batch);
-    }
-}
-
-export class Deliveries {
-    private readonly source: Mutex<Source>;
-
-    constructor() {
-        this.source = new Mutex<Source>(new Source());
-    }
-
-    start(task: owned<Task<void>>, failure: owned<((error: Error) => void) | null>): void {
-        const group = this.current();
-        let id: uint64 = 0;
-        {
-            using guard = group.value.lock();
-            id = guard.value.next;
-            guard.value.next += 1;
-        }
-        const work = watch(move(task), group.weak(), id);
-        using guard = group.value.lock();
-        guard.value.jobs.set(id, new Job(move(work), move(failure)));
-    }
-
-    private current(): Shared<Mutex<Batch>> {
-        using guard = this.source.lock();
-        return guard.value.current();
-    }
-
-    private stop(cancel: boolean): void {
-        using source = this.source.lock();
-        const weak = replace(source.value.active, null);
-        if (weak === null) return;
-        const group = weak.upgrade();
-        if (group === null) return;
-        using guard = group.value.lock();
-        guard.value.closed = true;
-        const token = guard.value.token;
-        if (token !== null) {
-            if (cancel) nativeCancel(token);
-            else nativeRefresh(token);
-        }
-    }
-
-    close(): void {
-        this.stop(false);
-    }
-
-    @drop
-    release(this: mut<Deliveries>): void {
-        // No call or suspension holds the private locks across source release.
-        try { this.stop(true); } catch { }
-    }
+// The loop holds this one task across a listener closing its own source.
+// The next turn releases a settled frame after its final call returns.
+export function watchSource(task: owned<Task<void>>): NativeTurn {
+    const owner = new Shared<Mutex<Watch>>(new Mutex<Watch>(new Watch()));
+    const live = copy(owner);
+    const turn = nativeTurn(move((): void => { finish(live); }));
+    const work = observe(move(task), owner.weak(), turn);
+    using guard = owner.value.lock();
+    guard.value.turn = turn;
+    guard.value.task = move(work);
+    return turn;
 }
