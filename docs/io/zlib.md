@@ -37,13 +37,14 @@ its context, input and any unclaimed result.
 Accept every nonnegative int64 value of `maxOutputLength`. A result
 must also fit the declared list type. Check both bounds before appending each block to a complete
 result. Like Node, a transform does not impose that cumulative limit
-on a stream. Its readable queue bounds the buffered output.
+on a stream. The transform queues a chunk when its output queue is empty or
+below the default byte high-water mark. One chunk can take it over the mark.
 
 A transform has one incremental codec. The writable end serializes
 writes and the final flush. For each input, the codec moves into
 `loop.work` with the bytes. The job returns the codec and its output.
-Drain the output in order under the stream's backpressure before
-accepting more. A full buffer requires another pull. Repeat only
+Queue chunks in order and wait for room before adding another.
+A chunk returned by `step` requires another pull. Repeat only
 after progress or a new input. The final flush runs once after all
 prior writes. A new input cannot race with finalization. The public
 Transform has no parameter change or reset operation. Reset for a
@@ -74,9 +75,9 @@ against the system zlib implementation.
 
 ## Comparison with Node and system zlib
 
-Median milliseconds over three round trips of 100,000,000 bytes on
-Linux x86-64. Gzip used level 6. The stream clients wrote 64 KiB at
-a time and collected the output. Every expansion reproduced the input.
+These measurements use three round trips of 100,000,000 bytes on
+Linux x86-64 and report median milliseconds. Gzip uses level 6. The stream clients write 64 KiB at
+a time and collect the output. Check every expansion against the original input.
 The pattern uses the low byte of `i * 37 + (i >> 12)` at index `i`.
 The binary input starts at the first byte of the Node 26.13.1 executable.
 
