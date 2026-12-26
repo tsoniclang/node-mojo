@@ -50,10 +50,12 @@ count. Return a rank within the observed range.
 
 ## Native rules and proof
 
-Clock reads on these Linux clocks are total and thread-local. Timeline
-mutation and observation belong to the program loop. Direct record
-queries cannot fail. Validation and observer errors belong to the
-Tsonic operation. Test duplicate and cleared marks, reverse ordering,
+The clock reads use fixed Linux clocks with valid destinations. Each thread owns its timeline.
+The origin uses the process start in `/proc/self/stat` or first use when that cannot be read.
+Recording, counting and clearing use local state on the calling loop. Observer registration,
+delivery and removal require the program loop. An invalid record index gives `ERR_OUT_OF_RANGE`.
+Changing observation mode without disconnecting gives `ERR_INVALID_ARG_VALUE` in `nativeObserve`.
+Test duplicate and cleared marks, reverse ordering,
 negative derived starts, invalid options, delivery and disconnect.
 
 ### Files of perf_hooks
