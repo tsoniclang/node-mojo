@@ -66,9 +66,10 @@ async function launch(action: string): Task<void> {
     const workerPid = readFileSync(action, "utf8");
     for (let i = 0; i < 100; i += 1) {
         const query = spawnSync("ps", ["-p", workerPid, "-o", "stat="]);
-        if (query.errorCode !== null || query.signal !== null) throw new Error("worker status query failed");
-        if (query.status === 1 && query.stdout.count === 0 && query.stderr.count === 0) return;
-        if (query.status !== 0 || query.stdout.count === 0) throw new Error("worker status unavailable");
+        const code = query.status;
+        if (code === null || query.errorCode !== null || query.signal !== null) throw new Error("worker status query failed");
+        if (code === 1 && query.stdout.count === 0 && query.stderr.count === 0) return;
+        if (code !== 0 || query.stdout.count === 0) throw new Error("worker status unavailable");
         if (query.stdout[0] === 90) return; // Z, exited and awaiting reaping
         await schedulerWait(10);
     }
