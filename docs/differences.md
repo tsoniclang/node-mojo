@@ -13,6 +13,7 @@ numbers and the wire formats of protocols still apply.
 | HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field in a request or response under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |
 | TLS protocol range | Only TLS 1.2 and TLS 1.3 can be negotiated. Earlier bounds are accepted in a context. | The negotiated version depends on Node and its OpenSSL configuration. |
 | TLS ticket keys | Opaque bytes of the length reported by OpenSSL. | Node supplies 48 opaque bytes. |
+| Invalid CA text | Context creation rejects an unreadable CA certificate. | Node 26.13.1 can create a context from malformed CA text without reporting a parse error. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
 | Missing paths | Only ENOENT gives null with `throwIfNoEntry=false`. A path below a regular file always gives ENOTDIR. | `statSync` returns null in that case. |
 | Copying a symbolic link | Preserving a link copies the name even for a missing target. | `cpSync` checks the target of a link passed directly as the source. |
