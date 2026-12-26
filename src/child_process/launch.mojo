@@ -1,12 +1,16 @@
-# Linux x86-64, glibc. No program code runs in a child before exec.
+# Shared POSIX launch plan. No program code runs in a child before exec.
 from std.ffi import external_call
+from std.sys.info import CompilationTarget
 from ..system.context import environment_address
-from ..system.descriptor import close_descriptor, O_CLOEXEC
-from ..system.errors import EAGAIN, EINVAL, EINTR, ENOENT, ENOTDIR, errno, failure, terminated
-from ..text.cstring import copied
+from ..system.descriptor import close_descriptor, F_DUPFD_CLOEXEC, set_nonblocking
+from ..system.errors import ENOENT, ENOTDIR, errno, failure, terminated
+from ..system.errno import code_name
+from .linux import Linux
+from .macos import MacOS
 
-comptime _Actions = Array[UInt64, 10]
-comptime _Attributes = Array[UInt64, 42]
+comptime Platform = Linux if CompilationTarget.is_linux() else MacOS
+comptime _Actions = Platform.Actions
+comptime _Attributes = Platform.Attributes
 
 
 def _checked(code: Int32) raises:
@@ -15,15 +19,10 @@ def _checked(code: Int32) raises:
         raise failure("spawn", code)
 
 
-def code_name(code: Int32) -> String:
-    var name = external_call["strerrorname_np", Int](code)
-    return copied(name) if name else String("E", code)
-
-
 def _cloexec(fd: Int32) raises -> Int32:
     if fd >= 3:
         return fd
-    var higher = external_call["fcntl", Int32, num_fixed_args=2](fd, Int32(1030), Int32(3))
+    var higher = external_call["fcntl", Int32, num_fixed_args=2](fd, F_DUPFD_CLOEXEC, Int32(3))
     if higher < 0:
         var code = errno()
         raise failure("fcntl", code)
@@ -53,20 +52,13 @@ struct Pipes(Movable):
 
 
 def _pipe(mut parent: Pipes, mut child: Pipes, index: Int) raises:
-    var pair = Array[Int32, 2](fill=-1)
-    if external_call["pipe2", Int32](pair.unsafe_ptr(), O_CLOEXEC) < 0:
-        var code = errno()
-        raise failure("pipe2", code)
+    var pair = Platform.pipe()
     var input = Int(index == 0)
     parent.ends[index] = pair[input]
     child.ends[index] = pair[1 - input]
     parent.ends[index] = _cloexec(parent.ends[index])
     child.ends[index] = _cloexec(child.ends[index])
-    var fd = parent.ends[index]
-    var flags = external_call["fcntl", Int32, num_fixed_args=2](fd, Int32(3))
-    if flags < 0 or external_call["fcntl", Int32, num_fixed_args=2](fd, Int32(4), flags | Int32(2048)) < 0:
-        var code = errno()
-        raise failure("fcntl", code)
+    set_nonblocking(parent.ends[index])
 
 
 struct Plan(Movable):
@@ -96,15 +88,14 @@ struct Plan(Movable):
         self, mut setup: _Actions, mut parent: Pipes, mut child: Pipes
     ) raises:
         if self.channel >= 0:
-            _checked(external_call["posix_spawn_file_actions_adddup2", Int32](
-                setup.unsafe_ptr(), self.channel, self.channel
-            ))
+            _checked(Platform.inherit(setup, self.channel))
         if self.directory:
             _checked(external_call["posix_spawn_file_actions_addchdir_np", Int32](
                 setup.unsafe_ptr(), self.directory.unsafe_ptr()
             ))
         for i in range(3):
             if self.modes[i] == "inherit":
+                _checked(Platform.standard(setup, Int32(i)))
                 continue
             if self.modes[i] == "ignore":
                 _checked(external_call["posix_spawn_file_actions_addopen", Int32](
@@ -118,12 +109,11 @@ struct Plan(Movable):
 
 
 def _settings(mut attrs: _Attributes, detached: Bool) raises:
-    var empty = Array[UInt64, 16](fill=0)
-    var defaults = Array[UInt64, 16](fill=0)
-    _ = external_call["sigfillset", Int32](defaults.unsafe_ptr())
+    var empty = Platform.SignalSet(fill=0)
+    var defaults = Platform.defaults()
     _checked(external_call["posix_spawnattr_setsigdefault", Int32](attrs.unsafe_ptr(), defaults.unsafe_ptr()))
     _checked(external_call["posix_spawnattr_setsigmask", Int32](attrs.unsafe_ptr(), empty.unsafe_ptr()))
-    var flags = Int16(0x0c | (0x80 if detached else 0))
+    var flags = Platform.flags(detached)
     _checked(external_call["posix_spawnattr_setflags", Int32](attrs.unsafe_ptr(), flags))
 
 
@@ -182,16 +172,6 @@ def launch(plan: Plan, path: String, mut parent: Pipes, mut pid: Int32) raises -
         _ = external_call["posix_spawn_file_actions_destroy", Int32](run.setup.unsafe_ptr())
 
 
-def _wait(kind: Int32, number: Int32) raises -> Int32:
-    # siginfo_t is 128 bytes on Linux x86-64. si_code at 8, si_status at 24.
-    var info = Array[Int32, 32](fill=0)
-    while external_call["waitid", Int32](kind, number, info.unsafe_ptr(), Int32(4)) != 0:
-        var code = errno()
-        if code != EINTR:
-            raise failure("waitid", code)
-    return info[6] if info[2] == 1 else -info[6]
-
-
 struct Process(Movable):
     var pid: Int32
     var fd: Int32
@@ -220,12 +200,7 @@ struct Process(Movable):
             for i in range(3):
                 self.pipes.close(i)
             return
-        self.fd = external_call["pidfd_open", Int32](self.pid, UInt32(0))
-        if self.fd < 0:
-            var saved = errno()
-            _ = external_call["kill", Int32](self.pid, Int32(9))
-            _ = _wait(1, self.pid)
-            raise failure("pidfd_open", saved)
+        self.fd = Platform.monitor(self.pid, self.status)
 
     def __deinit__(deinit self):
         if self.fd >= 0:
@@ -233,17 +208,14 @@ struct Process(Movable):
 
     def wait(mut self) raises:
         if self.fd >= 0:
-            self.status = _wait(3, self.fd)
+            self.status = Platform.wait(self.pid, self.fd)
             close_descriptor(self.fd)
             self.fd = -1
 
     def send(mut self, signal: Int32) raises -> Bool:
         if self.fd < 0:
             return False
-        if external_call["pidfd_send_signal", Int32](self.fd, signal, Int(0), UInt32(0)) < 0:
-            var code = errno()
-            if code == 3:
-                return False
-            raise failure("pidfd_send_signal", code)
+        if not Platform.send(self.pid, self.fd, signal):
+            return False
         self.killed = True
         return True

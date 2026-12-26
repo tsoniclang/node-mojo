@@ -176,6 +176,10 @@ def performance(mut loop: rt_loop.Loop) raises:
 
 def children() raises:
     var args = List[String]()
+    comptime if CompilationTarget.is_linux():
+        _ = node_child_process_linux.Linux.flags(False)
+    else:
+        _ = node_child_process_macos.MacOS.flags(False)
     var plan = node_child_process_launch.Plan("/bin/true", Span(args), None)
     var child = node_child_process_launch.Process(plan, "", 1024, 15)
     node_child_process_pump.pump(child, "".as_bytes(), 0)

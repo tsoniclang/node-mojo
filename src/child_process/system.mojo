@@ -1,4 +1,5 @@
 from std.memory import ArcPointer
+from std.sys.info import CompilationTarget
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending
 from ..stream.descriptor import Descriptor
@@ -85,6 +86,9 @@ def expired(handle: NativeChild) raises:
 
 
 def childReady(mut loop: Loop, handle: NativeChild) raises -> Pending[NoneType]:
+    comptime if CompilationTarget.is_macos():
+        if handle.child[].status:
+            return Pending[NoneType](NoneType())
     return loop.readable(handle.child[].fd)
 
 
