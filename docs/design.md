@@ -341,6 +341,11 @@ compiler options and host.
 
 ### Files of native
 
+Each native test builds against the selected tsonic-mojo runtime.
+On macOS the runtime's Darwin supervisor limits each command and its
+descendants to 6 GiB and 300 seconds for a build or 45 seconds for
+a run. Linux uses the existing systemd scope and timeout.
+
 - `test/native/callback.mojo`
 - `test/native/check.mojo`
 - `test/native/children.mojo`
