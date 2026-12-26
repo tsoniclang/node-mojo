@@ -2,7 +2,7 @@
 from std.ffi import external_call
 from std.sys.info import CompilationTarget
 from ..system.context import environment_address
-from ..system.descriptor import close_descriptor, F_DUPFD_CLOEXEC, set_nonblocking
+from ..system.descriptor import close_descriptor, F_DUPFD_CLOEXEC, set_nonblocking, StatBuffer, mode_of
 from ..system.errors import ENOENT, ENOTDIR, errno, failure, terminated
 from ..system.errno import code_name
 from .linux import Linux
@@ -171,7 +171,7 @@ struct _Invocation(Movable):
     var env: List[Int]
     var child: Pipes
 
-    def launch(self, program: String, path: String, mut pid: Int32) raises -> Int32:
+    def launch(self, program: String, path: String, directory: List[UInt8], mut pid: Int32) raises -> Int32:
         var envp = Int(self.env.unsafe_ptr()) if self.env else environment_address()
         if "/" in program:
             return self.at(program, envp, pid)
@@ -181,6 +181,14 @@ struct _Invocation(Movable):
             var code = self.at(candidate, envp, pid)
             if code == 13:
                 denied = True
+            elif code == ENOTDIR and directory:
+                # A bad PATH entry is skippable. A failed chdir action applies
+                # to every candidate, including a missing executable.
+                var info = StatBuffer(fill=0)
+                if external_call["stat", Int32](directory.unsafe_ptr(), info.unsafe_ptr()) != 0 or (
+                    mode_of(info) & 0o170000
+                ) != 0o040000:
+                    return code
             elif code != ENOENT and code != ENOTDIR:
                 return code
         return Int32(13) if denied else ENOENT
@@ -203,7 +211,7 @@ def launch(plan: Plan, path: String, mut parent: Pipes, mut pid: Int32) raises -
         _checked(external_call["posix_spawnattr_init", Int32](run.attrs.unsafe_ptr()))
         try:
             _settings(run.attrs, plan.detached)
-            return run.launch(plan.file, path, pid)
+            return run.launch(plan.file, path, plan.directory, pid)
         finally:
             _ = external_call["posix_spawnattr_destroy", Int32](run.attrs.unsafe_ptr())
     finally:

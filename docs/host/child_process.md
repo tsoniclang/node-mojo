@@ -20,6 +20,8 @@ uses the configured shell. execFile and spawn pass arguments as an
 array unless the caller explicitly requests shell interpretation.
 Validate NUL, environment keys and mode choices before opening pipes.
 Resolve the executable using the selected environment's PATH.
+Skip a PATH entry that is a regular file. Return ENOTDIR when the
+working directory itself is a file, even for a missing executable.
 
 Create only requested pipes, close-on-exec, and close parent and child
 ends on every failed launch. Set nonblocking on the parent ends only.
