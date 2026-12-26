@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "838195a073219e5435cd43d5157305ca09fe1eb2",
+    "commit": "6dc1030b3e4b029533e92562a175c3834e1eb7fb",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -14,6 +14,9 @@
       "src/crypto/state.ts",
       "src/dgram.ts",
       "src/dgram/state.ts",
+      "src/dns.ts",
+      "src/dns/promises.ts",
+      "src/dns/records.ts",
       "src/events.ts",
       "src/events/wake.rules.json",
       "src/events/wake.ts",

@@ -104,6 +104,9 @@ def check_web(mut loop: rt_loop.Loop) raises:
 
 
 def check_node_network(mut loop: rt_loop.Loop) raises:
+    var dns_defaults = node_dns_native.Defaults()
+    _ = node_dns_channel.Settings()
+    _ = node_dns_native.currentResolver(dns_defaults)
     _ = node_http2_frames.provider()
     _ = node_http2_engine.nativeSession(False, 100, 65535)
     var cache = node_http_clock.DateCache()
