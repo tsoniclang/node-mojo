@@ -423,6 +423,8 @@ def socketGetBuffer(sock: NativeSocket, send: Bool) raises -> UInt32:
 
 
 def socketTTL(sock: NativeSocket, ttl: UInt32, multicast: Bool) raises:
+    if ttl > 255 or (ttl == 0 and not multicast):
+        raise failure("setsockopt", EINVAL)
     if sock.state[].family == INET6:
         _number(sock, 41, _V6_TTL_GROUP if multicast else _V6_TTL, Int32(ttl))
     elif multicast:
