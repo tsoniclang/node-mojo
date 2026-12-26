@@ -48,7 +48,7 @@ def failed() raises:
 def main() raises:
     section("own")
     var count = count_descriptors()
-    for i in range(3):
+    for _ in range(3):
         unread()
         interrupted()
         failed()

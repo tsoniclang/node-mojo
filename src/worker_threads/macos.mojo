@@ -44,7 +44,8 @@ struct MacOS(Socket):
     def send(fd: Int32, vector: Array[Int, 2], attachment: Int32) -> Int:
         # Darwin rejects a non-null msg_control shorter than a header.
         if attachment < 0:
-            return external_call["send", Int](fd, vector[0], vector[1], MSG_NOSIGNAL)
+            var data = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=vector[0])
+            return external_call["send", Int](fd, data, vector[1], MSG_NOSIGNAL)
         # CMSG_LEN and CMSG_SPACE for a single right are both 16 on Darwin.
         var control: Array[Int32, 5] = [16, _SOCKET, _RIGHTS, attachment, 0]
         var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), 16, 0)
