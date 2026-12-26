@@ -82,7 +82,9 @@ notification with no listeners does no work on the delivery queue.
 Use the parsed head directly for routing. Create public Headers once
 for each handler. Automatic fields belong to serialization alone.
 
-`src/http/outgoing.ts` freezes fields before the first write. A complete
+`src/http/outgoing.ts` freezes fields before the first write.
+The same task prepares and sends a normal write. A synchronous flush
+or informational reply passes the already prepared batch to that task. A complete
 body in end can supply its byte length at that point. For streamed
 output use the shared `Output` and `Payload`. Each write has one
 position in the transport order, including informational responses
@@ -117,7 +119,9 @@ is still open.
 Dispatch one request at a time, preserving the unconsumed bytes for the
 next head. Start every attached handler in registration order, even
 when an earlier handler waits. Observe each returned task independently
-through the common delivery service. Drain unread input only after
+through one delivery service per accepted peer. End it on leaving the
+registry, keeping the jobs alive through settlement. An upgrade takes
+over the socket and keeps a separate lifetime. Drain unread input only after
 the response ends. A task started by a handler can continue reading
 after the handler returns. Report late failures even after
 the exchange closes. A handler failure sends 500 if the final head was not sent,
@@ -191,3 +195,7 @@ answer on 100 connections and a 100 MB transfer with Node on a single
 server thread, measuring time, CPU and peak resident memory.
 `test/network/measure.mjs` runs both installed and Node servers with the
 same client. `test/network/measure.ts` is the installed server.
+Measure each server's user and system time separately through
+`resourceUsage()` (Linux getrusage). Sample on the same control
+connection just before and after each timed workload. Keep elapsed
+time, peak memory and main thread time as separate measurements.
