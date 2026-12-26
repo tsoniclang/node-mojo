@@ -39,9 +39,11 @@ function parts(host: string): string[] {
 
 // Whether the host has to be an IPv4 address, or is none.
 export function endsInNumber(host: string): boolean {
-    const list = parts(host);
-    const last = list[list.count - 1];
-    if (last === "") return false;
+    const text = host.endsWith(".") ? host.slice(host.start, host.findLast(".") ?? host.end) : host;
+    const dot = text.findLast(".");
+    const last = dot === null ? text : text.slice(dot.next() ?? text.end);
+    const first = last.start.code;
+    if (first === null || first < "0".code || first > "9".code) return false;
     let digits = true;
     for (const c of last) if (c < "0".code || c > "9".code) digits = false;
     return digits || part(last) !== null;

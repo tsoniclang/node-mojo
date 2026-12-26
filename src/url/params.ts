@@ -29,7 +29,8 @@ export declare class URLHandle implements ImplicitlyCopyable {
     opaque(): boolean;
     query(): string | null;
     fragment(): string | null;
-    parameters(): URLSearchParamsHandle;
+    parameters(): URLSearchParamsHandle | null;
+    attach(entries: owned<string[]>): URLSearchParamsHandle;
     replace(origin: owned<Authority>, location: owned<Location>): void;
     setAuthority(origin: owned<Authority>): void;
     setPath(path: owned<string>): void;

@@ -6,14 +6,18 @@ import { defaultPort, isSpecial, UrlRecord } from "./record";
 
 // The characters without tabs and line ends and, with `trim`, without the leading and trailing controls and spaces.
 export function cleaned(text: string, trim: boolean): uint32[] {
-    let all: uint32[] = [];
-    for (const c of text) all.add(c);
-    let start: uint32 = 0;
-    let end = all.count;
-    while (trim && start < end && all[start] <= 0x20) start += 1;
-    while (trim && end > start && all[end - 1] <= 0x20) end -= 1;
     let out: uint32[] = [];
-    for (const c of all.slice(start, end)) if (c !== 9 && c !== 10 && c !== 13) out.add(c);
+    out.reserve(text.byteCount);
+    let keep: uint32 = 0;
+    for (const c of text) {
+        if (c === 9 || c === 10 || c === 13) continue;
+        if (trim && out.count === 0 && c <= 0x20) continue;
+        out.add(c);
+        if (c > 0x20) keep = out.count;
+    }
+    while (trim && out.count > keep) {
+        const removed = out.pop();
+    }
     return move(out);
 }
 
@@ -34,8 +38,11 @@ export function schemeLength(input: Slice<uint32>): uint32 {
 
 export function schemeText(input: Slice<uint32>, length: uint32): string {
     let out: uint8[] = [];
-    for (const c of input.slice(0, length)) out.add(uint8(c));
-    return textOfBytes(out).lower();
+    out.reserve(length);
+    for (const c of input.slice(0, length)) {
+        out.add(uint8(c >= "A".code && c <= "Z".code ? c + 32 : c));
+    }
+    return textOfBytes(out);
 }
 
 export function skipSlashes(input: Slice<uint32>, start: uint32): uint32 {

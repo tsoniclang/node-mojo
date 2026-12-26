@@ -44,12 +44,7 @@ export function includesCredentials(url: UrlRecord): boolean {
 export function pathText(url: UrlRecord): string {
     const opaque = url.opaque;
     if (opaque !== null) return opaque;
-    let parts: string[] = [];
-    for (const segment of url.segments) {
-        parts.add("/");
-        parts.add(segment);
-    }
-    return parts.join("");
+    return url.segments.count === 0 ? "" : "/" + url.segments.join("/");
 }
 
 export function hostText(url: UrlRecord): string {

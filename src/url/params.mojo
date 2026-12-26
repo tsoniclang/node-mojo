@@ -83,7 +83,7 @@ struct _Parts(Movable):
     var opaque: Bool
     var query: Optional[String]
     var fragment: Optional[String]
-    var parameters: URLSearchParamsHandle
+    var parameters: Optional[URLSearchParamsHandle]
 
     def __init__(out self):
         self.scheme = ""
@@ -95,7 +95,7 @@ struct _Parts(Movable):
         self.opaque = False
         self.query = None
         self.fragment = None
-        self.parameters = URLSearchParamsHandle(List[String]())
+        self.parameters = None
 
 
 struct URLHandle(ImplicitlyCopyable):
@@ -131,8 +131,13 @@ struct URLHandle(ImplicitlyCopyable):
     def fragment(self) -> Optional[String]:
         return self._data[].fragment
 
-    def parameters(self) -> URLSearchParamsHandle:
+    def parameters(self) -> Optional[URLSearchParamsHandle]:
         return self._data[].parameters
+
+    def attach(self, var entries: List[String]) -> URLSearchParamsHandle:
+        var result = URLSearchParamsHandle(entries^)
+        self._data[].parameters = result
+        return result
 
     def replace(self, var origin: Authority, var location: Location):
         self.setAuthority(origin^)
@@ -141,9 +146,10 @@ struct URLHandle(ImplicitlyCopyable):
         data[].opaque = location.opaque
         swap(data[].query, location.query)
         swap(data[].fragment, location.fragment)
-        var entries = List[String]()
-        swap(entries, location.entries)
-        data[].parameters.replace(entries^, False)
+        if data[].parameters:
+            var entries = List[String]()
+            swap(entries, location.entries)
+            data[].parameters.value().replace(entries^, False)
 
     def setAuthority(self, var origin: Authority):
         var data = self._data
@@ -160,7 +166,8 @@ struct URLHandle(ImplicitlyCopyable):
     def setQuery(self, var query: Optional[String], var entries: List[String]):
         var data = self._data
         data[].query = query^
-        data[].parameters.replace(entries^, False)
+        if data[].parameters:
+            data[].parameters.value().replace(entries^, False)
 
     def setFragment(self, var fragment: Optional[String]):
         var data = self._data

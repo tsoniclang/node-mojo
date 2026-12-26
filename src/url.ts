@@ -137,10 +137,15 @@ function required(input: string, base: UrlRecord | null): UrlRecord {
     return move(parsed);
 }
 
+function refreshed(handle: URLHandle, query: string | null): string[] {
+    if (handle.parameters() === null) return [];
+    return pairs(parseForm(query ?? ""));
+}
+
 function replace(handle: URLHandle, record: UrlRecord): void {
     const origin = new Authority(record.scheme, record.username, record.password, record.host, record.port);
     const location = new Location(pathText(record), record.opaque !== null, record.query, record.fragment,
-        pairs(parseForm(record.query ?? "")));
+        refreshed(handle, record.query));
     handle.replace(move(origin), move(location));
 }
 
@@ -201,7 +206,7 @@ export class URL implements Copyable {
 
     private query(): string | null {
         const handle = this.native.parameters();
-        if (!handle.changed()) return this.native.query();
+        if (handle === null || !handle.changed()) return this.native.query();
         if (handle.count() === 0) return null;
         return new URLSearchParams(move(handle)).toString();
     }
@@ -222,7 +227,12 @@ export class URL implements Copyable {
         return originText(this.authority());
     }
 
-    searchParams(): URLSearchParams { return new URLSearchParams(this.native.parameters()); }
+    searchParams(): URLSearchParams {
+        const current = this.native.parameters();
+        if (current !== null) return new URLSearchParams(move(current));
+        return new URLSearchParams(this.native.attach(pairs(parseForm(this.native.query() ?? ""))));
+    }
+
     protocol(): string { return this.native.scheme() + ":"; }
     username(): string { return this.native.username(); }
     password(): string { return this.native.password(); }
@@ -293,7 +303,7 @@ export class URL implements Copyable {
     setSearch(value: string): void {
         let url = new UrlRecord(this.native.scheme());
         setSearch(url, value);
-        this.native.setQuery(url.query, pairs(parseForm(url.query ?? "")));
+        this.native.setQuery(url.query, refreshed(this.native, url.query));
     }
 
     setHash(value: string): void {

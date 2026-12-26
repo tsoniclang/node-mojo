@@ -23,6 +23,7 @@
     "URLHandle.query": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [], "receiver": {"escapes": "no"}},
     "URLHandle.fragment": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [], "receiver": {"escapes": "no"}},
     "URLHandle.parameters": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [], "receiver": {"escapes": "no"}},
+    "URLHandle.attach": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [{}], "receiver": {"escapes": "no"}},
     "URLHandle.replace": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [{}, {}], "receiver": {"escapes": "no"}},
     "URLHandle.setAuthority": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [{}], "receiver": {"escapes": "no"}},
     "URLHandle.setPath": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [{}], "receiver": {"escapes": "no"}},

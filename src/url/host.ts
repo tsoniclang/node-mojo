@@ -2,7 +2,8 @@ import { common, ICU } from "../intl/icu";
 // Owns the host parser of the URL Standard.
 import { endsInNumber, parseIpv4 } from "./ipv4";
 import { parseIpv6 } from "./ipv6";
-import { controlSet, decodeText, encodeText } from "./percent";
+import { addEncoded, controlSet, decodeText, textOfBytes } from "./percent";
+import { addUtf8 } from "../text/utf8";
 
 // The ASCII form of a domain by UTS 46, or null. Only for names outside ASCII.
 declare function nativeDomainToAscii(service: ICU, domain: string): string | null;
@@ -40,28 +41,41 @@ function bracketed(input: Slice<uint32>): string | null {
     return parseIpv6(input.slice(1, input.count - 1));
 }
 
-function textOfCharacters(input: Slice<uint32>): string | null {
-    let parts: string[] = [];
+function opaqueName(input: Slice<uint32>): string | null {
+    let bytes: uint8[] = [];
     for (const c of input) {
-        const part = string.fromCode(c);
-        if (part === null) return null;
-        parts.add(part);
+        if (isForbiddenHost(c)) return null;
+        addEncoded(bytes, c, controlSet);
     }
-    return parts.join("");
+    return textOfBytes(bytes);
+}
+
+function encodedDomain(input: Slice<uint32>): string | null {
+    let bytes: uint8[] = [];
+    for (const c of input) addUtf8(bytes, c);
+    const domain = toAscii(decodeText(bytes));
+    if (domain === null || domain.isEmpty) return null;
+    for (const c of domain) if (isForbiddenDomain(c)) return null;
+    return domain;
+}
+
+function domainName(input: Slice<uint32>): string | null {
+    let bytes: uint8[] = [];
+    bytes.reserve(input.count);
+    for (const c of input) {
+        if (c === "%".code || c > 0x7F) return encodedDomain(input);
+        if (isForbiddenDomain(c)) return null;
+        bytes.add(uint8(c >= "A".code && c <= "Z".code ? c + 32 : c));
+    }
+    return textOfBytes(bytes);
 }
 
 // The host in its written form, or null if the text is no host. An opaque host is one of a scheme that is not special.
 export function parseHost(input: Slice<uint32>, opaque: boolean): string | null {
     if (input.count > 0 && input[0] === "[".code) return bracketed(input);
-    const text = textOfCharacters(input);
-    if (text === null) return null;
-    if (opaque) {
-        for (const c of input) if (isForbiddenHost(c)) return null;
-        return encodeText(text, controlSet);
-    }
-    const domain = toAscii(decodeText(text.toBytes()));
-    if (domain === null || domain === "") return null;
-    for (const c of domain) if (isForbiddenDomain(c)) return null;
-    if (endsInNumber(domain)) return parseIpv4(domain);
+    if (opaque) return opaqueName(input);
+    if (input.count === 0) return null;
+    const domain = domainName(input);
+    if (domain !== null && endsInNumber(domain)) return parseIpv4(domain);
     return domain;
 }

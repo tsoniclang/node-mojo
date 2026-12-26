@@ -34,20 +34,24 @@ export function shortenPath(url: mut<UrlRecord>): void {
     const removed = url.segments.pop();
 }
 
-function isSingleDot(segment: string): boolean {
-    return segment === "." || segment.lower() === "%2e";
-}
-
-function isDoubleDot(segment: string): boolean {
+function dots(segment: string): uint32 {
+    if (segment === ".") return 1;
+    if (segment === "..") return 2;
+    const size = segment.byteCount;
+    if (size !== 3 && size !== 4 && size !== 6) return 0;
+    if (!segment.startsWith("%") && !segment.startsWith(".")) return 0;
     const lower = segment.lower();
-    return lower === ".." || lower === ".%2e" || lower === "%2e." || lower === "%2e%2e";
+    if (lower === "%2e") return 1;
+    if (lower === ".%2e" || lower === "%2e." || lower === "%2e%2e") return 2;
+    return 0;
 }
 
 function addSegment(url: mut<UrlRecord>, segment: string, slash: boolean): void {
-    if (isDoubleDot(segment)) {
+    const count = dots(segment);
+    if (count === 2) {
         shortenPath(url);
         if (!slash) url.segments.add("");
-    } else if (isSingleDot(segment)) {
+    } else if (count === 1) {
         if (!slash) url.segments.add("");
     } else if (url.scheme === "file" && url.segments.count === 0 && isLetterAnd(segment, "|")) {
         const bar = segment.findLast("|");
