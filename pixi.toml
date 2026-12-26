@@ -1,0 +1,10 @@
+[dependencies]
+mojo-compiler = "==1.3.0"
+icu = ">=74,<100"
+openssl = ">=3.5,<4"
+libzlib = ">=1.3,<2"
+libbrotlidec = ">=1.2,<2"
+c-ares = ">=1.34,<2"
+libnghttp2 = ">=1.69,<2"
+libbrotlienc = ">=1.2,<2"
+zstd = ">=1.5,<2"

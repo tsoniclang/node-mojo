@@ -8,28 +8,35 @@ operations. A compiled program runs without Node.js.
 
 ## Install and run a program
 
-Create `pixi.toml` in an empty directory. Replace `file:///path/to/channel`
-with the absolute URL of a channel containing the packages. This example
-uses Linux x64 with glibc 2.38 or later.
+In an empty folder on Linux x64 with glibc 2.38 or later, create
+`pixi.toml` for the native packages.
 
 ```toml
 [workspace]
 name = "app"
-channels = ["file:///path/to/channel", "https://conda.modular.com/max", "conda-forge"]
+channels = ["https://conda.modular.com/max", "conda-forge"]
 platforms = [{ subdir = "linux-64", glibc = "2.38" }]
 
 [dependencies]
-tsonic-mojo = "*"
 mojo = "==1.3.0"
-node-mojo = "*"
-
-[tasks]
-build = "tsonic-mojo build && mojo build -I out/mojo out/mojo/start.mojo -o app"
+icu = ">=74,<100"
+openssl = ">=3.5,<4"
+libzlib = ">=1.3,<2"
+libbrotlidec = ">=1.2,<2"
+c-ares = ">=1.34,<2"
+libnghttp2 = ">=1.69,<2"
+libbrotlienc = ">=1.2,<2"
+zstd = ">=1.5,<2"
 ```
+
+Install the compiler and library with npm.
 
 ```sh
 pixi install
-pixi run tsonic-mojo new
+npm init -y
+npm install --save-dev tsonic @tsonic/mojo
+npm install @tsonic/node-mojo
+npx tsonic new mojo
 ```
 
 Replace `src/main.ts` with this program.
@@ -48,8 +55,9 @@ export function main(): void {
 Build the program and run it.
 
 ```sh
-pixi run tsonic-mojo check
-pixi run build
+pixi run npx tsonic check
+pixi run npx tsonic build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 

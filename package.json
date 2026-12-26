@@ -1,6 +1,6 @@
 {
   "name": "@tsonic/node-mojo",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "The modules node:fs, node:path, node:os and others for programs in Tsonic that are built for Mojo.",
   "license": "MIT",
   "type": "module",
@@ -10,7 +10,8 @@
   },
   "files": [
     "src",
-    "tsonic.json"
+    "tsonic.json",
+    "pixi.toml"
   ],
   "publishConfig": {
     "access": "public"
