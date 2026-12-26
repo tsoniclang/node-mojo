@@ -1,7 +1,7 @@
 # Only a channel connected to the process that launched this worker establishes its identity.
 from std.sys.info import CompilationTarget
-from .worker_linux import Linux
-from .worker_macos import MacOS
+from .parent_linux import Linux
+from .parent_macos import MacOS
 from std.ffi import external_call
 from .descriptor import close_descriptor, set_cloexec
 from .errors import errno, failure

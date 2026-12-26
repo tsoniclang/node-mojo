@@ -414,12 +414,12 @@ def workers() raises:
     _ = node_worker_threads_descriptor.Descriptor(-1)
     comptime if CompilationTarget.is_linux():
         var sockets = node_worker_threads_linux.Linux.pair()
-        _ = node_system_worker_linux.Linux.peer(sockets[0])
+        _ = node_system_parent_linux.Linux.peer(sockets[0])
         node_system_descriptor.close_descriptor(sockets[0])
         node_system_descriptor.close_descriptor(sockets[1])
     else:
         var sockets = node_worker_threads_macos.MacOS.pair()
-        _ = node_system_worker_macos.MacOS.peer(sockets[0])
+        _ = node_system_parent_macos.MacOS.peer(sockets[0])
         node_system_descriptor.close_descriptor(sockets[0])
         node_system_descriptor.close_descriptor(sockets[1])
     var first = node_worker_threads_native.pair(-200, -201)
