@@ -109,10 +109,18 @@ The loop which owns the socket invokes each listener.
 `Server.closed()` waits for the existing close notification under the
 [common contract](https://github.com/tsoniclang/node-js/blob/main/docs/net/net.md#waiting-for-server-close).
 Use the same private `src/net/closed.ts` wait and the existing `onClose`
-subscription in net, TLS and HTTP. HTTPS delegates to HTTP. The task
+subscription in the shared `ServerHandle`. Net, TLS and HTTP delegate
+to it and HTTPS delegates to HTTP. The service distinguishes an unused
+server, an outstanding bind, a listener, a listener draining clients,
+and a completed close. Its wait covers the listening and draining
+states. Closing removes the listening socket immediately. The service
+owns one drain task in its pending deliveries until the last client
+leaves, even if the original caller drops its close task. Publish the
+closed state before invoking any close listeners. The caller's task
 owns its wake registration and detaches it on every exit. No timer or
 polling is needed. Check multiple waiters, a dropped task and a call
-when the server is not listening.
+before listening or after closure. On TCP and HTTP also start a
+wait after close begins and verify the complete delayed reply.
 Use the [common transport owner](../io/events.md#transport-delivery).
 A subscription referring back to its own source must capture a weak
 reference, for example `const source = socket.weak()` for a
