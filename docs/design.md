@@ -23,10 +23,10 @@ folder implements its declarations in the folder's `__init__.mojo`.
 
 | Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| values | package | Linux target and ABI check | — | `src` | — | `docs/design.md` | `test/support` |
+| values | package | Compilation target and ABI check | — | `src` | — | `docs/design.md` | `test/support` |
 | values | text | Shared bytes, C strings, encoding, ordering and UTC clock | — | `src/text` | — | `docs/design.md` | `test/native` |
 | values | intl | Lazy ICU symbol lookup | — | `src/intl` | — | `docs/design.md` | `test/native` |
-| values | system | OpenSSL loader, Linux descriptors and errors | text | `src/system` | — | `docs/design.md` | `test/native` |
+| values | system | Library names, OpenSSL loader, descriptors, signals and errors | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | assert | Assertions and failure checks | — | `src`, `src/assert` | `src/assert/strict.ts`, `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
 | values | path | Lexical path operations | system | `src`, `src/path` | `src/path/posix.ts`, `src/path/win32.ts`, `src/path.ts` | `docs/host/path.md` | `contract/cases/path` |
 | values | os | Host queries and constants | system, text | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
@@ -132,25 +132,29 @@ error path. The loop ends outstanding registrations at program exit.
 
 ## 5. Native dependencies
 
-Linux x86-64 supplies glibc (tested with 2.43). In addition to the
-[platform details](HLD.md#linux-only), descriptor readiness, inotify,
-pidfds, eventfd, socket flags, termios, ioctl and native record layouts
-are Linux only. Each owning page states where they are used. Load optional
-libraries locally at first use through glibc dlopen using the stated
-soname, RTLD_NOW and RTLD_NODELETE. Resolve symbols from the matching
+The [operating system boundary](HLD.md#operating-systems) uses glibc
+on Linux x86-64 and libSystem on macOS arm64. Each native owner
+selects its implementation from the compilation target. The [shared
+library table](https://github.com/tsoniclang/globals-mojo/blob/main/src/system/libraries.mojo)
+provides every filename at the pinned revision. Use the same names
+for diagnostics. Load optional libraries locally at first use with
+RTLD_NOW and RTLD_NODELETE. Resolve symbols from the matching
 handle and report a missing dependency by library or symbol name.
 An operation which cannot fail uses stored results or direct host
 primitives, never a fallible lazy load.
 
-| Service | SONAME | Tested version |
-| --- | --- | --- |
-| Digests and TLS | libcrypto.so.3, libssl.so.3 | 3.5.5 |
-| Raw DNS | libcares.so.2 | 1.34.6 |
-| HTTP/2 | libnghttp2.so.14 | 1.72.0 |
-| Compression | libz.so.1 | 1.3.1 |
-| Brotli | libbrotlienc.so.1, libbrotlidec.so.1 | 1.2.0 |
-| Zstandard | libzstd.so.1 | 1.5.7 |
-| Domain names and text | libicuuc.so.99 through .74 | 78.2 |
+| Service | Linux | macOS | Tested on Linux |
+| --- | --- | --- | --- |
+| Digests and TLS | libcrypto.so.3, libssl.so.3 | libcrypto.3.dylib, libssl.3.dylib | 3.5.5 |
+| Raw DNS | libcares.so.2 | libcares.2.dylib | 1.34.6 |
+| HTTP/2 | libnghttp2.so.14 | libnghttp2.14.dylib | 1.72.0 |
+| Compression | libz.so.1 | libz.1.dylib | 1.3.1 |
+| Brotli | libbrotlienc.so.1, libbrotlidec.so.1 | libbrotlienc.1.dylib, libbrotlidec.1.dylib | 1.2.0 |
+| Zstandard | libzstd.so.1 | libzstd.1.dylib | 1.5.7 |
+| Domain names and text | libicuuc.so.N | libicuuc.N.dylib | 78.2 |
+
+Try ICU majors from 99 down to 74. The symbol suffix must agree
+with the major of the loaded library.
 
 The root `pixi.toml` declares the required native packages and their
 version ranges. The npm archive of `@tsonic/node-mojo` includes this
@@ -233,12 +237,16 @@ compiler options and host.
 
 - `src/system/__init__.mojo`
 - `src/system/worker.mojo`
+- `src/system/worker_linux.mojo`
+- `src/system/worker_macos.mojo`
 - `src/system/context.mojo`
 - `src/system/context.rules.json`
 - `src/system/context.ts`
 - `src/system/descriptor.mojo`
 - `src/system/errno.mojo`
 - `src/system/errors.mojo`
+- `src/system/libraries.mojo`
+- `src/system/signals.mojo`
 - `src/system/openssl.mojo`
 - `src/system/write.mojo`
 

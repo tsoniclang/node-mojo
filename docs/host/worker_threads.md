@@ -61,13 +61,16 @@ All descriptors use CLOEXEC except the one explicitly inherited at
 launch. The parent passes its PID and the channel number in two private
 environment entries. On first use, compare the declared parent with
 getppid and the Unix socket credentials. A grandchild of the original
-parent cannot become its worker through inherited strings. Restore
-Set Linux PR_SET_PDEATHSIG to SIGKILL, compare getppid again,
+parent cannot become its worker through inherited strings. On Linux use SO_PEERCRED and set
+PR_SET_PDEATHSIG to SIGKILL. On macOS use LOCAL_PEERPID and a
+DISPATCH_PROC_EXIT source on the parent PID. A native callback on a
+system queue ends the worker even if its application loop is busy.
+After installing the monitor, compare getppid again,
 restore CLOEXEC and remove the two entries. End immediately on loss of the verified
 parent. The parent's existing exit hook terminates live workers.
 Until a worker first uses the module, killing its parent from outside
 can leave that worker running. The parent always obtains the exit from
-a pidfd. A copied channel cannot postpone the exit.
+the child status monitor. A copied channel cannot postpone the exit.
 Reject nonempty VM flags or explicit isolate limits. The host owns
 the process stack and heap. A completed termination returns the worker
 exit result, with 1 for an explicit stop. A subsequent termination fails.
@@ -79,17 +82,26 @@ an interrupted transfer, inheritance and termination.
 
 ## Owners
 
-`src/system/worker.mojo` owns the Linux identity check. The program's
+`src/system/worker.mojo` owns the identity check. It selects the native
+peer and parent monitor in `system/worker_linux.mojo` or `system/worker_macos.mojo`
+at compile time. The program's
 ordinary status and error handlers stay in `events/registry.mojo`.
 Use their existing tickets for local message, close and error delivery.
 Each endpoint has a private key. Snapshot registered handlers before
 calling them and release them on close, transfer or shutdown. Avoid
 duplicate readers when a parent port has more than one wrapper.
 
-`worker_threads/frames.mojo` owns framing, byte positions and the Linux
-sendmsg and recvmsg boundary. Never reuse a descriptor number in a
+`worker_threads/frames.mojo` owns framing and byte positions. At compile
+time it selects `worker_threads/linux.mojo` or `worker_threads/macos.mojo`
+for socketpair, sendmsg and recvmsg. Each host uses its own msghdr,
+SOL_SOCKET and ancillary layout for exactly one SCM_RIGHTS descriptor.
+`worker_threads/descriptor.mojo` owns an attached descriptor until transfer. Never reuse a descriptor number in a
 delayed callback. A transfer keeps the actual descriptor until a byte
-of its header is sent. Receive with MSG_CMSG_CLOEXEC. Read only the
+of its header is sent. On Linux receive with MSG_CMSG_CLOEXEC
+and send with MSG_NOSIGNAL. On macOS use SO_NOSIGPIPE, mark both ends
+nonblocking and close-on-exec and set FD_CLOEXEC on each received
+descriptor before publication. Reject truncated and multiple transfers,
+closing every delivered descriptor on failure. Read only the
 remaining bytes of the current header or payload. The next message
 always begins at a header boundary. `worker_threads/ports.ts` owns
 read and write waits, dispatch and the listener adapters. It shares
@@ -129,6 +141,8 @@ Answer 100 successive messages in order from a worker and a channel
 whose peer has closed. Include a post before the receiving port starts.
 Check both final counts at exit or close over 200 runs.
 `test/platform/worker-limits.ts` checks isolate limits, inheritance and parent loss.
+For ordinary exit and SIGKILL it reads the worker PID and checks that
+the worker is absent or a zombie within the same deadline on either host.
 Check the frame and transfer boundary in `test/native/frames.mojo`.
 
 ### Worker input
@@ -143,6 +157,9 @@ owned input.
 - `src/worker_threads.ts`
 - `src/worker_threads/__init__.mojo`
 - `src/worker_threads/frames.mojo`
+- `src/worker_threads/descriptor.mojo`
+- `src/worker_threads/linux.mojo`
+- `src/worker_threads/macos.mojo`
 - `src/worker_threads/native.mojo`
 - `src/worker_threads/native.rules.json`
 - `src/worker_threads/native.ts`

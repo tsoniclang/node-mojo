@@ -21,6 +21,8 @@ Load the [system libraries](../design.md#5-native-dependencies) on first
 use with `RTLD.NOW | RTLD.NODELETE`. Each context owns its handle
 through the final call. The library stays mapped between operations,
 including Brotli encoding and both directions of Zstandard.
+Use the names in `src/system/libraries.mojo` both to load and to report
+the missing library on either host.
 Keep the target's integer widths for levels, flags, counts and results. Select
 the window for gzip, zlib, raw DEFLATE or automatic unzip and install
 the supplied dictionary in the codec that consumes it. There is no

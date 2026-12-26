@@ -2,7 +2,7 @@
 
 The [common contract](https://github.com/tsoniclang/node-js/blob/main/docs/host/crypto.md)
 defines the operations, options and errors. The provider is OpenSSL 3
-on Linux. Load only libcrypto and only when needed.
+on Linux and macOS. Load only libcrypto and only when needed.
 
 ## Owners
 
@@ -54,13 +54,14 @@ the initiating thread.
 
 OpenSSL performs digest, cipher, signature, key derivation, agreement
 and equal-length comparison. Refuse unequal lengths before comparison.
-Pass all uint32 random buffer sizes through to the kernel. Preserve
+Accept all uint32 random buffer sizes. Preserve
 OpenSSL input widths. In particular, validate PBKDF2 result lengths
 before allocating the output passed to a C int parameter. HKDF takes
 an int for each input length and a size_t for its output. Its provider
 owns the limit on the information string. Scrypt uses size_t lengths.
-Use the kernel random source for random buffers and UUIDs. Retry a
-short read or interruption. Sample an integer range without modulo bias.
+For random buffers and UUIDs, select the host operation at compile time.
+`src/crypto/linux.mojo` retries getrandom on a short read or interruption.
+`src/crypto/macos.mojo` calls arc4random_buf once for the whole span. Sample an integer range without modulo bias.
 The UUID has version four and the standard variant. `CryptoState` refills a
 block of 128 identifiers on demand. It consumes each set of 16 random
 bytes only once and advances the cursor only after a successful refill.
@@ -93,6 +94,8 @@ cancelled derivation or key generation has one release path.
 - `src/crypto/keys.mojo`
 - `src/crypto/material.mojo`
 - `src/crypto/native.mojo`
+- `src/crypto/linux.mojo`
+- `src/crypto/macos.mojo`
 - `src/crypto/native.rules.json`
 - `src/crypto/native.ts`
 - `src/crypto/pkey.mojo`

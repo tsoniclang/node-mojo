@@ -1,6 +1,6 @@
 # High-level design of node-mojo
 
-`node-mojo` supplies the installed library `node:` on Linux x86-64 with Mojo 1.3.0.
+`node-mojo` supplies the installed library `node:` for Linux x86-64 and macOS arm64 with Mojo 1.3.0.
 Programs import the same names as on JavaScript.
 
 ## 1. Public contract
@@ -11,7 +11,7 @@ defines the common rules and intentional differences from Node. Its
 and linked scope pages define the modules, exports and complete signatures.
 The failure points, ownership and aliases of those operations apply here.
 [Differences of the targets](differences.md) include native numbers,
-UTF-8 positions and the lifetime of main. Linux supplies details the contract leaves open, such as error
+UTF-8 positions and the lifetime of main. The operating system supplies details the contract leaves open, such as error
 text after a code. Only an operation impossible on this platform can be
 absent from the completed library. The scope must identify it and give the
 reason. An import then gets the ordinary missing-export diagnostic.
@@ -28,7 +28,7 @@ The process snapshots and portable validation come from `process/values.ts`.
 `process/streams.ts` supplies the common ReadStream and WriteStream
 contracts. The endpoint adapters, terminal and event source are native.
 In the file group, `fs/stats.ts` owns the value classes and the conversion from
-Linux stat fields belongs in a different, private file. `path/parts.ts` in
+native stat fields belongs in a different, private file. `path/parts.ts` in
 the shared form owns ParsedPath. Local lexical helpers need a private path
 distinct from that file. The byte check alone proves no public signature.
 
@@ -58,8 +58,8 @@ Values provide data and independent host operations. Delivery owns
 events, timed work and byte streams. Services provide files, process
 resources and data processing. Network services build on those layers.
 Open flags, status and descriptor I/O belong in `system` below both
-files and streams. Process and OS queries share its Linux record reads
-and environment lookup. That layer also owns the Linux descriptor
+files and streams. Process and OS queries share its native record reads
+and environment lookup. That layer also owns the native descriptor
 writer and system error reporting independently of console and network.
 HTTPS supplies the TLS policy to HTTP. HTTP sees only the effective
 transport settings.
@@ -83,29 +83,29 @@ by commit from globals-mojo. Only this provider needs raw DNS and HTTP/2.
 - Native files supply platform calls and loops over system operations.
   They use Mojo's standard library where its results meet the contract.
   File operations use libc through `std.ffi.external_call` because callers
-  need the system error code. Digests use `libcrypto.so.3`.
+  need the system error code. Digests use OpenSSL 3.
 - The [target's library design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md)
   governs native declarations and package discovery. The build links the
   source directory once under `tsonic_native/<package>`. The root and each
   folder of native modules have `__init__.mojo`. Imports within the package are relative.
-  One compile-time assertion in the root package requires Linux x86-64.
-  The stat layout, system record offsets and constants use that ABI.
+  The root package checks the target at compile time. Each native module
+  selects its ABI once. Separate the host files when the operations differ.
   Each external declaration has its implementation in the matching module
   and its facts in the adjacent rules file. Overloads share a name.
 
-### Linux only
+### Operating systems
 
 Keep system details in the following owners under `src/`. The public
 operations, including Windows path syntax in `node:path/win32`, are
-independent of a port to macOS.
+independent of the host.
 
-| Owner | Linux only |
+| Owner | Native operations |
 | --- | --- |
-| `__init__.mojo` and `system/errors.mojo` | Linux x86-64 target check, system error constants, paths and file failures |
+| `__init__.mojo` and `system/errors.mojo` | Linux x86-64 or macOS arm64 target check, system error constants, paths and file failures |
 | `system/__init__.mojo`, `system/descriptor.mojo` | `stat` layout, file flags, mode bits, positioning and descriptor operations |
 | `system/context.mojo` | libc environment, current directory and dynamic symbol lookup |
-| `system/worker.mojo` | Unix socket credentials, descriptor inheritance, parent identity and `PR_SET_PDEATHSIG` |
-| `child_process/launch.mojo`, `child_process/pump.mojo`, `child_process/system.mojo` | glibc spawn file actions, `pipe2`, pidfds, polling, waiting and signals |
+| `system/worker.mojo` | Unix socket credentials, descriptor inheritance and parent loss through `PR_SET_PDEATHSIG` or a dispatch process source |
+| `child_process/launch.mojo`, `child_process/pump.mojo`, `child_process/system.mojo` | Native spawn actions and pipes, child status through a pidfd on Linux or a private kqueue on macOS, waiting and signals |
 | `worker_threads/frames.mojo`, `worker_threads/native.mojo` | Unix socket pairs, process number, `msghdr` and `SCM_RIGHTS` |
 | `fs/__init__.mojo`, `fs/file.mojo`, `fs/handle.mojo`, `fs/tree.mojo`, `fs/copy.mojo` | `statfs` and `dirent` layouts, `AT_*` values, clock numbers and `copy_file_range` |
 | `fs/inotify.mojo` | Nonblocking inotify descriptors, events and watch ownership |
@@ -115,20 +115,20 @@ independent of a port to macOS.
 | `process/native.mojo`, `events/registry.mojo` | Linux termios and window-size layout, raw mode, terminal ioctls and standard descriptors |
 | `readline/edit.mojo` | glibc locale handles and terminal column widths |
 | `performance/clock.mojo` | Linux clock numbers, tick frequency and process start ticks in `/proc/self/stat` |
-| `events/signals.mojo` | Nonblocking eventfd, pending mask, sigaction, SA_RESTART and saved Linux signal dispositions |
+| `events/signals.mojo` | Linux eventfd or macOS EVFILT_SIGNAL, pending mask and saved dispositions. `system/signals.mojo` supplies names and numbers |
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
-| `system/openssl.mojo` | OpenSSL 3 library loading and Linux loader flags |
-| `crypto/native.mojo` | `getrandom` and OpenSSL operations |
+| `system/openssl.mojo` | OpenSSL 3 library loading and native loader flags |
+| `crypto/native.mojo` | `getrandom` on Linux, `arc4random_buf` on macOS, OpenSSL operations |
 | `crypto/algorithms.mojo`, `crypto/derivation.mojo`, `crypto/functions.mojo`, `crypto/hash.mojo`, `crypto/signing.mojo`, `crypto/kdf.mojo`, `crypto/keys.mojo`, `crypto/material.mojo`, `crypto/pkey.mojo`, `crypto/transform.mojo` | Symbol calls into the loaded OpenSSL libraries |
 | `network/address.mojo`, `network/socket.mojo`, `network/context.mojo`, `network/selection.mojo`, `network/tls.mojo`, `tls/peer.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 |
 | `dns/channel.mojo`, `dns/native.mojo` | `libcares.so.2`, resolver events and numeric network address conversion |
 | `http2/engine.mojo`, `http2/frames.mojo` | `libnghttp2.so.14` and its native callbacks |
-| `streams/brotli.mojo`, `streams/compression.mojo`, `zlib/brotli.mojo`, `zlib/zstd.mojo` | Linux library names and loading for Brotli, zlib and Zstandard |
+| `streams/brotli.mojo`, `streams/compression.mojo`, `zlib/brotli.mojo`, `zlib/zstd.mojo` | Host names from `system/libraries.mojo` and loading for Brotli, zlib and Zstandard |
 | `text/cstring.mojo` | Length and conversion of borrowed C strings |
 | `text/clock.mojo` | glibc calendar layout, `gmtime_r` and the real-time clock |
 | `system/errno.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
-| `system/write.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/design.md#5-native-files) for protected writes and ICU loading |
+| `system/write.mojo` and `intl/icu.mojo` | [Shared native bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/design.md#5-native-files) for protected writes and ICU loading |
 
 ## 4. Directories
 

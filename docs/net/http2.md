@@ -48,7 +48,8 @@ Close prevents new requests, drains live streams and
 ends the transport. End of data and protocol close are distinct, since
 data can remain readable after both ends have finished sending.
 
-`engine.ts` declares the private Tsonic interface for libnghttp2.so.14, version 1.69 or later.
+`engine.ts` declares the private Tsonic interface for nghttp2 ABI 14, version 1.69 or later.
+The [shared library table](../design.md#5-native-dependencies) supplies the native filename.
 [1.68](https://github.com/nghttp2/nghttp2/blob/v1.68.0/lib/nghttp2_session.c#L3620-L3640)
 ends the connection on a request with an empty path or a status field.
 [1.69](https://github.com/nghttp2/nghttp2/blob/v1.69.0/lib/nghttp2_session.c)

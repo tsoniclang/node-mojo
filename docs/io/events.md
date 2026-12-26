@@ -139,7 +139,12 @@ for an error without another receiver goes through this same runtime
 path. Keep the response of an HTTP request handler and ordinary
 failures observed by a caller with their existing receiver.
 
-`src/events/signals.mojo` owns one Linux nonblocking close-on-exec eventfd.
+`src/system/signals.mojo` supplies the signal names and their native
+numbers to the `node:os` table. Retain distinct names for aliases, in
+the order used for reverse lookup. `src/events/signals.mojo` selects
+the host source at compile time.
+
+On Linux, `src/events/linux.mojo` owns one nonblocking close-on-exec eventfd.
 Only the program loop starts and consumes it. Linux x86-64 uses the
 glibc sigaction fields and offsets. Mojo 1.3 has no mutable module
 variables. One private assembly expression in this module supplies
@@ -160,6 +165,16 @@ retaining the program's protection against SIGPIPE. Never run the
 callbacks in a signal context. Report installation and reading errors
 with their saved system code. A child receives default dispositions
 before executing its program.
+
+On macOS, `src/events/macos.mojo` registers EVFILT_SIGNAL filters
+on a private kqueue. Save the original disposition and install a
+returning handler with SA_RESTART so a subscribed signal cannot take
+its default action. A ready queue wakes the main loop. A nonblocking
+read collects the current signal numbers into one mask, then delivery
+takes the lowest set bit each time. A repeat in a batch is one
+notification. Removing a listener clears its bit, removes the filter
+on final detach and restores the disposition. Final shutdown restores
+all remaining dispositions. The native handler never invokes the program.
 
 Warnings are removed for delivery in order. If a listener fails, offer
 its failure to the uncaught listener and continue with the next warning
@@ -209,6 +224,8 @@ callback ownership at its own platform edge.
 - `src/events/registry.rules.json`
 - `src/events/registry.ts`
 - `src/events/signals.mojo`
+- `src/events/linux.mojo`
+- `src/events/macos.mojo`
 - `src/events/transport.mojo`
 - `src/events/transport.rules.json`
 - `src/events/transport.ts`

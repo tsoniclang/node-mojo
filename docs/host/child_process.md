@@ -12,7 +12,7 @@ the option and result records and `src/process/environment.ts`
 for the environment snapshot. `src/child_process/bindings.ts` supplies
 launch and execution to the common overloads. `platform.ts` owns the
 ChildProcess facade and event delivery. `system.ts`, `system.mojo` and
-the adjacent rules provide the Linux boundary. `launch.mojo` owns
+the adjacent rules provide the native boundary. `launch.mojo` owns
 descriptor setup and launch. `pump.mojo` owns the synchronous transfer
 loop and shared capture. The package root is empty. Use posix_spawn with file actions for the
 child's working directory and standard descriptors. A shell command
@@ -48,13 +48,13 @@ own their inputs. A detached or final listener releases exactly once.
 The program loop owns one status monitor per spawn and registers it
 before returning. Its first turn delivers spawn or start failure.
 Dropping a process handle releases its pipe references. Other stream owners
-can still read. The monitor keeps the pidfd until reaping. It holds only a weak reference to
+can still read. The monitor keeps the native status descriptor until reaping. It holds only a weak reference to
 the wrapper's outputs while waiting. A pending wait observes a stored
 exit when an uncaught-error listener handles a callback failure. Repeated or concurrent waiters never
 reap a second time. No ref flag is observable on this target.
 
 A worker uses the same plan and one extra inherited Unix socket.
-Add a dup2 action to clear CLOEXEC for that descriptor in the child.
+Use a dup2 action on Linux or an explicit inheritance action on macOS.
 The worker supplies the two identity entries while building its private
 environment. Ordinary child launches never inherit a worker channel.
 
@@ -65,7 +65,12 @@ are done. The process does not own any bytes buffered for a public
 pipe. A full pipe blocks the child. A timeout or signal can still
 interrupt that process.
 
-### Linux-only boundary
+### Native launch and exit
+
+`launch.mojo` selects `linux.mojo` or `macos.mojo` at compile time.
+The selected type supplies the file action and attribute layouts, pipe
+creation, inherited descriptor actions, signal mask and flags, and the
+operations to monitor, signal and reap one child.
 
 Use posix_spawn_file_actions_addchdir_np, POSIX_SPAWN_SETSID for
 detached launches, pipe2, F_DUPFD_CLOEXEC, pidfd_open,
@@ -74,6 +79,22 @@ masks start empty. Reset ignored signals in the child. The parent's
 signal settings are unchanged. A pidfd-open failure ends and reaps
 that unreported child. Before launch or while no signal can be sent,
 release all private descriptors on failure.
+
+On macOS arm64 the action and attribute objects each hold one opaque
+pointer. Set POSIX_SPAWN_CLOEXEC_DEFAULT and identify each inherited
+standard descriptor or worker channel with an explicit file action.
+Pipe ends have FD_CLOEXEC. Move new descriptors above 2 and make only
+the parent end nonblocking. Set POSIX_SPAWN_SETSID for a detached child.
+
+Register EVFILT_PROC and NOTE_EXIT on a private kqueue for this PID.
+If registration returns ESRCH, the child has exited already. Call waitpid
+immediately and save the result. The asynchronous wait then completes
+without registering a descriptor. Otherwise the loop or the synchronous
+pump waits for the queue to become readable before waitpid. Record a
+normal exit or the negative signal number and close the queue. Retry
+waitpid after EINTR. Send a signal with kill only while the child remains
+unreaped. If the status monitor cannot be installed, terminate and reap
+the child before reporting the setup error.
 
 A plan owns strings and exposes no raw address. Build argv and envp
 only after all strings are final. A failed validation, launch, signal,
@@ -84,7 +105,7 @@ from its slot transfers it once. Only the registering thread accesses
 these fields. All native operations return before callbacks run.
 The monitor defers delivery with an immediate. Await
 each output concurrently for execFile. The synchronous form uses
-poll, the same byte limit per output and the same waitid result.
+poll, the same byte limit per output and the same saved exit result.
 
 ## Tests
 
@@ -105,6 +126,8 @@ dependency.
 - `src/child_process/__init__.mojo`
 - `src/child_process/bindings.ts`
 - `src/child_process/launch.mojo`
+- `src/child_process/linux.mojo`
+- `src/child_process/macos.mojo`
 - `src/child_process/native.ts`
 - `src/child_process/options.ts`
 - `src/child_process/platform.ts`
