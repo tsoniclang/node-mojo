@@ -142,7 +142,8 @@ failures observed by a caller with their existing receiver.
 `src/system/signals.mojo` supplies the signal names and their native
 numbers to the `node:os` table. Retain distinct names for aliases, in
 the order used for reverse lookup. `src/events/signals.mojo` selects
-the host source at compile time.
+the host source at compile time. Its `Signals` trait exposes the descriptor,
+subscription queries and the install, restore and take operations.
 
 On Linux, `src/events/linux.mojo` owns one nonblocking close-on-exec eventfd.
 Only the program loop starts and consumes it. Linux x86-64 uses the

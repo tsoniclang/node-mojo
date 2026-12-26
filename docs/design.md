@@ -94,6 +94,7 @@ below. An unused exception fails.
 | `src/process/values.ts` | `ResourceUsage.constructor` | 16 | The public snapshot preserves the order of all resource counters. |
 | `src/tls/options.ts` | `PeerCertificate.constructor` | 6 | The public certificate snapshot takes six fields. |
 | `src/url/parts.ts` | `LegacyUrl.constructor` | 12 | The public legacy parser result exposes all twelve components in order. |
+| `src/fs/watch_darwin.mojo` | `_receive` | 6 | FSEventStreamCallback takes the stream, context, count, paths, flags and event identifiers. |
 | `src/network/selection.mojo` | `_choose` | 6 | The OpenSSL protocol selection callback fixes all six inputs. |
 | `src/http2/frames.mojo` | `_header` | 8 | nghttp2 passes two byte ranges, the frame, flags, session and context. |
 | `src/http2/frames.mojo` | `_data` | 6 | nghttp2 supplies the stream, flags, byte range, session and context. |

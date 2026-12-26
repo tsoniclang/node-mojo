@@ -82,8 +82,8 @@ an interrupted transfer, inheritance and termination.
 
 ## Owners
 
-`src/system/worker.mojo` owns the identity check. It selects the native
-peer and parent monitor in `system/worker_linux.mojo` or `system/worker_macos.mojo`
+`src/system/worker.mojo` owns the identity check. The `Parent` trait selects
+peer identification and parent monitoring in `system/worker_linux.mojo` or `system/worker_macos.mojo`
 at compile time. The program's
 ordinary status and error handlers stay in `events/registry.mojo`.
 Use their existing tickets for local message, close and error delivery.
@@ -92,7 +92,7 @@ calling them and release them on close, transfer or shutdown. Avoid
 duplicate readers when a parent port has more than one wrapper.
 
 `worker_threads/frames.mojo` owns framing and byte positions. At compile
-time it selects `worker_threads/linux.mojo` or `worker_threads/macos.mojo`
+time the `Socket` trait selects `worker_threads/linux.mojo` or `worker_threads/macos.mojo`
 for socketpair, sendmsg and recvmsg. Each host uses its own msghdr,
 SOL_SOCKET and ancillary layout for exactly one SCM_RIGHTS descriptor.
 `worker_threads/descriptor.mojo` owns an attached descriptor until transfer. Never reuse a descriptor number in a

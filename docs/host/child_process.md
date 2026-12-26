@@ -68,8 +68,9 @@ interrupt that process.
 ### Native launch and exit
 
 `launch.mojo` selects `linux.mojo` or `macos.mojo` at compile time.
-The selected type supplies the file action and attribute layouts, pipe
-creation, inherited descriptor actions, signal mask and flags, and the
+The host determines file action, attribute and signal mask sizes. Use
+a whole aligned word for the four-byte Darwin mask. The `Spawn` trait
+supplies pipe creation, inherited descriptor actions, signal mask and flags, and the
 operations to monitor, signal and reap one child.
 
 Use posix_spawn_file_actions_addchdir_np, POSIX_SPAWN_SETSID for
