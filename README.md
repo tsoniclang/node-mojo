@@ -1,8 +1,10 @@
 # node-mojo
 
 This package supplies [`node:` modules](docs/state.md) for Tsonic on Mojo.
-The example below extracts a file name with `node:path`. The program
-runs without Node.js.
+It implements the same 2,560 exports and members as the declared
+[JavaScript library](https://github.com/tsoniclang/node-js). See the
+[platform differences](docs/differences.md) for limits on particular
+operations. A compiled program runs without Node.js.
 
 ## Install and run a program
 
