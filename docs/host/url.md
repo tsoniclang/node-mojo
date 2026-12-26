@@ -14,8 +14,12 @@ their data uniquely. Use `copy` to make an alias. Check mutations through
 a copied handle and the live view after replacing a query.
 
 `url/params.ts` owns the private handles. Copies of a URL or parameter
-handle share the same mutable contents. A URL keeps one parameter list
-for its lifetime. Mutating that list updates the query, and replacing
+handle share the same mutable contents. A URL makes a single parameter list on the first call to
+`searchParams`. Earlier reads use the original encoded query. Until
+the list exists, setting search or href stores only that query. The
+first caller attaches the parsed pairs to shared URL storage before
+returning a view. Every alias observes the same list for the rest of
+the URL's lifetime. Mutating that list updates the query, and replacing
 the URL's search or href updates the same list. Snapshot queries return
 owned values in iteration order. Stable sorting compares UTF-8 bytes. A null initializer makes an empty list.
 The second arguments to `has` and `delete` select by both name and value.
@@ -29,7 +33,7 @@ the relevant fields, computes the replacement in Tsonic and commits
 the change in one native call. For a full replacement, pass the
 authority and location as two owned parts. The authority carries
 scheme, credentials, host and port. The location carries the path,
-opaque flag, query, fragment and parsed entries. Both are plain
+opaque flag, query, fragment and entries for any already attached list. Both are plain
 storage whose construction keeps no loans and cannot fail.
 Storage implements no URL or encoding
 rules. The setters for href and search reset the contents of the

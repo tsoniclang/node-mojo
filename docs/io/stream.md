@@ -119,6 +119,15 @@ pipe. Each read advances the position and reduces the remaining count
 by the bytes returned. A regular file job
 owns its byte array. A write job completes short writes in order.
 
+After a caller consumes a chunk from a regular file opened by this stream,
+start one more read in the existing slot. The slot holds at most one
+pending job or one buffered result, bounded by the mark and remaining
+range. Never read ahead when paused, closed, at the end of the range,
+after EOF or an error, or on a supplied descriptor. A later read observes
+the next bytes or the saved failure in order. The completed chunk is
+returned even if the next job fails. A writer still waits for its own
+completion. Cancel or release the read job as for an explicit read.
+
 Both `deliver` and `takeBytes` finish a read in `_finishRead`.
 Record EOF or retain the failure. For automatic close, interrupt a
 live owned descriptor on the loop before releasing its lease. A
