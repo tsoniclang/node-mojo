@@ -13,11 +13,12 @@ Use the same `socketValues`, close path and transport event delivery as
 `src/tls/handles.ts` connects each Socket to the
 [shared TLS session](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/tls.md).
 No second OpenSSL loader or separate readiness registration. Retain
-certificate, authority and key bytes only in the prepared context.
-A secure connection over an existing Socket uses its descriptor and
-read-ahead exactly once. Only the session drives that descriptor.
+certificate, authority and key material needed for a handshake in the prepared context.
+A client opens a new transport. A server starts TLS on its accepted
+socket. Only the session drives that descriptor.
 
-Validate settings and perform setup in the waiting operation. Reject
+Prepare client settings inside `connect`. Prepare server and standalone
+contexts synchronously at construction or replacement. Reject
 a handshake without the required trust or name before reporting a
 secure event. A failed handshake reports the original error before
 releasing its client count. Even a listener already closing must see
@@ -44,8 +45,8 @@ state and names the expected byte count on failure. The length is the
 result of SSL_CTX_ctrl with SSL_CTRL_GET_TLSEXT_TICKET_KEYS and a null
 destination. Use the corresponding get and set operations. Never
 reimplement ticket protection in the library. HTTPS uses the same
-context operations. Check transfer to another server, resumption and
-a wrong length.
+context operations. The shared `test/network/tls.mojo` in globals-mojo
+checks transfer, resumption and wrong lengths.
 
 ## Implementation
 
@@ -80,8 +81,9 @@ use OpenSSL's SHA-256 fingerprint of the certificate. Null means no peer
 certificate. `src/tls/identity.ts` checks the public value, including a
 certificate constructed by the caller. An IP address needs an exact
 IP match. DNS alternative names take precedence over a common name.
-Allow a wildcard only in the first label with at least two further
-labels. Distinguish a malformed quoted alternative name from a mismatch.
+Allow a single wildcard only in the first label with at least two further
+labels. A first label containing `xn--` must match literally.
+Distinguish a malformed quoted alternative name from a mismatch.
 This operation never replaces OpenSSL chain and name verification on
 a live connection.
 
@@ -95,8 +97,8 @@ OpenSSL calls and stored session inspections follow the shared rules.
 `src/tls/handles.mojo` keeps the opaque SecureContext identity of the
 shared context. Wrapping and unwrapping it cannot fail since these
 operations only retain that reference. `src/tls/__init__.mojo` owns
-protocol, cipher and peer inspection. Protocol, cipher and peer
-inspection use the live session. List ciphers from a temporary OpenSSL
+protocol and cipher inspection and obtains the peer certificate
+from the live session for `peer.mojo`. List ciphers from a temporary OpenSSL
 context. Include the two TLS 1.3 CCM suites in the discovery request and
 list only suites OpenSSL supplies. Node 26.13.1 returns these names even
 though they are absent from the OpenSSL default list. Do not change the
@@ -119,7 +121,8 @@ while the server sends its close alert before consuming the data.
 Require delivery of every byte and both shutdown directions.
 Reject ten concurrent connections with the wrong trust root, verify
 one error per connection, then serve a valid peer on the same listener.
-Repeat while closing the service and check that all errors precede close.
+Repeat with the replacement context, close the service after the clients
+reject, and verify the full error count when close completes.
 
 ### Files of tls
 
