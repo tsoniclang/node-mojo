@@ -29,6 +29,13 @@ The following rows describe POSIX paths.
 | `basename` | the last part, without trailing `/`; with a suffix, without the suffix unless the part is the suffix. The whole path as suffix gives an empty text. |
 | `extname` | from the last `.` of the last part, unless it is the first character or the part is `..` |
 
+Reduce slash-separated components once. The prefix of the split list
+is the stack of retained names. Pop only a normal component for `..`,
+keep unresolved parents on relative paths and join the retained slice.
+The same operation serves POSIX and Windows paths after separating
+the root. Check repeated slashes, parents above the root, Unicode
+names and trailing separators.
+
 Walk each path with `Position`. Retain the original bounds of the last
 component while comparing a suffix. If the suffix equals the full path
 the result is empty. An empty suffix or one longer than the full path in

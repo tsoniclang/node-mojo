@@ -152,6 +152,13 @@ directory prefix, descend only as far as the pattern needs, skip excluded
 directories and apply `matchesGlob` to names within the root. No directory
 stays open across a yield.
 
+Resolve each directory path once per visit. The first lookup uses the
+supplied root unchanged. A literal glob prefix already follows the path
+rules. A child name from the directory scan has no slash and is never
+`.` or `..`. Append it directly to the relative parent, preserving a
+root slash and omitting a single dot prefix. Check a root containing
+repeated slashes and `..`, and real names containing adjacent dots.
+
 `fs/options.ts` supplies the common checked copy settings. In
 `fs/copy.ts` the two symlink choices form a `CopyLinks` value within
 an owned `CopyPolicy`. Its constructors store booleans only. They cannot
