@@ -8,7 +8,7 @@ from tsonic_runtime.loop import Loop
 from .account import account_id, change_groups, change_id, initialize_groups, username
 from . import linux, darwin
 from .cgroup import memory_bound
-from ..os import freeMemory
+from ..system import os_linux, os_darwin
 from ..system.clock import monotonic_ns, process_age
 from ..system.context import environment_address
 from ..system.errno import EIO, EINVAL
@@ -155,7 +155,10 @@ def memoryLimit() raises -> Int64:
 
 
 def availableBytes() raises -> Int64:
-    return min(memory_bound(True), freeMemory())
+    comptime if _LINUX:
+        return min(memory_bound(True), os_linux.freeMemory())
+    else:
+        return os_darwin.memory(True)
 
 
 def changeDirectory(path: String) raises:

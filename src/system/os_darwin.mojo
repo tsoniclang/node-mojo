@@ -40,20 +40,23 @@ def totalMemory() raises -> Int64:
     return bytes
 
 
-def freeMemory() raises -> Int64:
+def memory(available: Bool) raises -> Int64:
     var task = task_port()
     var host = external_call["mach_host_self", UInt32]()
-    # HOST_VM_INFO64 starts with free, active, inactive and wired page counts.
-    var words = Array[UInt64, 32](fill=0)
-    var count = UInt32(64)
-    var status = external_call["host_statistics64", Int32](
-        host, Int32(4), words.unsafe_ptr(), Pointer(to=count)
+    # HOST_VM_INFO has fifteen 32-bit words on Darwin arm64. Only the
+    # process estimate also counts inactive and purgeable pages.
+    var words = Array[UInt32, 15](fill=0)
+    var count = UInt32(15)
+    var status = external_call["host_statistics", Int32](
+        host, Int32(2), words.unsafe_ptr(), Pointer(to=count)
     )
     release_port(task, host)
-    if status != 0 or count < 4:
-        raise failure("host_statistics64", EIO)
-    var pages = (words[0] & 0xffffffff) + (words[1] & 0xffffffff)
-    return Int64(pages) * Int64(external_call["getpagesize", Int32]())
+    if status != 0 or count < 13:
+        raise failure("host_statistics", EIO)
+    var pages = Int64(words[0])
+    if available:
+        pages += Int64(words[2]) + Int64(words[12])
+    return pages * Int64(external_call["getpagesize", Int32]())
 
 
 def systemUptime() -> Float64:

@@ -107,7 +107,7 @@ def freeMemory() raises -> Int64:
     comptime if _LINUX:
         return os_linux.freeMemory()
     else:
-        return os_darwin.freeMemory()
+        return os_darwin.memory(False)
 
 
 def totalMemory() raises -> Int64:

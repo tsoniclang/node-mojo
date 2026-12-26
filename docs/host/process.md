@@ -229,7 +229,8 @@ state. Read process usage from getrusage and thread usage from Mach
 thread_info. Normalize maximum RSS from bytes to KiB. Use the task's
 resident size and allocator zone statistics for memory. Darwin has no
 cgroup hierarchy. Its constrained memory answer is zero and available
-memory comes from the host. Account records and terminal size use the
+memory includes free, inactive and purgeable pages from the same
+HOST_VM_INFO reader used by `os.freemem()`. Account records and terminal size use the
 Darwin ABI. The program thread holds the module mask lock across
 `umask(0)` and immediate restoration, and takes the same lock for writes.
 This serializes mask calls. Independent native file creation can still

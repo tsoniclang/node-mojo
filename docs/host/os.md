@@ -67,9 +67,10 @@ No function keeps a loan or invokes a program callback.
 Use the Darwin utsname field width, the one-byte address family after
 sockaddr length, AF_LINK for hardware addresses and the variable name
 length of sockaddr_dl. Use sysctl for physical memory and processor
-identity, Mach host statistics for available pages and per-processor
+identity, Mach host statistics for free pages and per-processor
 ticks, and getloadavg for the three averages. Convert tick counts to
 milliseconds and free the returned Mach array. Report zero for an
 unknown clock frequency and separately unavailable interrupt ticks.
 Return the signal and errno numbers of Darwin. The process module
-uses the same platform and signal tables.
+uses the same platform and signal tables. Read only the free page count
+of HOST_VM_INFO for `freemem()`. Multiply by the system page size.

@@ -38,6 +38,9 @@ def controllers() raises:
     writeText(root + "/memory.current", "500", False)
     check("child soft limit", hierarchy(group, v2, False) == 512)
     check("ancestor usage", hierarchy(group, v2, True) == 100)
+    writeText(root + "/memory.high", "400", False)
+    check("ancestor soft limit", hierarchy(group, v2, False) == 400)
+    check("ancestor over soft limit", hierarchy(group, v2, True) == 0)
     var v1 = mount + "cgroup cgroup rw,memory"
     group = "7:cpu,memory:/tenant/child"
     writeText(child + "/memory.limit_in_bytes", "4096", False)
@@ -46,6 +49,11 @@ def controllers() raises:
     writeText(root + "/memory.limit_in_bytes", "9223372036854771712", False)
     check("legacy soft limit", hierarchy(group, v1, False) == 3072)
     check("over soft limit", hierarchy(group, v1, True) == 0)
+    writeText(root + "/memory.limit_in_bytes", "2048", False)
+    writeText(root + "/memory.usage_in_bytes", "2000", False)
+    writeText(child + "/memory.usage_in_bytes", "1024", False)
+    check("v1 ancestor hard limit", hierarchy(group, v1, False) == 2048)
+    check("v1 ancestor usage", hierarchy(group, v1, True) == 48)
 
 
 def send_signal(number: Int32) -> Int32:
