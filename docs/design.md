@@ -184,6 +184,12 @@ The independent directory walk selects the native dirent layout at
 compile time. Read the kind and name at offsets 18 and 19 on Linux
 x86-64, 20 and 21 on macOS arm64.
 
+The Mojo `stream` pair has a limit of 1.50. Each regular file read
+and write runs on the worker pool. The caller awaits completion and
+each job holds its descriptor lease until the system call ends.
+The handwritten client calls `fread` and `fwrite` synchronously on one
+thread. Both transfer 64 KiB at a time and verify the complete file.
+
 The Mojo `intl` pair has a limit of 1.50. The handwritten decimal
 formatter calls the fixed ICU 78 entry point and accepts ASCII only.
 The library selects the installed ICU version and builds the formatter
