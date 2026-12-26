@@ -8,6 +8,7 @@ import {
 } from "./fs/options";
 import { Dirent, StatFs, Stats } from "./fs/stats";
 
+export { FSWatcher, watch } from "./fs/watcher";
 export { createReadStream, createWriteStream } from "./fs/streams";
 export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 export {

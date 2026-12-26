@@ -131,7 +131,8 @@ def scan_folder(path: String, collect_kinds: Bool, mut kinds: List[UInt8]) raise
                 var kind = byte_at(entry + 18)
                 if kind == 0:
                     var info = StatBuffer(fill=0)
-                    if external_call["fstatat", Int32](folder, entry + 19, info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
+                    var filename = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=entry + 19)
+                    if external_call["fstatat", Int32](folder, filename, info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
                         var code = errno()
                         raise path_failure("fstatat", path, code)
                     kind = kind_of_mode(mode_of(info))

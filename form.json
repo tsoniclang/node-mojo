@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "ad4a2598e6cf6adefc77f66f6b35a1f19d3390cd",
+    "commit": "15994a726c4863b68aaf980b38c1717d353d6c6c",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -17,6 +17,7 @@
       "src/fs/options.ts",
       "src/fs/stats.ts",
       "src/fs/streams.ts",
+      "src/fs/watcher.ts",
       "src/http/headers.ts",
       "src/http/options.ts",
       "src/https/options.ts",

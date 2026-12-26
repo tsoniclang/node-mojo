@@ -1,6 +1,10 @@
 # The cases of node:fs, through the native functions that fs.ts calls.
 from tsonic_native.node_mojo.fs.copy import CopyLinks, CopyPolicy
 from check import check, section
+from tsonic_runtime.loop import Loop
+from tsonic_native.node_mojo.fs.inotify import (
+    NativeWatch, watchOpen, watchClosed, watchNext, watchName, watchClose, watchReady,
+)
 from tsonic_native.node_mojo.fs import (
     copyContents, cpNative, fullPath, listFolder, makeFolder, makeLink, makeTemporary, pathExists, readBytes, readLink, readText,
     removeFile, renameEntry, statNumbers, statOptional, writeBytes, writeText,
@@ -193,6 +197,61 @@ def trees(root: String) raises:
     check("copy-preserve", readText(root + "/resolved", "utf8") == "contents")
 
 
+def check_overflow(watch: NativeWatch):
+    # The kernel reports IN_Q_OVERFLOW with wd=-1 and no cookie or filename.
+    ref state = watch.state[]
+    state.cursor = 0
+    state.used = 4
+    state.words[0] = 0xffffffff
+    state.words[1] = 0x4000
+    state.words[2] = 0
+    state.words[3] = 0
+    try:
+        _ = watchNext(watch)
+        check("expected overflow", False)
+    except error:
+        check("watch overflow", String(error).startswith("ERR_FS_WATCHER_QUEUE_OVERFLOW:"))
+
+
+def check_tree(mut loop: Loop, root: String) raises:
+    var folder = root + "/watch"
+    _ = makeFolder(folder + "/inner", True)
+    var other = root + "/outside"
+    _ = makeFolder(other + "/child", True)
+    write(other + "/child/file", "payload")
+    makeLink(other, folder + "/link")
+    var source = watchOpen(folder, "watch", True)
+    check("no descent through links", len(source.state[].paths) == 2)
+    check("quiet initial walk", not watchNext(source))
+    renameEntry(other, folder + "/in")
+    var discoveries: List[String] = ["in", "in/child", "in/child/file"]
+    for part in discoveries:
+        var kind = watchNext(source)
+        check("new tree", kind and kind.value() == "rename" and watchName(source) == part)
+    check("new descendants watched", len(source.state[].paths) == 4)
+    renameEntry(folder + "/in", other)
+    check("move out", watchNext(source) and watchName(source) == "in")
+    check("removed subtrees", len(source.state[].paths) == 2)
+    check("detached", not watchNext(source))
+    check_overflow(source)
+    var pending = watchReady(loop, source)
+    watchClose(loop, source)
+    watchClose(loop, source)
+    check("watch close", watchClosed(source))
+    pending^.close(loop)
+
+
+def check_partial(root: String) raises:
+    var before = len(listFolder("/proc/self/fd"))
+    try:
+        var source = watchOpen(root + "/watch", "watch", True)
+        source.state[].add(root + "/absent", "absent", False)
+        check("expected missing", False)
+    except error:
+        check("registration failed", String(error).startswith("ENOENT:"))
+    check("partial registration released", len(listFolder("/proc/self/fd")) == before)
+
+
 def main() raises:
     # A new folder below the working folder, which the runner puts into .temp/. It stays there.
     var root = makeTemporary("node-mojo-")
@@ -202,3 +261,13 @@ def main() raises:
     links(root)
     more(root)
     trees(root)
+    section("own")
+    var loop = Loop()
+    try:
+        check_tree(loop, root)
+        check_partial(root)
+    finally:
+        try:
+            loop^.end()
+        except problem:
+            print("FAIL", problem.text)

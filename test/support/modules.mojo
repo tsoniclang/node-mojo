@@ -151,6 +151,8 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node_fs_copy.CopyPolicy(False, True, False, False, node_fs_copy.CopyLinks(False, False))
     _ = node_fs_file.is_folder_mode(0o040000)
     node_fs_handle.FileHandleHandle.open("/dev/null", "r", False, 0).closeSync()
+    var watch = node_fs_inotify.watchOpen(".", ".", False)
+    node_fs_inotify.watchClose(loop, watch)
     node_fs_promises.statNumbersTask(loop, ".", True).close(loop)
     _ = node_fs_tree.parent_of("a/b")
     var services = node_intl_icu.Services()

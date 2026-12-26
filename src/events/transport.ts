@@ -6,7 +6,7 @@ declare class NativeTurn implements ImplicitlyCopyable {
 
 declare function nativeTurn(handler: owned<() => void>): NativeTurn;
 declare function nativeRefresh(turn: NativeTurn): void;
-declare function uncaught(error: Error): void;
+export declare function uncaught(error: Error): void;
 declare function nativeCancel(turn: NativeTurn): void;
 
 export class Entry<F> {
@@ -64,6 +64,15 @@ export class Listeners<F> implements Copyable {
         }
         const weak = this.list.weak();
         return new EventSubscription(move((): void => { detach<F>(weak, id); }));
+    }
+
+    clear(): void {
+        let entries: Shared<Entry<F>>[] = [];
+        {
+            using guard = this.list.value.lock();
+            entries = replace(guard.value.entries, []);
+        }
+        for (const entry of entries) entry.value.id.store(0);
     }
 
     snapshot(): Shared<Entry<F>>[] {

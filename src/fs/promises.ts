@@ -5,6 +5,8 @@ import { dirent, fileEncoding, toStats, validateLength } from "./from-native";
 import { validateTime } from "./options";
 import { CopyOptions, Dirent, FileHandle, GlobOptions, OpenOptions, MakeDirectoryOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
 
+export { watchAsync as watch } from "./watcher";
+
 declare function statNumbersTask(path: string, follow: boolean): Task<int64[4]>;
 declare function statOptionalTask(path: string, follow: boolean, required: boolean): Task<int64[4] | null>;
 declare function readBytesTask(path: string): Task<uint8[]>;
