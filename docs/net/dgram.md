@@ -6,6 +6,10 @@ are in `contract/cases/dgram` of node-js.
 
 ## Datagram delivery
 
+`ref()` and `unref()` leave the socket unchanged, including after
+close. Main determines the lifetime of the program and the public
+socket has no observable reference flag.
+
 The public `src/dgram.ts` and `src/dgram/state.ts` are pinned from
 node-js. They own port checks, accepted sends, connect state and the
 close barrier. The private `src/dgram/handles.ts` owns one endpoint and

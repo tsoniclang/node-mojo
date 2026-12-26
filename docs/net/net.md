@@ -80,6 +80,10 @@ the Linux socket, OpenSSL and resolver operations and their effects.
 
 ## Connections and listeners
 
+`ref()` and `unref()` leave the socket unchanged, including after
+close. Main determines the lifetime of the program and the public
+socket has no observable reference flag.
+
 Connect waits for the shared nonblocking operation and validates the
 reported peer and local identity before success. The provider initializes
 its default attempt limit from the shared socket default. Use the
