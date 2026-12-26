@@ -6,29 +6,65 @@ are in `contract/cases/dgram` of node-js.
 
 ## Datagram delivery
 
-`src/dgram.ts`, `src/dgram/handles.ts` and `src/dgram/state.ts` own
-a single socket lifetime, endpoint settings and listener snapshots.
-Use the shared [socket layer](net.md) for address conversion, handle
-creation and waits. An unbound send obtains a local endpoint. A
-connected socket sends to its selected peer. Preserve disconnect and
-rebind rules and report misuse through the operation's error path.
+The public `src/dgram.ts` and `src/dgram/state.ts` are pinned from
+node-js. They own port checks, accepted sends, connect state and the
+close barrier. The private `src/dgram/handles.ts` owns one endpoint and
+its listener lists. `src/dgram/platform.ts` supplies the operations used
+by the public wrapper. `src/dgram/delivery.ts` owns receive and dispatch.
+The [shared socket layer](net.md) owns calls to the operating system.
 
-Each received datagram carries a separate address and byte length.
-Own both before listener delivery. Preserve an empty packet as data.
-Never split one send or put two receives in one callback. Preserve
-slice boundaries and address family. Socket options for buffers,
-broadcast, multicast TTL, membership and outgoing interface go directly
-to the appropriate setsockopt family. Distinguish interface choice
-from a membership address.
+Create the descriptor on first bind, implicit bind or valid group
+request. Select an ephemeral port for a send without a binding. A
+numeric destination goes directly to the socket. A host name uses the
+loop's resolver worker. A missing destination host chooses the matching
+loopback address. Check for close after a wait. Reject port zero for
+send and connect. It is valid for bind. A connected socket sends only
+to its peer. Disconnect clears the peer, preserving the kernel's local
+address and port even if it assigns port zero.
+
+Try a send immediately. Only a full socket needs a writable wait.
+Serialize such waits with `Turns`, counting queued bytes and datagrams
+until each operation finishes or is cancelled. Close waits for sends
+accepted before close. An error from one send leaves later sends usable.
+
+The receive task retains a weak endpoint across waits. Read until the
+queue is empty or 32 packets have been received, then wait for readiness
+or give another task a turn. A closed socket interrupts the wait and
+prevents delivery of another datagram. Report an ICMP refusal through
+the error listeners and keep receiving. Never split a send or combine
+datagrams.
+
+Each read uses the socket layer's loop-local 64 KiB buffer. The result
+owns its exact byte list and sender address. Preserve an empty datagram.
+Snapshot listeners for a packet and skip detached entries. The last
+listener takes the list, so a single listener receives it without a
+second byte copy. Each earlier listener owns a copy. Observe each
+returned task through `Deliveries` and forward failures to the error
+listeners, including after close. A close during callback dispatch
+finishes the current snapshot before the close notification.
 
 ## Native rules and proof
 
-One loop thread owns state, timers, address lookup results and callback
-dispatch. Numeric predicates and inspection of stored fields are total.
-Descriptor options, lookup, bind, connect and sends can fail. A close
-cancels the receive wait and releases pending operations once. Detach
-before ending each kept listener. No program code runs from a C callback.
+No new native boundary is needed. The socket layer checks the descriptor
+and owns Linux options, nonblocking calls and readiness waits. Apply
+reuse and IPv6-only options before bind and requested buffer sizes after
+bind. Buffer queries use the kernel's size. Before bind, buffer access
+gives `ERR_SOCKET_BUFFER_SIZE` and address, TTL and flag access give
+`EBADF`. Group membership uses the specified interface, assigning an
+implicit local port when necessary. Reference operations record the
+caller's choice. As for timers, the program exits at the end of main.
 
-Test local IPv4, IPv6 where available, connected and unconnected sends,
-an empty packet, byte offsets, overlapping close, option errors,
-detached callbacks, listener failure and a late lookup result.
+Check IPv4 and IPv6 loopback, connected and unconnected sends, a late
+lookup result, an empty packet, listener failure, close during delivery,
+subscription removal, option errors and multicast membership on loopback.
+On Linux the IPv4 maximum UDP payload is 65,507 bytes. IPv6 accepts
+65,508 and reaches 65,527 bytes. Check `EMSGSIZE` one byte above each
+limit. Compare 200,000 loopback round trips of 64 bytes with Node.
+
+### Files of dgram
+
+- `src/dgram.ts`
+- `src/dgram/delivery.ts`
+- `src/dgram/handles.ts`
+- `src/dgram/platform.ts`
+- `src/dgram/state.ts`
