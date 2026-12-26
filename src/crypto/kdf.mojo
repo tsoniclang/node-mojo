@@ -47,6 +47,8 @@ struct Settings(Movable):
         return Self(length, "", None, cost^)
 
     def result(self, data: Span[UInt8, _], salt: Span[UInt8, _], info: Span[UInt8, _]) raises -> List[UInt8]:
+        if Bool(self.iterations) and self.length > 2147483647:
+            raise Error("ERR_OUT_OF_RANGE: PBKDF2 result does not fit an int")
         var owner = OpenSSL()
         ref lib = owner.crypto()
         var wipe = lib.get_function[NoneType]("OPENSSL_cleanse")
@@ -78,7 +80,7 @@ struct Settings(Movable):
                 raise Error("ERR_OUT_OF_RANGE: Invalid iteration count")
             derive.pbkdf(lib, data, salt, Int32(count), result)
         else:
-            if len(info) > 1024:
-                raise Error("ERR_OUT_OF_RANGE: HKDF info too long")
+            if len(info) > 2147483647:
+                raise Error("ERR_OUT_OF_RANGE: HKDF info does not fit an int")
             if result:
                 derive.hkdf(lib, data, salt, info, result)

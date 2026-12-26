@@ -1,6 +1,6 @@
 import {
     NativeEntries, nativeRecord, nativeCount, nativeName, nativeType, nativeNow, nativeStart, nativeDuration, nativeDetail
-} from "../performance";
+} from "../performance/clock";
 import type { NativeDelay } from "./samples";
 import { MeasureOptions, PerformanceEntry, validateMeasureOptions } from "./records";
 

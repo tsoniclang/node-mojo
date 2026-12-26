@@ -1,4 +1,4 @@
-import { TextDecoder as Standard, TextDecoderOptions, TextDecodeOptions } from "../text";
+import { TextDecoder as Standard, TextDecoderOptions, TextDecodeOptions } from "../text/codecs";
 import { encodingOf } from "../text/label";
 import { common } from "../intl/icu";
 import { converter, convert } from "./decoder";

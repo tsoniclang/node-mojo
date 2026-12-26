@@ -28,6 +28,7 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 | Network | Check all 15 net clients including local sockets, explicit binds, cancellation, reset, reactivation, late errors, mapped addresses and duplicate listeners. |
 | TLS | Check all 15 TLS clients, two groups of ten failed handshakes, live context replacement, peer certificate fields against Node and a 50 MB final write after the peer sends its close alert. |
 | HTTP and HTTPS | Check 26 common clients, the method and status tables, a pipelined pair, header and request deadlines, response failures, listener order, body ownership after handler return, HTTP/1.0 replies, bodyless responses with a declared length, upgrade bytes and reuse under changing credentials and TLS policy. |
+| Terminal and lines | Check descriptor identity, prompts, split UTF-8, line endings, history, cursor editing, output errors and overlapping readers. Mojo cases exercise release of a pending question and an unused iterator. |
 | Child processes | Ten installed clients exercise launch errors, pipes, environment, exit, close and signals. The native tests check descriptor counts, repeated status, signal delivery and a late read after an untouched output closes. |
 | DNS | Check both imports, family, order, resolver options and service lookup. The loopback fixture checks mixed records, TTL, resolver cancellation and reuse. |
 | HTTP/2 | Check 14 common clients with nghttp2 1.69 or later. Native checks cover malformed peers and both flow-control windows. |

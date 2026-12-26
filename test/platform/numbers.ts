@@ -1,3 +1,4 @@
+import { ZlibOptions, gzipSync, gunzipSync } from "node:zlib";
 import { format } from "node:util";
 import { Buffer } from "node:buffer";
 import { matchesGlob } from "node:path";
@@ -32,6 +33,12 @@ function encodings(): void {
 export async function main(): Task<void> {
     if (format("%d/%i/%f", "", "12px", "0x10") !== "NaN/NaN/NaN") throw new Error("whole numeric fields");
     if (format("%i/%i/%d", "1e2", "-2.4", " 1.5 ") !== "100/-2/1.5") throw new Error("numeric fields");
+    let bound = new ZlibOptions();
+    bound.maxOutputLength = 9223372036854775807;
+    const sample: uint8[] = [65, 66];
+    const compressed = gzipSync(sample, bound);
+    const decoded = gunzipSync(compressed, bound);
+    if (decoded.count !== 2 || decoded[1] !== 66) throw new Error("int64 output bound");
     encodings();
     boundaries();
     const fired = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));

@@ -9,7 +9,7 @@ export {
 import {
     NativeEntries, NativeObserver, nativeTimeline, nativeObserver, nativeRegister,
     nativeObserve, nativeTake, nativeDisconnect, nativeEnd, nativeNow, nativeTimeOrigin, nativeClear
-} from "./performance";
+} from "./performance/clock";
 import { PerformanceHandle, HistogramHandle, measure, record, snapshot } from "./perf_hooks/entries";
 import { NativeDelay, sampleUsage } from "./perf_hooks/samples";
 

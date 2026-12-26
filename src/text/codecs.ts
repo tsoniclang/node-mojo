@@ -1,8 +1,8 @@
 // Encoding, decoding and the public option and result classes.
-import { encodingOf } from "./text/label";
-import { decodeWindows1252 } from "./text/singlebyte";
-import { Utf16State, decodeUtf16, finishUtf16 } from "./text/utf16";
-import { Utf8State, decodeUtf8, finishUtf8, addUtf8, utf8Width } from "./text/utf8";
+import { encodingOf } from "./label";
+import { decodeWindows1252 } from "./singlebyte";
+import { Utf16State, decodeUtf16, finishUtf16 } from "./utf16";
+import { Utf8State, decodeUtf8, finishUtf8, addUtf8, utf8Width } from "./utf8";
 
 export class TextEncodeIntoResult {
     readonly read: uint32;

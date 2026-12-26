@@ -77,8 +77,8 @@ def check_web(mut loop: rt_loop.Loop) raises:
     web_network_socket.socketClose(loop, sock)
     _ = web_network_tls.tlsSession(context, False)
     _ = web_number.nativeIsFinite(3.0)
-    var timeline = web_performance.Timeline()
-    _ = web_performance.nativeCount(web_performance.nativeTimeline(timeline))
+    var timeline = web_performance_clock.Timeline()
+    _ = web_performance_clock.nativeCount(web_performance_clock.nativeTimeline(timeline))
     _ = web_streams_compression.nativeCodec(15, False)
     var signal = web_events_wake.nativeSignal(loop)
     web_events_wake.nativeWait(signal).close(loop)
@@ -148,10 +148,10 @@ def utilities(uc: node_intl_icu.ICU) raises:
 
 
 def performance(mut loop: rt_loop.Loop) raises:
-    var timeline = node_performance.Timeline()
-    var entries = node_performance.nativeTimeline(timeline)
-    node_performance.nativeRecord(loop, timeline, "a", "mark", 1.0, 0.0, String("test"))
-    if node_performance.nativeDetail(entries, 0).value() != "test":
+    var timeline = node_performance_clock.Timeline()
+    var entries = node_performance_clock.nativeTimeline(timeline)
+    node_performance_clock.nativeRecord(loop, timeline, "a", "mark", 1.0, 0.0, String("test"))
+    if node_performance_clock.nativeDetail(entries, 0).value() != "test":
         raise Error("performance detail")
     var clock = node_perf_hooks_samples.Clock()
     var first = node_perf_hooks_samples.sampleUsage(loop, clock)
@@ -338,7 +338,27 @@ def compression() raises:
         raise Error("Empty CRC")
 
 
+def readline() raises:
+    var edit = node_readline_edit.Edit(True, 8)
+    if edit.columns.advance(0, 9, 8) != 8 or edit.columns.advance(0, 30028, 8) != 2:
+        raise Error("terminal width")
+    var editor = node_readline_platform.Editor("> ", True, 100, 8)
+    editor.history(2, True)
+    var first_byte: List[UInt8] = [0xC3]
+    var first = editor.read(first_byte^)
+    var rest: List[UInt8] = [0xA9, 13]
+    var second = editor.read(rest^)
+    if first or len(second) != 1 or second[0] != "é":
+        raise Error("split input")
+    if editor.write("\n") or not editor.output():
+        raise Error("line ending")
+    editor.close()
+    if not editor.closed():
+        raise Error("closing an editor")
+
+
 def main() raises:
+    readline()
     children()
     var loop = rt_loop.Loop()
     try:

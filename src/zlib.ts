@@ -357,8 +357,8 @@ function checkChunkSize(value: uint32 | null): void {
 
 function checkMaxOutputLength(value: int64 | null): void {
     if (value === null) return;
-    if (value < 0 || value > 9007199254740991) {
-        throw new Error("ERR_OUT_OF_RANGE: The max output length must be between 0 and 9007199254740991");
+    if (value < 0) {
+        throw new Error("ERR_OUT_OF_RANGE: The max output length cannot be negative");
     }
 }
 

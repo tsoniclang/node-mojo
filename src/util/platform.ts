@@ -1,6 +1,6 @@
 import { applyStyle } from "./terminal";
 
-export { TextEncoder, TextEncodeIntoResult } from "../text";
+export { TextEncoder, TextEncodeIntoResult } from "../text/codecs";
 export { TextDecoder } from "./codec";
 export { parseEnv } from "./env";
 export { stripVTControlCharacters } from "./terminal";

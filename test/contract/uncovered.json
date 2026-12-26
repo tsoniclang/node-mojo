@@ -4,24 +4,7 @@
         "function seteuid(user: string): void", "function setgid(id: uint32): void", "function setgroups(groups: string[]): void", "function setgroups(groups: uint32[]): void", "function setuid(id: uint32): void"
     ]],
     ["process/streams.ts", [
-        "ReadStream: destroyed(): boolean", "ReadStream: finished(): Task<void>", "ReadStream: isClosed(): boolean", "ReadStream: isTTY(): boolean", "ReadStream: read(): Task<uint8[] | null>", "ReadStream: readable(): Readable", "ReadStream: values(): AsyncSequence<uint8[]>",
-        "WindowSize: constructor(columns: uint32, rows: uint32)", "WindowSize: readonly columns: uint32", "WindowSize: readonly rows: uint32", "WriteStream: clearLine(direction: int32): boolean", "WriteStream: clearScreenDown(): boolean", "WriteStream: columns(): uint32 | null", "WriteStream: cursorTo(x: int32): boolean",
-        "WriteStream: cursorTo(x: int32, y: int32): boolean", "WriteStream: getWindowSize(): WindowSize", "WriteStream: hasColors(count: uint32): boolean", "WriteStream: isTTY(): boolean", "WriteStream: moveCursor(dx: int32, dy: int32): boolean", "WriteStream: rows(): uint32 | null"
-    ]],
-    ["readline.ts", [
-        "Interface: close(): void", "Interface: constructor(handle: owned<InterfaceHandle>)", "Interface: getPrompt(): string", "Interface: isClosed(): boolean", "Interface: lines(): AsyncSequence<string>", "Interface: pause(): void", "Interface: prompt(): void",
-        "Interface: prompt(preserveCursor: boolean): void", "Interface: question(query: string, callback: owned<(answer: string) => void>): void", "Interface: resume(): void", "Interface: setPrompt(prompt: string): void", "Interface: write(data: string): void", "function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface", "function createInterface(options: owned<ReadLineOptions>): Interface"
-    ]],
-    ["readline/handles.ts", [
-        "ReadLineOptions: constructor(input: owned<ReadableSource>)", "ReadLineOptions: crlfDelay: uint32 | null", "ReadLineOptions: historySize: uint32 | null", "ReadLineOptions: input: ReadableSource", "ReadLineOptions: output: WritableSink | null", "ReadLineOptions: prompt: string | null", "ReadLineOptions: removeHistoryDuplicates: boolean | null",
-        "ReadLineOptions: tabSize: uint32 | null", "ReadLineOptions: terminal: boolean | null"
-    ]],
-    ["readline/promises.ts", [
-        "Interface: close(): void", "Interface: constructor(handle: owned<InterfaceHandle>)", "Interface: getPrompt(): string", "Interface: isClosed(): boolean", "Interface: lines(): AsyncSequence<string>", "Interface: pause(): void", "Interface: prompt(): void",
-        "Interface: prompt(preserveCursor: boolean): void", "Interface: question(query: string): Task<string>", "Interface: resume(): void", "Interface: setPrompt(prompt: string): void", "Interface: write(data: string): void", "function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface", "function createInterface(options: owned<ReadLineOptions>): Interface"
-    ]],
-    ["tty.ts", [
-        "function isatty(fd: int32): boolean"
+        "ReadStream: destroyed(): boolean", "ReadStream: finished(): Task<void>", "ReadStream: isClosed(): boolean", "ReadStream: read(): Task<uint8[] | null>", "ReadStream: readable(): Readable", "ReadStream: values(): AsyncSequence<uint8[]>"
     ]],
     ["worker_threads.ts", [
         "BroadcastChannel: close(): void", "BroadcastChannel: constructor(name: string)", "BroadcastChannel: isClosed(): boolean", "BroadcastChannel: name(): string", "BroadcastChannel: onMessage(listener: owned<(message: owned<string | uint8[]>) => void>): origins<EventSubscription, listener>", "BroadcastChannel: onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>", "BroadcastChannel: postMessage(data: string | uint8[]): void",

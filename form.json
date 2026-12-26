@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "6dc1030b3e4b029533e92562a175c3834e1eb7fb",
+    "commit": "116835b90f32d5f533a0799575b8cf4be9c59023",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -49,6 +49,12 @@
       "src/process/values.ts",
       "src/querystring.ts",
       "src/querystring/options.ts",
+      "src/readline.ts",
+      "src/readline/core.ts",
+      "src/readline/engine.ts",
+      "src/readline/handles.ts",
+      "src/readline/promises.ts",
+      "src/readline/state.ts",
       "src/stream.ts",
       "src/stream/completion.ts",
       "src/stream/composition.ts",
@@ -85,7 +91,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "50ac74ccaaef23505048e1f77d0e59fe74eff736",
+    "commit": "3a1221419f49d64b2bd4058206299f8cc63dd5cd",
     "files": [
       "src/crypto/derivation.mojo",
       "src/crypto/functions.mojo",
@@ -121,7 +127,7 @@
       "src/network/token.ts",
       "src/network/turns.ts",
       "src/network/write.ts",
-      "src/performance.mojo",
+      "src/performance/clock.mojo",
       "src/streams/__init__.mojo",
       "src/streams/brotli.mojo",
       "src/streams/compression.mojo",
@@ -130,9 +136,9 @@
       "src/system/errno.mojo",
       "src/system/openssl.mojo",
       "src/system/write.mojo",
-      "src/text.ts",
       "src/text/base64.mojo",
       "src/text/clock.mojo",
+      "src/text/codecs.ts",
       "src/text/cstring.mojo",
       "src/text/hex.ts",
       "src/text/join.mojo",

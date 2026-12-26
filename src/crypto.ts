@@ -336,9 +336,6 @@ export function timingSafeEqual(a: Slice<uint8>, b: Slice<uint8>): boolean {
 }
 
 export function randomBytes(count: uint32): uint8[] {
-    if (count > 2147483647) {
-        throw new Error("ERR_OUT_OF_RANGE: The count must be at most 2147483647");
-    }
     return randomList(count);
 }
 
@@ -353,12 +350,10 @@ export function randomInt(min: uint32, max: uint32): uint32 {
 }
 
 export function pbkdf2Sync(password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, keylen: uint32, digest: string): uint8[] {
-    checkKeyLength(keylen);
     return pbkdf2SyncNative(password, salt, iterations, keylen, digest);
 }
 
 export async function pbkdf2(password: owned<uint8[]>, salt: owned<uint8[]>, iterations: uint32, keylen: uint32, digest: string): Task<uint8[]> {
-    checkKeyLength(keylen);
     const result = await pbkdf2Native(move(password), move(salt), iterations, keylen, digest);
     return move(result);
 }
@@ -368,12 +363,10 @@ function cost(options: ScryptOptions): ScryptCost {
 }
 
 export function scryptSync(password: Slice<uint8>, salt: Slice<uint8>, keylen: uint32): uint8[] {
-    checkKeyLength(keylen);
     return scryptSyncNative(password, salt, keylen, cost(new ScryptOptions()));
 }
 
 export function scryptSync(password: Slice<uint8>, salt: Slice<uint8>, keylen: uint32, options: ScryptOptions): uint8[] {
-    checkKeyLength(keylen);
     return scryptSyncNative(password, salt, keylen, cost(options));
 }
 
@@ -386,7 +379,6 @@ export function scrypt(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: u
 }
 
 async function scryptTask(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32, settings: owned<ScryptCost>): Task<uint8[]> {
-    checkKeyLength(keylen);
     const result = await scryptNative(move(password), move(salt), keylen, settings);
     return move(result);
 }
@@ -432,12 +424,10 @@ export function diffieHellman(privateKey: KeyObject, publicKey: KeyObject): uint
 }
 
 export function hkdfSync(digest: string, key: Slice<uint8>, salt: Slice<uint8>, info: Slice<uint8>, length: uint32): uint8[] {
-    checkKeyLength(length);
     return hkdfSyncNative(digest, key, salt, info, length);
 }
 
 export async function hkdf(digest: string, key: owned<uint8[]>, salt: owned<uint8[]>, info: owned<uint8[]>, length: uint32): Task<uint8[]> {
-    checkKeyLength(length);
     const result = await hkdfNative(digest, move(key), move(salt), move(info), length);
     return move(result);
 }
@@ -451,18 +441,11 @@ export function verify(algorithm: string | null, data: Slice<uint8>, key: KeyObj
 }
 
 export function randomFillSync(buffer: mut<Slice<uint8>>): void {
-    checkBufferLength(buffer.count);
     randomFillSyncNative(buffer);
 }
 
 export function randomFill(buffer: owned<uint8[]>): Task<uint8[]> {
-    return randomFillTask(move(buffer));
-}
-
-async function randomFillTask(buffer: owned<uint8[]>): Task<uint8[]> {
-    checkBufferLength(buffer.count);
-    const result = await randomFillNative(move(buffer));
-    return move(result);
+    return randomFillNative(move(buffer));
 }
 
 export function getHashes(): string[] { return nodeGetHashes(); }
@@ -472,16 +455,4 @@ export function getCiphers(): string[] { return nodeGetCiphers(); }
 function requireKeyPairType(type: string): string {
     if (type === "rsa" || type === "ec" || type === "ed25519" || type === "x25519") return type;
     throw new Error("ERR_INVALID_ARG_VALUE: The key type must be rsa, ec, ed25519 or x25519");
-}
-
-function checkBufferLength(length: uint32): void {
-    if (length > 2147483647) {
-        throw new Error("ERR_OUT_OF_RANGE: The buffer length must be at most 2147483647");
-    }
-}
-
-function checkKeyLength(length: uint32): void {
-    if (length > 2147483647) {
-        throw new Error("ERR_OUT_OF_RANGE: The key length must be at most 2147483647");
-    }
 }

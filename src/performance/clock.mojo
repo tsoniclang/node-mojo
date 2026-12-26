@@ -3,7 +3,7 @@
 from std.ffi import external_call
 from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop, Timer
-from .timers.handles import Delivery, Tick
+from ..timers.handles import Delivery, Tick
 
 # The numbers of the clocks of Linux.
 comptime _REALTIME: Int32 = 0
