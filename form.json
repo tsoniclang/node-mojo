@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "6498693bdc0969ac7ff7670db3381db9a65e95ad",
+    "commit": "51700792a792b5b2605cc98feb6eb4706285cc4b",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -23,6 +23,12 @@
       "src/fs/watcher.ts",
       "src/http/headers.ts",
       "src/http/options.ts",
+      "src/http2.ts",
+      "src/http2/headers.ts",
+      "src/http2/options.ts",
+      "src/http2/sessions.ts",
+      "src/http2/state.ts",
+      "src/http2/streams.ts",
       "src/https/options.ts",
       "src/net/addresses.ts",
       "src/net/blocklist.ts",

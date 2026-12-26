@@ -104,6 +104,8 @@ def check_web(mut loop: rt_loop.Loop) raises:
 
 
 def check_node_network(mut loop: rt_loop.Loop) raises:
+    _ = node_http2_frames.provider()
+    _ = node_http2_engine.nativeSession(False, 100, 65535)
     var cache = node_http_clock.DateCache()
     if not node_http_clock.httpDate(cache) or not node_text_clock.utc_text(0):
         raise Error("HTTP date")

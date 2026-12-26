@@ -1,3 +1,4 @@
+import tsonic_native.node_mojo.http2.engine as engine
 from std.ffi import OwnedDLHandle, RTLD
 comptime Raw = Pointer[NoneType, MutUnsafeUntrackedOrigin]
 
@@ -62,8 +63,83 @@ def h2(start: Int) raises:
     elif context != 33 or status != 0:
         raise Error("missing data")
 
+def transfer(src: engine.NativeSession, dst: engine.NativeSession) raises -> Int:
+    var count = 0
+    while True:
+        var bytes = engine.nativeOutput(src)
+        if not bytes:
+            break
+        engine.nativeFeed(dst, Span(bytes))
+        count += len(bytes)
+    return count
+
+
+def consume(peer: engine.NativeSession, stream: UInt32) raises -> Int:
+    var count = 0
+    while True:
+        var event = engine.nativeNext(peer)
+        if not event:
+            break
+        if engine.eventKind(event.value()) == 0:
+            var bytes = engine.eventBytes(event.value())
+            for byte in bytes:
+                if byte != 123:
+                    raise Error("data corrupt")
+            count += len(bytes)
+    engine.nativeConsume(peer, stream, UInt32(count))
+    return count
+
+
+def large(src: engine.NativeSession, dst: engine.NativeSession, stream: UInt32) raises:
+    var body = List[UInt8](length=160000, fill=123)
+    engine.nativeData(src, stream, body^, True)
+    _ = transfer(src, dst)
+    if transfer(src, dst) != 0:
+        raise Error("window exceeded")
+    var count = consume(dst, stream)
+    if count != 65535:
+        raise Error(String("unexpected initial window ", count))
+    for i in range(4):
+        if count == 160000:
+            return
+        _ = transfer(dst, src)
+        _ = transfer(src, dst)
+        count += consume(dst, stream)
+    raise Error("flow control did not resume")
+
+
+def peer() raises:
+    var server = engine.nativeSession(True, 100, 65535)
+    var client = engine.nativeSession(False, 100, 65535)
+    var settings = List[UInt32]()
+    engine.nativeSubmit(server, Span(settings))
+    engine.nativeSubmit(client, Span(settings))
+    _ = transfer(client, server)
+    _ = transfer(server, client)
+    var request: List[String] = [":method", "POST", ":scheme", "http", ":path", "/", ":authority", "localhost"]
+    var stream = engine.nativeHeaders(client, -1, Span(request), False, False)
+    _ = transfer(client, server)
+    large(client, server, stream)
+    var response: List[String] = [":status", "200"]
+    _ = engine.nativeHeaders(server, Int32(stream), Span(response), False, False)
+    _ = transfer(server, client)
+    large(server, client, stream)
+
+
+def malformed() raises:
+    var server = engine.nativeSession(True, 100, 65535)
+    var invalid = String("GET / HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n")
+    try:
+        engine.nativeFeed(server, invalid.as_bytes())
+    except:
+        return
+    raise Error("invalid HTTP/2 preface accepted")
+
+
 def main() raises:
     print("== own")
     dns()
     h2(0)
     h2(-1)
+    malformed()
+    peer()
