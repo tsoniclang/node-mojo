@@ -84,8 +84,10 @@ Tsonic declarations and rules are in the same folder. The first
 registration on the program loop installs the runtime ending and
 uncaught hooks. A loop-local handle shares the registry and releases
 the loan of native state before any invocation. Each registration
-holds one `Called` with a synchronous Notice callback. Its adapter
-receives the status, message, name, code and detail. A snapshot holds
+holds one `Called`. The synchronous Status callback takes an exit code
+or signal number. The synchronous Notice callback takes a message,
+name, code and detail. The last two are optional loans valid only for
+the current invocation. A snapshot holds
 the slots present at the start of dispatch. A closed slot receives no
 further call even in that snapshot. On removal mark it closed now,
 then end it exactly once after its final active call. Detach before
