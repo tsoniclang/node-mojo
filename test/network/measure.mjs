@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
@@ -17,7 +17,10 @@ function nodeServer() {
         const path = request.url;
         if (path === "/large") response.end(Buffer.alloc(100000000, 42));
         else if (path === "/short") response.end("Hello World!");
-        else if (path === "/stop") {
+        else if (path === "/usage") {
+            const { userCPUTime, systemCPUTime } = process.resourceUsage();
+            response.end(`${userCPUTime} ${systemCPUTime}`);
+        } else if (path === "/stop") {
             response.end("ok");
             server.close();
         } else if (path.startsWith("/wait/")) setTimeout(() => response.end(path), 20);
@@ -70,6 +73,13 @@ async function session(port) {
     const reader = replies(socket);
     return {
         socket,
+        async cpu() {
+            socket.write(request("/usage"));
+            const { value } = await reader.next();
+            if (!/^\d+ \d+$/.test(value)) throw new Error("Invalid usage " + value);
+            const [user, system] = value.split(" ").map(Number);
+            return { user, system };
+        },
         async expect(expected) {
             const { value } = await reader.next();
             if (value !== expected) throw new Error("expected " + expected + ", got " + value);
@@ -131,27 +141,31 @@ async function measure(clients, rounds) {
 }
 
 function usage(pid) {
-    const stat = readFileSync("/proc/" + pid + "/stat", "utf8").split(" ");
     const status = readFileSync("/proc/" + pid + "/status", "utf8");
     const thread = readFileSync("/proc/" + pid + "/schedstat", "utf8").split(" ");
-    return { main: Number(thread[0]) / 1e9, ticks: Number(stat[13]) + Number(stat[14]),
+    return { main: Number(thread[0]) / 1e9,
         peakKiB: Number(status.match(/VmHWM:\s+(\d+)/)[1]) };
 }
 
 async function speed(port, pid, big) {
-    const ticks = Number(execFileSync("getconf", ["CLK_TCK"]));
+    const control = await session(port);
     const clients = big ? [] : await Promise.all(Array.from({ length: 100 }, () => session(port)));
     if (!big) await measure(clients, 10);
+    const initial = await control.cpu();
     const start = usage(pid), before = performance.now();
     try {
         if (big) await large(port);
         else await measure(clients, 500);
         const seconds = (performance.now() - before) / 1000, end = usage(pid);
-        const cpu = (end.ticks - start.ticks) / ticks;
-        console.log(big ? "100 MB" : "50,000 x 12 bytes", { seconds, cpu, percent: 100 * cpu / seconds,
+        const final = await control.cpu();
+        const user = (final.user - initial.user) / 1e6;
+        const system = (final.system - initial.system) / 1e6;
+        const cpu = user + system;
+        console.log(big ? "100 MB" : "50,000 x 12 bytes", { seconds, cpu, user, system, percent: 100 * cpu / seconds,
             mainThread: end.main - start.main,
             peakKiB: end.peakKiB, requestsPerSecond: (big ? 1 : 50000) / seconds });
     } finally {
+        control.socket.destroy();
         for (const client of clients) client.socket.destroy();
     }
 }

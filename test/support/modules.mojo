@@ -65,6 +65,9 @@ def check_web(mut loop: rt_loop.Loop) raises:
     if not decoder.next() or decoder.next():
         raise Error("Brotli output")
     _ = web_network_address.numericAddress("127.0.0.1", 0, 0)
+    var header: List[UInt8] = [88, 58, 32, 13]
+    if web_network_framing.asciiRun(Span(header), 58) != 1:
+        raise Error("Header marker")
     var context = web_network_context.tlsContext(False, False, True, 0x303, 0x304)
     _ = web_network_openssl.OpenSSL()
     _ = web_network_selection.Hello(False, [])
@@ -106,6 +109,9 @@ def check_node_network(mut loop: rt_loop.Loop) raises:
     var agent = node_http_pool.globalPool(agents, False)
     node_network_pool.clearIdle(loop, node_http_pool.idlePool(agent))
     _ = node_network_address.numericAddress("127.0.0.1", 0, 0)
+    var header: List[UInt8] = [88, 58, 32, 13]
+    if node_network_framing.asciiRun(Span(header), 58) != 1:
+        raise Error("Header marker")
     var context = node_network_context.tlsContext(False, False, True, 0x303, 0x304)
     _ = node_network_openssl.OpenSSL()
     _ = node_network_selection.Hello(False, [])

@@ -1,6 +1,6 @@
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { once, EventEmitter } from "node:events";
-import { env, stdout } from "node:process";
+import { env, stdout, resourceUsage } from "node:process";
 import { setTimeout as wait } from "node:timers/promises";
 import { Buffer } from "node:buffer";
 
@@ -8,6 +8,9 @@ async function answer(input: owned<IncomingMessage>, output: owned<ServerRespons
     const path = input.url ?? "";
     if (path === "/large") {
         await output.end(Buffer.alloc(100000000, 42));
+    } else if (path === "/usage") {
+        const usage = resourceUsage();
+        await output.end(`${usage.userCPUTime} ${usage.systemCPUTime}`);
     } else if (path === "/short") {
         await output.end("Hello World!");
     } else {

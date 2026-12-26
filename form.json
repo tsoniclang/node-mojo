@@ -54,7 +54,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "930a7a6ac7726886b6556240cff57409ab1e7d3f",
+    "commit": "637581a9948c1f793419ce69c83deaf79ea24fbe",
     "files": [
       "src/events/wake.mojo",
       "src/intl/icu.mojo",
@@ -68,6 +68,8 @@
       "src/network/context.mojo",
       "src/network/context.rules.json",
       "src/network/context.ts",
+      "src/network/framing.mojo",
+      "src/network/framing.rules.json",
       "src/network/framing.ts",
       "src/network/headers.ts",
       "src/network/openssl.mojo",

@@ -4,12 +4,18 @@ import { Connection } from "./connection";
 import { hexDigit } from "../text/hex";
 
 class HeadText {
-    private text: string;
+    private parts: string[];
+    private size: uint32;
     private count: uint32;
 
-    constructor(line: string) {
+    constructor(line: string, fields: uint32) {
         checkSize(line.byteCount, headLimit * 2);
-        this.text = line + "\r\n";
+        let parts: string[] = [];
+        parts.reserve(3 + 4 * (5 + (fields > fieldLimit ? fieldLimit : fields)));
+        parts.add(line);
+        parts.add("\r\n");
+        this.parts = move(parts);
+        this.size = line.byteCount + 2;
         this.count = 0;
     }
 
@@ -19,20 +25,23 @@ class HeadText {
         // A Latin-1 character takes at most two UTF-8 bytes. Check the exact wire size at the end.
         checkSize(name.byteCount, headLimit);
         checkSize(value.byteCount, headLimit * 2);
-        checkSize(this.text.byteCount + name.byteCount + value.byteCount + 4, headLimit * 2);
-        this.text += name;
-        this.text += ": ";
-        this.text += value;
-        this.text += "\r\n";
+        this.size += name.byteCount + value.byteCount + 4;
+        checkSize(this.size, headLimit * 2);
+        this.parts.add(name);
+        this.parts.add(": ");
+        this.parts.add(value);
+        this.parts.add("\r\n");
     }
 
     bytes(this: mut<HeadText>): uint8[] {
-        this.text += "\r\n";
-        const length = this.text.characterCount;
+        this.parts.add("\r\n");
+        const text = this.parts.join("");
+        const length = text.characterCount;
         checkSize(length, headLimit);
-        if (length === this.text.byteCount) return this.text.toBytes();
+        if (length === text.byteCount) return text.toBytes();
         let bytes: uint8[] = [];
-        for (const code of this.text) bytes.add(uint8(code));
+        bytes.reserve(length);
+        for (const code of text) bytes.add(uint8(code));
         return move(bytes);
     }
 }
@@ -56,7 +65,7 @@ export class Reply {
 function headBytes(
     line: string, fields: Header[], format: Format, reply: Reply | null, chunked: boolean
 ): uint8[] {
-    let head = new HeadText(line);
+    let head = new HeadText(line, fields.count);
     for (const entry of fields) {
         if (reply !== null && !reply.keep && entry.name.lower() === "connection") continue;
         head.field(entry.name, entry.value);

@@ -240,7 +240,10 @@ export class Writer {
     }
 }
 
-async function send(writer: owned<Shared<Writer>>, pending: owned<Batch>): Task<void> {
+async function send(
+    writer: owned<Shared<Writer>>, data: owned<uint8[]>, end: boolean, prepared: owned<Batch | null>
+): Task<void> {
+    const pending = prepared === null ? writer.value.prepare(move(data), end) : move(prepared);
     const id = writer.value.turns.join();
     const exchange = copy(writer.value.exchange);
     try {
@@ -279,13 +282,12 @@ async function send(writer: owned<Shared<Writer>>, pending: owned<Batch>): Task<
     }
 }
 
-export async function write(writer: owned<Shared<Writer>>, data: owned<uint8[]>, final: boolean): Task<void> {
-    const batch = writer.value.prepare(move(data), final);
-    await send(move(writer), move(batch));
+export function write(writer: owned<Shared<Writer>>, data: owned<uint8[]>, final: boolean): Task<void> {
+    return send(move(writer), move(data), final, null);
 }
 
 function enqueue(writer: Shared<Writer>, batch: owned<Batch>): void {
-    const pending = send(copy(writer), move(batch));
+    const pending = send(copy(writer), [], false, move(batch));
     writer.value.exchange.value.deliveries.start(move(pending), move((error: Error): void => {}));
 }
 

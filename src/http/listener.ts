@@ -23,6 +23,7 @@ class Peer {
     readonly keep: Deadline;
     readonly idle: Atomic<boolean>;
     readonly upgraded: Atomic<boolean>;
+    readonly pending: Deliveries;
 
     constructor(socket: owned<SocketHandle>, id: uint64) {
         this.id = id;
@@ -30,6 +31,7 @@ class Peer {
         this.keep = new Deadline();
         this.idle = new Atomic<boolean>(true);
         this.upgraded = new Atomic<boolean>(false);
+        this.pending = new Deliveries();
     }
 }
 
@@ -207,15 +209,15 @@ async function invoke(
     }
 }
 
-function dispatch(list: Listeners<Request>, input: Shared<Input>, output: Shared<Writer>, errors: Errors): void {
-    const pending = new Deliveries();
+function dispatch(
+    list: Listeners<Request>, input: Shared<Input>, output: Shared<Writer>, errors: Errors, pending: Deliveries
+): void {
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() === 0) continue;
         const task = invoke(copy(entry), copy(input), copy(output), copy(errors));
         const failed = copy(errors);
         pending.start(move(task), move((error: Error): void => { emitError(failed, error); }));
     }
-    pending.close();
 }
 
 function upgrade(
@@ -245,30 +247,6 @@ function upgrade(
     pending.close();
 }
 
-function handle(
-    registry: Registry, input: Shared<Input>, output: owned<Shared<Writer>>, expect: string | null
-): Task<void> | null {
-    if (expect !== null) {
-        if (expect.lower() === "100-continue") {
-            if (registry.continues.snapshot().count > 0) {
-                dispatch(registry.continues, input, output, registry.errors);
-                return null;
-            }
-            inform(output, 100, new Headers());
-        } else {
-            if (registry.expectations.snapshot().count > 0) {
-                dispatch(registry.expectations, input, output, registry.errors);
-            } else {
-                output.value.status(417);
-                return write(move(output), [], true);
-            }
-            return null;
-        }
-    }
-    dispatch(registry.requests, input, output, registry.errors);
-    return null;
-}
-
 async function serve(
     registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, input: owned<Shared<Input>>
 ): Task<void> {
@@ -295,8 +273,21 @@ async function serve(
         return;
     }
     const expect = version === "HTTP/1.0" ? null : input.value.head.format.expect;
-    const rejection = handle(registry.value, input, move(output), expect);
-    if (rejection !== null) await move(rejection);
+    if (expect === null) {
+        dispatch(registry.value.requests, input, output, registry.value.errors, peer.value.pending);
+    } else if (expect.lower() === "100-continue") {
+        if (registry.value.continues.snapshot().count > 0) {
+            dispatch(registry.value.continues, input, output, registry.value.errors, peer.value.pending);
+        } else {
+            inform(output, 100, new Headers());
+            dispatch(registry.value.requests, input, output, registry.value.errors, peer.value.pending);
+        }
+    } else if (registry.value.expectations.snapshot().count > 0) {
+        dispatch(registry.value.expectations, input, output, registry.value.errors, peer.value.pending);
+    } else {
+        output.value.status(417);
+        await write(move(output), [], true);
+    }
     if (!exchange.value.closed.load() && !exchange.value.ended.load()) {
         await waitForOutput(copy(input), copy(peer), copy(registry));
     }
@@ -421,6 +412,7 @@ export async function accept(registry: owned<Shared<Registry>>, socket: owned<So
         await conversations(copy(registry), copy(peer));
     } finally {
         registry.value.leave(peer);
+        peer.value.pending.close();
         if (!peer.value.upgraded.load()) peer.value.socket.close();
     }
 }

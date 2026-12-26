@@ -1,6 +1,8 @@
 import { Header, Head, Format, field, chunkSize } from "./headers";
 import { addUtf8 } from "../text/utf8";
 
+declare function asciiRun(data: Slice<uint8>, mark: uint8): uint32;
+
 export const headLimit: uint32 = 16384;
 export const fieldLimit: uint32 = 1000;
 export const chunkLineLimit: uint32 = 16384;
@@ -30,6 +32,7 @@ export class Decoder {
     private cr: boolean;
     private used: uint32;
     private line: uint8[];
+    private name: string | null;
     private start: string;
     private entries: Header[];
     private remaining: uint64;
@@ -45,9 +48,8 @@ export class Decoder {
         this.offset = 0;
         this.cr = false;
         this.used = 0;
-        let line: uint8[] = [];
-        line.reserve(64);
-        this.line = move(line);
+        this.line = [];
+        this.name = null;
         this.start = "";
         this.entries = [];
         this.remaining = 0;
@@ -81,30 +83,63 @@ export class Decoder {
         this.keep = false;
     }
 
+    private keepRun(this: mut<Decoder>, first: uint32, last: uint32): void {
+        for (const byte of this.input.slice(first, last)) this.line.add(byte);
+    }
+
+    private text(this: mut<Decoder>, first: uint32, last: uint32): string {
+        if (this.line.count === 0) return string.fromBytes(this.input.slice(first, last)) ?? "";
+        this.keepRun(first, last);
+        const result = string.fromBytes(this.line) ?? "";
+        this.line.clear();
+        return result;
+    }
+
     private scan(this: mut<Decoder>, limit: uint32): string | null {
+        const readingField = this.state === fields || this.state === trailing;
+        let mark: uint8 = readingField && this.name === null ? 58 : 0;
+        let first = this.offset;
         while (this.offset < this.input.count) {
-            const byte = this.input[this.offset];
+            if (!this.cr) {
+                const left = this.input.count - this.offset;
+                const end = limit !== 0 && left > limit - this.used ? this.offset + limit - this.used + 1 : this.input.count;
+                const count = asciiRun(this.input.slice(this.offset, end), mark);
+                this.offset += count;
+                this.used += count;
+                checkSize(this.used, limit);
+                if (this.offset === this.input.count) break;
+            }
+            const at = this.offset;
+            const byte = this.input[at];
             this.offset += 1;
             this.used += 1;
             checkSize(this.used, limit);
             if (this.cr) {
                 if (byte !== 10) throw new Error("HPE_LF_EXPECTED: Expected LF after CR");
                 this.cr = false;
-                const text = string.fromBytes(this.line) ?? "";
-                this.line.clear();
-                return text;
+                return this.text(first, at === first ? at : at - 1);
             }
             if (byte === 13) this.cr = true;
             else if (byte === 10) throw new Error("HPE_CR_EXPECTED: Bare LF");
             else if ((byte < 32 && byte !== 9) || byte === 127) throw new Error("HPE_INVALID_HEADER_TOKEN: Control byte");
-            else addUtf8(this.line, uint32(byte));
+            else if (byte === 58) {
+                const name = this.text(first, at);
+                this.name = name;
+                mark = 0;
+                first = this.offset;
+            } else if (byte >= 128) {
+                this.keepRun(first, at);
+                addUtf8(this.line, uint32(byte));
+                first = this.offset;
+            }
         }
+        if (this.offset > first) this.keepRun(first, this.cr ? this.offset - 1 : this.offset);
         return null;
     }
 
     private addField(this: mut<Decoder>, line: string): void {
         checkSize(this.entries.count + 1, this.maxFields);
-        this.entries.add(field(line, this.state === trailing));
+        this.entries.add(field(replace(this.name, null), line, this.state === trailing));
     }
 
     private choose(this: mut<Decoder>, head: Head, format: Format): void {
@@ -146,7 +181,7 @@ export class Decoder {
                 if (this.state === startLine) {
                     this.start = line;
                     this.state = fields;
-                } else if (line.isEmpty) {
+                } else if (line.isEmpty && this.name === null) {
                     const result = new Head(this.start, this.response, replace(this.entries, []));
                     this.choose(result, result.format);
                     return move(result);
@@ -189,7 +224,7 @@ export class Decoder {
             this.state = sizeLine;
             this.used = 0;
         } else if (this.state === trailing) {
-            if (line.isEmpty) this.state = complete;
+            if (line.isEmpty && this.name === null) this.state = complete;
             else this.addField(line);
         } else {
             throw new Error("ERR_INVALID_STATE: Missing HTTP head");

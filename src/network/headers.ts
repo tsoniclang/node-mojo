@@ -51,12 +51,10 @@ export function checkTrailer(name: string): void {
     }
 }
 
-export function field(line: string, trailer: boolean): Header {
-    const at = line.find(":");
-    if (at === null) throw new Error("HPE_INVALID_HEADER_TOKEN: Missing colon");
-    const name = line.slice(line.start, at);
+export function field(name: string | null, value: string, trailer: boolean): Header {
+    if (name === null) throw new Error("HPE_INVALID_HEADER_TOKEN: Missing colon");
     if (trailer) checkTrailer(name);
-    return new Header(name, line.slice(at.next() ?? line.end));
+    return new Header(name, value);
 }
 
 function verifyVersion(version: string): void {
