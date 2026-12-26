@@ -21,6 +21,12 @@ def runtime() raises rt_fault.Failure:
     rt_count.addowner[False](shared.counts())
     _ = rt_count.leaveowner[False](shared.counts())
     _ = rt_events.Events()
+    comptime if CompilationTarget.is_linux():
+        _ = rt_futex.Futex()
+        node_system_descriptor.close_descriptor(rt_epoll.Epoll.openbell())
+    else:
+        _ = rt_unfair.Unfair()
+        node_system_descriptor.close_descriptor(rt_kqueue.Kqueue.openbell())
     _ = rt_fault.divisor("check")
     _ = rt_frame.closed()
     _ = rt_inbox.Lock()
@@ -195,7 +201,37 @@ def children() raises:
     _ = node_child_process_system.prepare("echo", Span(args), None)
 
 
+def host_calls(directory: String) raises:
+    _ = node_system_host.linux()
+    comptime if CompilationTarget.is_linux():
+        _ = node_system_os_linux.processors()
+        _ = node_process_linux.executablePath()
+        _ = node_fs_watch_linux.start(directory, directory, True)
+        _ = node_fs_transfer_linux.fileSystemNumbers(directory)
+        _ = node_process_cgroup.hierarchy("", "", False)
+    else:
+        _ = node_system_os_darwin.processors()
+        _ = node_process_darwin.executablePath()
+        _ = node_fs_watch_darwin.start(directory, directory, True)
+        _ = node_fs_transfer_darwin.fileSystemNumbers(directory)
+
+
+def files(mut loop: rt_loop.Loop) raises:
+    _ = node_fs.pathExists(".")
+    _ = node_fs_copy.CopyPolicy(False, True, False, False, node_fs_copy.CopyLinks(False, False))
+    _ = node_fs_file.is_folder_mode(0o040000)
+    node_fs_handle.FileHandleHandle.open("/dev/null", "r", False, 0).closeSync()
+    var directory = node_fs.makeTemporary("tree-")
+    var watch = node_fs_inotify.watchOpen(directory, directory, True)
+    node_fs_inotify.watchClose(loop, watch)
+    host_calls(directory)
+    node_fs_tree.remove_tree(directory, False, True)
+    node_fs_promises.statNumbersTask(loop, ".", True).close(loop)
+    _ = node_fs_tree.parent_of("a/b")
+
+
 def check_node(mut loop: rt_loop.Loop) raises:
+    files(loop)
     performance(loop)
     check_node_network(loop)
     _ = node.supported()
@@ -221,16 +257,6 @@ def check_node(mut loop: rt_loop.Loop) raises:
     else:
         _ = node_events_macos.SignalSet()
     node_events_warning.reportWarning(loop, node_events_registry.eventOwner(loop, source), "ok", "check", None, None)
-    _ = node_fs.pathExists(".")
-    _ = node_fs_copy.CopyPolicy(False, True, False, False, node_fs_copy.CopyLinks(False, False))
-    _ = node_fs_file.is_folder_mode(0o040000)
-    node_fs_handle.FileHandleHandle.open("/dev/null", "r", False, 0).closeSync()
-    var directory = node_fs.makeTemporary("tree-")
-    var watch = node_fs_inotify.watchOpen(directory, directory, True)
-    node_fs_inotify.watchClose(loop, watch)
-    node_fs_tree.remove_tree(directory, False, True)
-    node_fs_promises.statNumbersTask(loop, ".", True).close(loop)
-    _ = node_fs_tree.parent_of("a/b")
     var services = node_intl_icu.Services()
     var common = node_intl_icu.common(services)
     utilities(common)
@@ -238,7 +264,6 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node_process.processNumber()
     _ = node_process_native.isTerminal(1)
     _ = node_process_account.username(0)
-    _ = node_process_cgroup.hierarchy("", "", False)
     var defaults = node_stream.Defaults()
     _ = node_stream.hostGetDefaultHighWaterMark(defaults, False)
     _ = node_stream_descriptor.Descriptor.inspect(1, False)
@@ -246,7 +271,7 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node_string_decoder.NativeDecoder("utf8")
     _ = node_system_context.workingFolder()
     _ = node_system_errors.terminated("path")
-    _ = node_system_descriptor.mode_of(Array[UInt64, 18](fill=0))
+    _ = node_system_descriptor.mode_of(node_system_descriptor.StatBuffer(fill=0))
     var bytes = List[UInt8]()
     node_text_base64.decode_buffer("AA==".as_bytes(), bytes)
     _ = node_text_cstring.c_string("bytes".as_bytes())
