@@ -21,6 +21,16 @@ slice. A call cannot keep that slice.
 | Hex | Two lowercase digits per byte. No remainder. |
 | Base64 and base64url | Emit complete groups. Keep up to two bytes for the next call. Flush the last group once on end, with padding only for standard base64. |
 
+For UTF-8 with no saved bytes, look at the last three bytes to locate
+a possibly incomplete character. Unless this is the final slice, leave
+that suffix for the next call. Validate the complete prefix once with
+Mojo and build its string directly. Commit the suffix only when the
+prefix passes. If validation fails or a previous fragment is waiting,
+use the scalar path above so the same bytes still give the same
+replacements. Exercise all split positions of two-, three- and
+four-byte characters, malformed input in the middle, a fragment alone
+and an empty slice between fragments.
+
 End with input first consumes that input. End resets the decoder,
 so a later write starts fresh. No input means no allocation of a
 whole source copy. The decoder is mutable and used only on its
