@@ -165,9 +165,11 @@ once. Repeat under address checking.
 Install `test/network/pressure.ts` once. End a socket with 50,000,000 bytes
 while the peer sends EOF before reading. Verify all bytes arrive and both
 directions finish. Run the same executable in two isolated Linux services
-for a restricted descriptor limit and an unavailable IPv6 family. Exhaust
-descriptors, release them on the first EMFILE and verify a second client
-receives data. Without IPv6 require an implicit bind to 0.0.0.0.
+for a restricted descriptor limit and an unavailable IPv6 family. On macOS
+use the same descriptor limit in a child shell. Exhaust descriptors and
+release them on the first EMFILE. The waiting client receives data on Linux
+and EOF on macOS. On both systems require exactly one EMFILE and a reply to
+a fresh request. Without IPv6 require an implicit bind to 0.0.0.0 on Linux.
 Run two more processes with a failing timer listener on a socket.
 Without an error listener the reported location must be the throw
 inside the timer listener. If an error listener throws instead, the

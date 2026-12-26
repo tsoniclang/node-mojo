@@ -194,7 +194,10 @@ async function run(command, probe) {
 }
 
 if (process.argv[2] === "server") nodeServer();
-else {
+else if (process.platform === "darwin") {
+    if (process.argv[2] !== "speed") console.log("SKIP measure/race requires Linux taskset and /proc for CPU affinity");
+    if (process.argv[2] !== "race") console.log("SKIP measure/speed requires Linux taskset and /proc for CPU time");
+} else {
     const app = process.argv[3] ?? await installed();
     if (process.argv[2] !== "speed") await run([app], race);
     if (process.argv[2] !== "race") {

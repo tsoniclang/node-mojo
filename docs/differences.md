@@ -16,6 +16,7 @@ numbers and the wire formats of protocols still apply.
 | TLS ticket keys | Opaque bytes of the length reported by OpenSSL. | Node supplies 48 opaque bytes. |
 | Invalid CA text | Context creation rejects an unreadable CA certificate. | Node 26.13.1 can create a context from malformed CA text without reporting a parse error. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
+| Descriptor exhaustion | When a Mojo server runs out of file descriptors, macOS closes the waiting connection and Linux keeps it. | Node closes the waiting connection on both systems. |
 | Missing paths | Only ENOENT gives null with `throwIfNoEntry=false`. A path below a regular file always gives ENOTDIR. | `statSync` returns null in that case. |
 | Copying a symbolic link | Preserving a link copies the name even for a missing target. | `cpSync` checks the target of a link passed directly as the source. |
 | Workers | A worker runs an executable in a separate process. Native stack and heap settings apply. Nonempty VM options and explicit VM limits are unsupported. Until the first worker identity check, a worker whose parent is killed externally can continue running. | A worker runs an entry module in a separate V8 isolate. |

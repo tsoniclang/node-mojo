@@ -31,12 +31,19 @@ for (const [name, message] of [["timer", "socket timer failed"], ["error", "sock
 }
 
 for (const [name, limit] of [["ipv4", "RestrictAddressFamilies=~AF_INET6"], ["files", "LimitNOFILE=32"]]) {
-    const test = spawnSync("systemd-run", [
-        "--user", "--quiet", "--wait", "--pipe", "--collect", "--working-directory=" + work,
-        "-p", "MemoryMax=512M", "-p", "MemorySwapMax=0", "-p", "CPUQuota=200%", "-p", "TasksMax=64",
-        "-p", "RuntimeMaxSec=20", "-p", limit, "--setenv=TSONIC_LISTEN_CASE=" + name,
-        "timeout", "15", ...result.command
-    ], { timeout: 25000, encoding: "utf8" });
+    if (process.platform === "darwin" && name === "ipv4") {
+        console.log("SKIP pressure/ipv4 requires systemd RestrictAddressFamilies to disable IPv6");
+        continue;
+    }
+    const test = process.platform === "darwin"
+        ? spawnSync("/bin/sh", ["-c", 'ulimit -n 32 && exec "$@"', "limit", ...result.command],
+            { cwd: work, env: { ...process.env, TSONIC_LISTEN_CASE: name }, timeout: 15000, encoding: "utf8" })
+        : spawnSync("systemd-run", [
+            "--user", "--quiet", "--wait", "--pipe", "--collect", "--working-directory=" + work,
+            "-p", "MemoryMax=512M", "-p", "MemorySwapMax=0", "-p", "CPUQuota=200%", "-p", "TasksMax=64",
+            "-p", "RuntimeMaxSec=20", "-p", limit, "--setenv=TSONIC_LISTEN_CASE=" + name,
+            "timeout", "15", ...result.command
+        ], { timeout: 25000, encoding: "utf8" });
     if (test.error) throw test.error;
     if (test.status !== 0 || test.stdout !== "ok\n") {
         console.error("FAIL listener", name, test.status, test.stdout, test.stderr);
@@ -44,7 +51,9 @@ for (const [name, limit] of [["ipv4", "RestrictAddressFamilies=~AF_INET6"], ["fi
     }
 }
 
-if (!process.exitCode) console.log("Socket half-close, IPv4 fallback and descriptor recovery passed");
+if (!process.exitCode) console.log(process.platform === "darwin"
+    ? "Socket half-close and descriptor recovery passed"
+    : "Socket half-close, IPv4 fallback and descriptor recovery passed");
 
 function identity(folder, id) {
     const generate = spawnSync("openssl", [

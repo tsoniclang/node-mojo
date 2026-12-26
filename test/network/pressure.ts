@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { connect, createServer, Socket } from "node:net";
-import { env, stdout } from "node:process";
+import { env, platform, stdout } from "node:process";
 import { FileHandle, openSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -43,7 +43,7 @@ async function request(port: uint32): Task<void> {
 }
 
 // Leave one descriptor for the outgoing connection. The queued peer then
-// needs a descriptor for accept4, which must report EMFILE and retry.
+// needs a descriptor for accept. The listener must report EMFILE and retry.
 async function shortage(): Task<void> {
     const failures = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     const called = copy(failures);
@@ -65,7 +65,10 @@ async function shortage(): Task<void> {
     const first = await connect(address.port, "127.0.0.1");
     while (failures.value.load() === 0) await wait(1);
     for (const file of files) file.closeSync();
-    if (((await first.readText()) ?? "") !== "ok") throw new Error("lost client");
+    const result = await first.readText();
+    if (platform() === "darwin") {
+        if (result !== null) throw new Error("expected EOF after EMFILE");
+    } else if ((result ?? "") !== "ok") throw new Error("lost client");
     first.close();
     await request(address.port);
     if (failures.value.load() !== 1) throw new Error("accept did not back off");
