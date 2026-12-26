@@ -1,4 +1,5 @@
 # The error of a system call.
+from std.builtin.globals import global_constant
 from std.ffi import ErrNo, external_call, get_errno, set_errno
 from std.sys.info import CompilationTarget
 from ..text.cstring import copied
@@ -91,17 +92,20 @@ comptime _rows: Array[_Row, 79] = [
 
 
 def errno_count() -> Int:
-    return len(_rows)
+    comptime count = len(_rows)
+    return count
 
 
 def errno_row(index: Int) -> _Row:
-    return _rows[index]
+    return global_constant[_rows]()[index].copy()
 
 
 def _number(name: StaticString) -> Int32:
-    for i in range(errno_count()):
-        if _rows[i][0] == name:
-            return _rows[i][1]
+    comptime for i in range(len(_rows)):
+        comptime key = _rows[i][0]
+        comptime value = _rows[i][1]
+        if key == name:
+            return value
     return -1
 
 
@@ -130,9 +134,10 @@ comptime EXDEV = _number("EXDEV")
 
 
 def code_name(code: Int32) -> String:
-    for i in range(errno_count()):
-        if _rows[i][1] == code:
-            return String(_rows[i][0])
+    ref rows = global_constant[_rows]()
+    for i in range(len(rows)):
+        if rows[i][1] == code:
+            return String(rows[i][0])
     comptime if _linux:
         var name = external_call["strerrorname_np", Int](code)
         if name:
