@@ -202,6 +202,11 @@ def check_node(mut loop: rt_loop.Loop) raises:
     node_events_wake.nativeWait(signal).close(loop)
     var source = node_events_registry.Source()
     _ = node_events_signals.SignalSet()
+    _ = node_system_signals.signal_count()
+    comptime if CompilationTarget.is_linux():
+        _ = node_events_linux.SignalSet()
+    else:
+        _ = node_events_macos.SignalSet()
     node_events_warning.reportWarning(loop, node_events_registry.eventOwner(loop, source), "ok", "check", None, None)
     _ = node_fs.pathExists(".")
     _ = node_fs_copy.CopyPolicy(False, True, False, False, node_fs_copy.CopyLinks(False, False))
