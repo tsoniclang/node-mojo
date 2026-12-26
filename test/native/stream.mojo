@@ -5,7 +5,8 @@ from tsonic_native.node_mojo.stream.native import (
     Adoption, NativeStream, adopt, checkWrite, closePort, detach, endWriting, pause,
     takeBytes, waitRead, waitWrite, writeSome
 )
-from tsonic_native.node_mojo.system.descriptor import O_CLOEXEC, O_RDONLY, open_path, close_descriptor
+from tsonic_native.node_mojo.system.descriptor import O_CLOEXEC, O_NOCTTY, O_NONBLOCK, O_RDONLY, open_path, close_descriptor
+from tsonic_native.node_mojo.system.descriptor import set_cloexec, set_nonblocking
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
 from check import check, section
@@ -59,8 +60,11 @@ def borrowed(mut loop: Loop) raises:
 def interrupt(mut loop: Loop) raises:
     var pair = Array[Int32, 2](fill=-1)
     check("socketpair", external_call["socketpair", Int32](
-        Int32(1), Int32(1) | O_CLOEXEC | Int32(2048), Int32(0), pair.unsafe_ptr()
+        Int32(1), Int32(1), Int32(0), pair.unsafe_ptr()
     ) == 0)
+    for index in range(2):
+        set_cloexec(pair[index])
+        set_nonblocking(pair[index])
     var both = stream(pair[0])
     var bytes = Array[UInt8, 8192](fill=17)
     while writeSome(both, Span(bytes), 0) > 0:
@@ -110,7 +114,7 @@ def transfer(mut loop: Loop) raises:
     var pair = Array[Int32, 2](fill=-1)
     check("pipe", external_call["pipe", Int32](pair.unsafe_ptr()) == 0)
     check("nonblocking output", external_call["fcntl", Int32, num_fixed_args=2](
-        pair[1], Int32(4), flags(pair[1]) | Int32(2048)
+        pair[1], Int32(4), flags(pair[1]) | O_NONBLOCK
     ) == 0)
     var sink = stream(pair[1])
     var bytes = List[UInt8](capacity=1048576)
@@ -159,7 +163,7 @@ def holding(mut loop: Loop) raises:
     var signal = Array[Int32, 2](fill=-1)
     check("ack pipe", external_call["pipe", Int32](pair.unsafe_ptr()) == 0)
     check("release pipe", external_call["pipe", Int32](signal.unsafe_ptr()) == 0)
-    var fd = open_path("/proc/self/exe", O_RDONLY)
+    var fd = open_path("/bin/sh", O_RDONLY)
     var port = stream(fd)
     var before = flags(fd)
     var job = loop.work(Hold(port.port[].stream.state[].descriptor.value(), pair[1], signal[0]))
@@ -181,11 +185,12 @@ def holding(mut loop: Loop) raises:
 
 
 def terminal(mut loop: Loop) raises:
-    var master = external_call["posix_openpt", Int32](Int32(2 | 256 | 524288))
+    var master = external_call["posix_openpt", Int32](Int32(2) | O_NOCTTY)
     if master < 0 or external_call["grantpt", Int32](master) != 0 or external_call["unlockpt", Int32](master) != 0:
         raise Error("opening terminal")
+    set_cloexec(master)
     var name = external_call["ptsname", Pointer[UInt8, MutUnsafeAnyOrigin]](master)
-    var fd = external_call["open", Int32, num_fixed_args=2](name, Int32(2 | 256 | 524288))
+    var fd = external_call["open", Int32, num_fixed_args=2](name, Int32(2) | O_NOCTTY | O_CLOEXEC)
     var reader = stream(fd, False)
     var before = flags(fd)
     check("tty", external_call["isatty", Int32](fd) == 1 and not takeBytes(loop, reader))

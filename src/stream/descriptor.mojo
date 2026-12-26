@@ -1,7 +1,8 @@
 from std.ffi import external_call
+from std.sys import CompilationTarget
 from std.memory import ArcPointer
 from tsonic_runtime.task import Work
-from ..system.descriptor import _read, _write, close_descriptor, info_of, mode_of
+from ..system.descriptor import _read, _write, close_descriptor, info_of, mode_of, set_nonblocking
 from ..system.errors import EINTR, errno, failure
 
 
@@ -17,10 +18,7 @@ struct Descriptor(Movable):
     def inspect(fd: Int32, owns: Bool) raises -> Self:
         var mode = mode_of(info_of(fd, "")) & 0o170000
         if owns and mode == 0o010000:
-            var flags = external_call["fcntl", Int32, num_fixed_args=2](fd, Int32(3))
-            if flags < 0 or external_call["fcntl", Int32, num_fixed_args=2](fd, Int32(4), flags | Int32(2048)) < 0:
-                var code = errno()
-                raise failure("fcntl", code)
+            set_nonblocking(fd)
         return Self(fd, owns, mode == 0o100000, mode == 0o140000)
 
     def __deinit__(deinit self):
@@ -38,7 +36,11 @@ struct _Poll(TrivialRegisterPassable):
 def readable(fd: Int32) raises -> Bool:
     var item = _Poll(fd, 1, 0)
     while True:
-        var result = external_call["poll", Int32](Pointer(to=item), UInt(1), Int32(0))
+        var result: Int32
+        comptime if CompilationTarget.is_linux():
+            result = external_call["poll", Int32](Pointer(to=item), UInt(1), Int32(0))
+        else:
+            result = external_call["poll", Int32](Pointer(to=item), UInt32(1), Int32(0))
         if result >= 0:
             return result != 0
         var code = errno()

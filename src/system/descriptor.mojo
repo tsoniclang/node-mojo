@@ -1,24 +1,63 @@
-# Linux descriptors shared by files, process and OS queries, and streams.
+# Native descriptors shared by files, process and OS queries, and streams.
 from std.ffi import external_call
+from std.sys import CompilationTarget
 from .errors import EINTR, errno, failure, path_failure, terminated
 from .write import write_once
 
+comptime _linux = CompilationTarget.is_linux()
 comptime O_RDONLY = Int32(0)
 comptime O_WRONLY = Int32(1)
-comptime O_CREAT = Int32(64)
-comptime O_TRUNC = Int32(512)
-comptime O_APPEND = Int32(1024)
-comptime O_DIRECTORY = Int32(65536)
-comptime O_NOFOLLOW = Int32(131072)
-comptime O_CLOEXEC = Int32(524288)
+comptime O_CREAT = Int32(64 if _linux else 0x0200)
+comptime O_TRUNC = Int32(512 if _linux else 0x0400)
+comptime O_APPEND = Int32(1024 if _linux else 0x0008)
+comptime O_DIRECTORY = Int32(65536 if _linux else 0x00100000)
+comptime O_NOFOLLOW = Int32(131072 if _linux else 0x0100)
+comptime O_CLOEXEC = Int32(524288 if _linux else 0x01000000)
+comptime O_NONBLOCK = Int32(2048 if _linux else 0x0004)
+comptime O_NOCTTY = Int32(256 if _linux else 0x00020000)
+comptime F_DUPFD_CLOEXEC = Int32(1030 if _linux else 67)
 
-# `struct stat` of Linux on x86-64 as 18 words: 0 device, 1 inode, 3 mode (low half), 6 size, 11 and 12 the change of
-# the contents.
+# On Darwin, the mode and link count occupy the high half of the device word.
 comptime StatBuffer = Array[UInt64, 18]
+comptime ATIME_WORD = 9 if _linux else 4
+comptime MTIME_WORD = ATIME_WORD + 2
 
 
 def mode_of(info: StatBuffer) -> UInt32:
-    return UInt32(info[3] & 0xFFFFFFFF)
+    comptime if _linux:
+        return UInt32(info[3] & 0xFFFFFFFF)
+    else:
+        return UInt32((info[0] >> 32) & 0xFFFF)
+
+
+def size_of_file(info: StatBuffer) -> UInt64:
+    return info[6 if _linux else 12]
+
+
+def same_file(a: StatBuffer, b: StatBuffer) -> Bool:
+    comptime if _linux:
+        return a[0] == b[0] and a[1] == b[1]
+    else:
+        return UInt32(a[0]) == UInt32(b[0]) and a[1] == b[1]
+
+
+def _add_flag(fd: Int32, get: Int32, flag: Int32) raises:
+    while True:
+        var current = external_call["fcntl", Int32, num_fixed_args=2](fd, get)
+        if current >= 0:
+            if (current & flag) != 0 or external_call["fcntl", Int32, num_fixed_args=2](fd, get + 1, current | flag) >= 0:
+                return
+        var code = errno()
+        if code != EINTR:
+            raise failure("fcntl", code)
+
+
+def set_nonblocking(fd: Int32) raises:
+    _add_flag(fd, 3, O_NONBLOCK)  # F_GETFL, F_SETFL
+
+
+def set_cloexec(fd: Int32) raises:
+    _add_flag(fd, 1, 1)  # F_GETFD, F_SETFD, FD_CLOEXEC
 
 
 def open_path(path: String, flags: Int32, mode: Int32 = 0) raises -> Int32:
@@ -47,7 +86,7 @@ def info_of(descriptor: Int32, path: String) raises -> StatBuffer:
 
 def read_from(descriptor: Int32, path: String) raises -> List[UInt8]:
     # One byte more than the size, so that the end is found without a larger block. A file of `/proc` has the size 0.
-    var size = Int(info_of(descriptor, path)[6])
+    var size = Int(size_of_file(info_of(descriptor, path)))
     var data = List[UInt8]()
     data.resize(unsafe_uninit_length=size + 1 if size > 0 else 4096)
     var used = 0
@@ -77,8 +116,8 @@ def read_whole(path: String) raises -> List[UInt8]:
 
 def _flags(flags: String) raises -> Int32:
     comptime read_write = Int32(2)
-    comptime sync = Int32(0o4010000)
-    comptime exclusive = Int32(0o200)
+    comptime sync = Int32(0o4010000 if _linux else 0x0080)
+    comptime exclusive = Int32(0o200 if _linux else 0x0800)
     comptime writing = O_CREAT | O_TRUNC
     comptime appending = O_CREAT | O_APPEND
     if flags == "r":

@@ -51,7 +51,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | querystring | Legacy query syntax | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
 | network | network | Shared TCP, UDP, TLS and HTTP transport | events, streams, system, text | `src/network` | — | `docs/design.md` | `test/network` |
 | network | net | Connections and listeners | events, network, stream, streams, string_decoder, timers | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
-| network | dns | System lookup and DNS queries | events, network, text | `src`, `src/dns` | `src/dns.ts`, `src/dns/promises.ts` | `docs/net/dns.md` | `contract/cases/dns` |
+| network | dns | System lookup and DNS queries | events, network, system, text | `src`, `src/dns` | `src/dns.ts`, `src/dns/promises.ts` | `docs/net/dns.md` | `contract/cases/dns` |
 | network | dgram | UDP packets and listeners | buffer, events, net, network | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
 | network | tls | Secure connections | events, net, network, stream, system, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
 | network | http | Requests and HTTP/1 servers | events, net, network, stream, streams, string_decoder, text, timers, tls, url | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
@@ -130,6 +130,8 @@ platform detail. A retained callback ends after its last use or when
 its registration is removed. If it is running, defer release until it
 returns, also when it throws. An error of release follows the callback
 error path. The loop ends outstanding registrations at program exit.
+
+The system descriptor module owns the two native `stat` layouts. Both use eighteen 64-bit words. Read device identity, inode, mode and size using the host layout. The access and modification times are adjacent pairs of words. The same module owns open flags, nonblocking mode, close-on-exec and duplication. Preserve existing status flags when enabling nonblocking mode. Reexport error codes from the shared `system/errno` table.
 
 ## 5. Native dependencies
 

@@ -4,6 +4,7 @@ from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Signal, Work
 from ..system.descriptor import _flags, close_descriptor, open_path, read_at, write_at
 from ..system.errors import EAGAIN, EINTR, errno, failure
+from ..system.write import MSG_NOSIGNAL
 from .descriptor import Descriptor, Read, Write, readable
 
 
@@ -317,7 +318,7 @@ def writeSome(port: Adoption, data: Span[UInt8, _], offset: UInt32) raises -> UI
     while True:
         var count: Int
         if descriptor[].socket:
-            count = external_call["send", Int](descriptor[].fd, bytes.unsafe_ptr(), len(bytes), Int32(0x4000))
+            count = external_call["send", Int](descriptor[].fd, bytes.unsafe_ptr(), len(bytes), MSG_NOSIGNAL)
             if count < 0:
                 count = -Int(errno())
         else:

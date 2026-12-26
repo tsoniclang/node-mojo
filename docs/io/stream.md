@@ -75,7 +75,7 @@ A NativeStream shares one owner through an ArcPointer. A NativePort
 is explicitly copyable. Its native Adoption holds that stream, whether
 the adoption owns its close, and its pause and closed flags. Access
 stays on the registering loop. The descriptor owner keeps the lease
-for socket I/O. Create owned sockets and pipes nonblocking.
+for socket I/O. Create owned sockets and pipes nonblocking, using `system/descriptor` for flags.
 Never change O_NONBLOCK on a borrowed or inherited descriptor. Such
 changes also affect other processes with the same open file.
 
@@ -85,7 +85,7 @@ pipe or socket. A paused reader waits on a Signal. The portable queue
 already controls demand and the order of writers. The active writer
 owns one byte array and its current offset. Advance by the count
 actually accepted after each write. Retry EINTR. On EAGAIN await loop.writable. Blocking output on
-an inherited descriptor retains its blocking behavior. Use MSG_NOSIGNAL
+an inherited descriptor retains its blocking behavior. Use MSG_NOSIGNAL from `system/write`
 for socket writes and the shared pipe operation for other descriptors.
 Complete the write task once for the entire operation.
 

@@ -1,18 +1,6 @@
 # The error of a call of the system, and texts for and from the C library.
 from .errno import clear_errno, describe, errno, failure
-from ..text.cstring import copied
-
-comptime ENOENT = Int32(2)
-comptime EINTR = Int32(4)
-comptime EAGAIN = Int32(11)
-comptime EEXIST = Int32(17)
-comptime EXDEV = Int32(18)
-comptime ENOTDIR = Int32(20)
-comptime EISDIR = Int32(21)
-comptime EINVAL = Int32(22)
-comptime ENOSYS = Int32(38)
-comptime ELOOP = Int32(40)
-comptime EOPNOTSUPP = Int32(95)
+from .errno import EAGAIN, EEXIST, EINTR, EINVAL, EISDIR, ELOOP, ENOENT, ENOSYS, ENOTDIR, EOPNOTSUPP, EXDEV
 
 
 def path_failure(call: StaticString, path: String, code: Int32) -> Error:

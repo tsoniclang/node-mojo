@@ -3,6 +3,7 @@ from std.memory import ArcPointer
 from tsonic_runtime.task import Signal
 from ..network.address import NativeAddress, addressFamily, numericAddress
 from ..text.cstring import copied
+from ..system.libraries import CARES
 
 
 def check(status: Int32) raises:
@@ -42,7 +43,7 @@ struct Library(Movable):
     var finish: _End
 
     def __init__(out self) raises:
-        self.handle = OwnedDLHandle("libcares.so.2", RTLD.NOW | RTLD.NODELETE)
+        self.handle = OwnedDLHandle(CARES, RTLD.NOW | RTLD.NODELETE)
         self.destroy = _symbol[_Free](self.handle, "ares_destroy")
         self.dispose = _symbol[_Free](self.handle, "ares_dns_record_destroy")
         self.free = _symbol[_Free](self.handle, "ares_free_string")
@@ -102,7 +103,7 @@ def _done(context: _Context, status: Int32, timeouts: Int, reply: Int) abi(.c):
             context[].status = 15  # ARES_ENOMEM
 
 
-# Linux x86-64 ares_options. Unused fields stay zero, their mask bits clear.
+# The 64-bit ares_options prefix on both systems. Unused fields stay zero, their mask bits clear.
 struct _Options(Movable):
     var flags: Int32
     var timeout: Int32

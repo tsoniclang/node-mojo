@@ -11,7 +11,7 @@ raw DNS query. For address and reverse service lookup use the existing
 [shared address layer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/socket.md).
 A literal of the requested family needs no worker. Other inputs, and the service of an
 address and port, use the loop's worker pool. Pass through family, flags,
-port and order. The Linux hint constants apply on Linux only. Sort by
+port and order. Validate the three hint bits once. The shared address layer maps them to the host flags. Sort by
 family stably when an explicit or default order requires it. System
 lookup is independent of the servers of a raw resolver.
 
@@ -20,7 +20,7 @@ lookup is independent of the servers of a raw resolver.
 The native default state holds the result order and a resolver for
 the module operations. Each `Resolver` owns separate options. Store
 timeout, tries, server addresses and local binds. A change affects
-future queries on that resolver alone. Load libcares.so.2 from c-ares
+future queries on that resolver alone. Load the native library named by `system/libraries.CARES` from c-ares
 1.34 or later when its service is needed. Constructing an ordinary
 resolver only stores settings. Configuration errors and missing symbols
 report the corresponding operation. A query reports failure at await.
@@ -58,7 +58,7 @@ local to their program loop.
 
 ## Checks
 
-The Linux x86-64 Mojo callback test passes a context through
+The Mojo callback test on both hosts passes a context through
 `ares_gethostbyname` for a literal loopback address under -O3 and
 -O1 with AddressSanitizer. Four installed clients cover both exports,
 system lookup, order, invalid input, record values, a local DNS server

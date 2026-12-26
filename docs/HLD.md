@@ -122,12 +122,12 @@ independent of the host.
 | `crypto/native.mojo` | `getrandom` on Linux, `arc4random_buf` on macOS, OpenSSL operations |
 | `crypto/algorithms.mojo`, `crypto/derivation.mojo`, `crypto/functions.mojo`, `crypto/hash.mojo`, `crypto/signing.mojo`, `crypto/kdf.mojo`, `crypto/keys.mojo`, `crypto/material.mojo`, `crypto/pkey.mojo`, `crypto/transform.mojo` | Symbol calls into the loaded OpenSSL libraries |
 | `network/address.mojo`, `network/socket.mojo`, `network/context.mojo`, `network/selection.mojo`, `network/tls.mojo`, `tls/peer.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 |
-| `dns/channel.mojo`, `dns/native.mojo` | `libcares.so.2`, resolver events and numeric network address conversion |
+| `dns/channel.mojo`, `dns/native.mojo` | c-ares from `system/libraries.mojo`, resolver events and numeric network address conversion |
 | `http2/engine.mojo`, `http2/frames.mojo` | `libnghttp2.so.14` and its native callbacks |
 | `streams/brotli.mojo`, `streams/compression.mojo`, `zlib/brotli.mojo`, `zlib/zstd.mojo` | Host names from `system/libraries.mojo` and loading for Brotli, zlib and Zstandard |
 | `text/cstring.mojo` | Length and conversion of borrowed C strings |
 | `text/clock.mojo` | glibc calendar layout, `gmtime_r` and the real-time clock |
-| `system/errno.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
+| `system/errno.mojo` | `std.ffi` thread error, shared system error names and `strerror` |
 | `system/write.mojo` and `intl/icu.mojo` | [Shared native bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/design.md#5-native-files) for protected writes and ICU loading |
 
 ## 4. Directories
@@ -162,7 +162,7 @@ describe host services, I/O and network protocols respectively.
   transfers that responsibility to its documented owner. Shared process
   streams stay open when a wrapper closes.
 - System errors use `CODE: text` with the call and path where applicable.
-  `strerrorname_np` gives the name for `errno`. Save errno before a conversion, allocation or cleanup.
+  The shared error table gives the name for `errno`. Save errno before a conversion, allocation or cleanup.
   [Writes](host/process.md) report EPIPE on a closed pipe or socket.
 - A path or name containing U+0000 fails with `ERR_INVALID_ARG_VALUE` before
   it reaches C. `existsSync` returns false for any such failure. Invalid

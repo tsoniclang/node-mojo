@@ -31,7 +31,7 @@ export async function lookupAllTask(
 ): Task<LookupAddress[]> {
     const first = preference(order, verbatim);
     const flags = hints ?? 0;
-    // Linux AI_V4MAPPED, AI_ALL and AI_ADDRCONFIG.
+    // The address provider maps these three lookup hints to the host values.
     if ((flags & 56) !== flags) throw new Error("ERR_INVALID_ARG_VALUE: Invalid lookup hints");
     let result: LookupAddress[] = [];
     const addresses = await lookup(hostname, 0, family ?? 0, false, int32(flags));
