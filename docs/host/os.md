@@ -25,6 +25,13 @@ value classes are copied from `os/values.ts`. Read the fixed variable names with
 | `networkInterfaces` | getifaddrs, sorted by name with addresses in platform order. Require both IFF_UP and IFF_RUNNING on link and IP entries. Format six MAC bytes, filling missing bytes with zero. Copy the address fields before freeing the list. |
 | `constants` | build fresh maps in `os/constants.ts` from the Node signal, errno and priority names and numbers for Linux x64 and arm64. Both use the same values. |
 
+`networkSnapshot` reads link addresses and IP entries in two passes
+over one platform list. Publish the names and one owned `NetworkRow`
+per IP entry. Each row includes its index in the names and its address
+fields. Its getters read only the owned data, so they cannot fail or
+retain loans and can run on any thread. Preserve every entry for each
+interface when sorting the names.
+
 Process signal lookup uses the signal table directly, without constructing the two other maps.
 
 The shared installed OS case compares all constant names and values with

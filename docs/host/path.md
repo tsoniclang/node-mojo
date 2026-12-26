@@ -42,6 +42,12 @@ unsigned integers and check each digit before appending it. Compare
 an unsigned distance to the step so a range spanning zero is exact
 at both extremes. Leading-zero widths count ASCII bytes.
 
+`path/glob.ts` tracks component boundaries in the path and pattern
+together in `Starts`. An extended group holds its alternatives and
+remaining pattern once across repeated trials. The scanner delegates
+stars and braces without consuming a literal that fails to open a
+valid expression.
+
 ## Windows rules
 
 `src/path/win32.ts` has the same exports for the rules of Windows, which every host needs for `node:path/win32`. It follows `path.win32` of Node: both separators are accepted and `\` is written; a root is a drive (`C:`), a UNC share (`\\server\share`) or a device (`\\.\`, `\\?\`); names that Windows reserves, such as `CON:`, are kept from becoming a device path; `relative` compares without regard to case.

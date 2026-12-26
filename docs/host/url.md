@@ -26,7 +26,12 @@ The second arguments to `has` and `delete` select by both name and value.
 and a flag for a path without segments. Only parsing needs the segments.
 The query handle owns the entries and the change flag. An update reads
 the relevant fields, computes the replacement in Tsonic and commits
-the change in one native call. Storage implements no URL or encoding
+the change in one native call. For a full replacement, pass the
+authority and location as two owned parts. The authority carries
+scheme, credentials, host and port. The location carries the path,
+opaque flag, query, fragment and parsed entries. Both are plain
+storage whose construction keeps no loans and cannot fail.
+Storage implements no URL or encoding
 rules. The setters for href and search reset the contents of the
 existing parameter handle in place. The private list is a sequence
 of adjacent name and value strings. The constructor and replacement
@@ -48,7 +53,8 @@ and a local host. Reject encoded path separators before decoding.
 HTTP options are a snapshot including the query and decoded credentials.
 These conversions open no file and start no network operation.
 `url/legacy.ts` owns legacy parsing, formatting and resolution. Preserve
-the raw search string and build a query only when requested. In the
+the raw search string and build a query only when requested.
+Group repeated names in first-seen order with values in input order. In the
 legacy form, preserve a written standard port and dot segments in
 `parse`. In `resolve`, a new scheme or authority can replace the
 base. A relative path replaces its last segment and removes dot
