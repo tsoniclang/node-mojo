@@ -104,7 +104,14 @@ path. Keep the response of an HTTP request handler and ordinary
 failures observed by a caller with their existing receiver.
 
 `src/events/signals.mojo` owns one Linux nonblocking close-on-exec pipe.
-Only the program loop starts and consumes it. The first subscription
+Only the program loop starts and consumes it. Linux x86-64 uses the
+glibc sigaction fields and offsets. Mojo 1.3 has no mutable module
+variables. One private assembly expression in this module supplies
+the address of the process-wide word `tsonic_node_signal`. Read and
+write the descriptor atomically. Publish it before installing the
+first handler and keep both ends until process exit because a handler
+on another thread may still be writing after disposition restoration.
+An arm64 port needs its own address instruction and checked ABI layout. The first subscription
 saves the old disposition and installs the handler with SA_RESTART.
 The handler saves errno, writes a signal number and restores errno.
 The reader dispatches in arrival order. Only repetitions may coalesce
