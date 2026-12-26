@@ -55,7 +55,7 @@ async function check(name, sanitizer) {
     const flags = sanitizer ? ["-O1", "--sanitize", sanitizer] : ["-O3"];
     const source = name === "modules" ? combined(work, root, runtime) : join(root, "test/native", name + ".mojo");
     const built = await run(program, [...args,
-        mojo, "build", ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), source, "-o", binary], {});
+        mojo, "build", ...(process.platform === "darwin" ? ["-j", "2"] : []), ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), source, "-o", binary], {});
     if (!built.ok) return built.output + built.errors;
     const env = { ...process.env, NODE_MOJO_SET: "x=y é", NODE_MOJO_EMPTY: "" };
     const [command, ...inputs] = limits("45");
