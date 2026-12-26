@@ -2,11 +2,11 @@
 
 | Export | Where | Way |
 | --- | --- | --- |
-| `WriteStream.write` | `process/native.mojo` | The shared write operation to descriptor 1 or 2 until all bytes are out. `EINTR` is repeated; `EAGAIN` waits with `poll`. No buffer in the program, so nothing is lost at `exit`. |
+| `WriteStream.write(text)` | `process/native.mojo` | Write to descriptor 1 or 2 until all bytes are out. Retry `EINTR` and wait with `poll` on `EAGAIN`. No program buffer remains at `exit`. |
 | `argv` | `process/__init__.mojo` | `std.sys.argv()`, with the program twice at the front |
-| `cwd` | `system/context.mojo` | `getcwd` with a block that the C library makes; it is freed after the copy |
-| `env` | `system/context.mojo` | `getenv`; a missing variable is `null`, an empty one is an empty text |
-| `exit` | `process.ts`, `process/__init__.mojo` | only on the first thread (`gettid() == getpid()`), else `ERR_WORKER_UNSUPPORTED_OPERATION`. Run the loop's exit hook with the requested status, then terminate. |
+| `cwd` | `system/context.mojo` | Copy the block from `getcwd` and free it. |
+| `env` | `system/context.mojo` | `getenv` returns `null` for an absent variable and empty text for an empty one. |
+| `exit` | `process.ts`, `events/registry.mojo` | Require the program's first thread and reject a worker with `ERR_WORKER_UNSUPPORTED_OPERATION`. Restore terminal settings and call the loop's immediate exit operation. |
 | `pid` | `process/__init__.mojo` | `getpid` |
 | `platform` | `process.ts` | `"linux"` |
 | `stdout`, `stderr` | `process.ts` | a new `WriteStream` sharing its byte and completion state with its writable view |
@@ -32,15 +32,15 @@ Use the Linux monotonic clock for `hrtime`, the process start time for
 uptime, `getrusage` for process and thread time, and process and cgroup
 records for memory use. Preserve units and native integer bounds. Subtract
 a supplied previous CPU snapshot without changing it. Derive process
-identity, credentials, executable, release, signal and mask operations
+identity, credentials, executable, signal and mask operations
 from the host. Keep results independent of subsequent calls. The exit
 code belongs to the program and a null value clears it.
 
 `version` names the supported Node interface. One version constant
 supplies `v26.13.1` and `versions().get("node")` without its `v`.
 The full suite requires the same Node version. `release` returns `node`.
-No Node runtime runs in this program. Report versions of other components
-only when they are actually loaded. A native executable has no separate
+The executable does not use a Node runtime. The version map reports
+the interface version. A native executable has no separate
 interpreter flags.
 
 The main thread's `Loop.status` holds the optional signed exit code.
@@ -150,7 +150,7 @@ No call retains a slice or an environment pointer.
 Access to mutable process settings and environment storage belongs to
 the program thread. Mutations, process record reads and account lookups
 propagate errors. Exit and abort check the first thread before calling
-the terminal operation, which never returns and has no failure result.
+the terminal operation. Exit listeners run through the loop. Neither exit nor abort returns.
 The abort operation calls libc abort to deliver SIGABRT. Mojo's trap
 can deliver SIGILL. Check the signal from an installed child process
 with core dumps disabled.
@@ -161,29 +161,20 @@ and cannot fail.
 
 `system/write.mojo` comes from globals-mojo. Its
 [output design and measurements](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/console.md#output)
-govern process and file writes. Both regular files and pipes use one
-`pwritev2` with offset −1 and `RWF_NOSIGNAL` (0x100) per attempt. Use
-`MSG_NOSIGNAL` on a socket. The helper retries interruptions and completes
-short writes. A failed operation reports its errno, including EPIPE.
-
-EOPNOTSUPP writes nothing. Use a SIGPIPE guard for that write only, with
-no capability cache or descriptor classification. Preserve the calling
-thread's prior mask and any pending SIGPIPE. Consume only a newly generated
-signal after EPIPE. Leave the process disposition alone. Test both paths
-with a closed reader, including a previously blocked and a previously
-pending signal for the fallback. The mask costs more than an unguarded
-write in a 23-byte Linux control, adding 1,286 ns on a pipe and 992 ns
-on a regular file. The direct operation avoids that cost.
+govern non-positioned writes. `writeDescriptor` calls `write_all`.
+It advances over short writes, retries interruptions and reports the saved
+error code, including EPIPE. The [closed-reader checks](https://github.com/tsoniclang/globals-mojo/blob/main/test/native/pipe.mojo)
+exercise the direct and fallback paths, including blocked and pending SIGPIPE.
 
 ## Delivery
 
-`src/process/events.ts` adapts [the event owner](../io/events.md#process-events)
-to the public listeners and validates signal names against the OS table.
+`src/process.ts` adapts [the event owner](../io/events.md#process-events)
+to the public listeners. `src/process/native.ts` validates signals against the OS table.
 Return an EventSubscription for each registration. Preserve the current
 status on beforeExit and allow exit listeners to update the status.
 Immediate exit skips beforeExit. Abort skips all listeners. A warning
 carries its message, name, optional code and detail. A warning from an
-Error uses its own name and code, ignoring options including detail.
+Error uses its message and the type `Error`, with no code or detail. It ignores options.
 Deliver queued warnings before beforeExit even if main returns without
 another wait. As on Node 26.13.1, the built-in reporter writes each
 warning on descriptor 2 before any added listener. Check the three
