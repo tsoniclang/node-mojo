@@ -22,7 +22,7 @@ CRLF incrementally, measuring the configured delay with a monotonic
 clock. Complete a final nonempty line once at EOF. Preserve partial
 UTF-8 across chunks. Keep byte offsets at character boundaries and
 compute terminal columns independently of those offsets. A question
-takes one answer. Detach its registration on answer, cancellation or
+takes one answer. Remove its request on answer, cancellation or
 close, including the error exits. A callback ending its own question
 remains alive until after the invocation.
 
@@ -33,19 +33,22 @@ finish after pause and the owner must wait for resume before delivery.
 
 ## Bounded line input
 
-Send one nonempty list of complete lines per editor operation through
-the existing event channel. The sequence and questions share an
-immutable batch. A pending question takes its first line. The sequence
-yields every line in order. An empty batch marks the end or an error.
+The reader owns one queue of completed lines. Append the lines from
+each editor operation in order. Give each line to exactly one consumer.
+Waiting questions take one line each in order of arrival, ahead of the
+single sequence. Keep extra lines between questions, including awaited
+questions for which Node can lose a second line from the same chunk.
+Stopping the sequence leaves unconsumed lines for the next consumer.
+On EOF, error or explicit close, deliver earlier lines before waking
+all remaining waiters with the end or error.
 
-Count lines waiting for the single sequence. At 1,024 or more, stop
-requesting input until taking a batch brings the count below 1,024.
-The reader can hold one batch being consumed and the result of the
-last read beyond this threshold. Direct calls to `write` remain
-synchronous. Use the existing single-waiter signal to resume the pump.
-Releasing the sequence clears the count and pauses the pump.
-Check that a slow reader stopping at ten lines leaves unread input,
-then drain another source through repeated stops to EOF.
+At 1,024 queued lines, stop requesting input until the queue falls
+below that mark. The last read can supply more than the remaining space.
+Direct calls to `write` stay synchronous. Use separate single-waiter
+signals for the pump and the sequence. Cancelled questions leave the
+queue of waiting requests. Check nested and awaited questions, then
+iteration, with and without a final LF. Check a slow consumer stopping
+at ten lines and a full drain through repeated stops.
 
 In plain input search the decoded UTF-8 bytes for CR and LF. Neither
 occurs inside a multibyte character. Append intervening ranges together
