@@ -1,16 +1,17 @@
 from std.ffi import OwnedDLHandle, RTLD
 from std.sys import size_of
+from .libraries import CRYPTO, SSL
 
 
 comptime OPENSSL_INIT_NO_ATEXIT = UInt64(0x00080000)
 
 
 def load_crypto() raises -> OwnedDLHandle:
-    var library = OwnedDLHandle("libcrypto.so.3", RTLD.NOW | RTLD.NODELETE)
+    var library = OwnedDLHandle(CRYPTO, RTLD.NOW | RTLD.NODELETE)
     # Workers may still be running when the program returns.
     var initialize = library.get_function[Int32]("OPENSSL_init_crypto")
     if initialize(OPENSSL_INIT_NO_ATEXIT, Int(0)) != 1:
-        raise Error("libcrypto.so.3: OPENSSL_init_crypto failed")
+        raise Error(String(CRYPTO, ": OPENSSL_init_crypto failed"))
     return library^
 
 
@@ -30,7 +31,7 @@ struct OpenSSL(Defaultable, Movable):
     def tls(mut self) raises -> ref[origin_of(self._tls.value())] OwnedDLHandle:
         if not self._tls:
             _ = self.crypto()
-            self._tls = OwnedDLHandle("libssl.so.3", RTLD.NOW | RTLD.NODELETE)
+            self._tls = OwnedDLHandle(SSL, RTLD.NOW | RTLD.NODELETE)
         return self._tls.value()
 
 
@@ -48,7 +49,7 @@ def take_error(crypto: OwnedDLHandle) raises -> UInt64:
 
 
 def symbol[F: TrivialRegisterPassable](library: OwnedDLHandle, name: String) raises -> F:
-    # Linux x86-64 uses the same representation for dlsym and a thin C function.
+    # Both supported hosts use the same representation for dlsym and a thin C function.
     # The caller retains library through the last call, including deinitialization.
     comptime assert size_of[F]() == size_of[Int]()
     var address = library.get_symbol[NoneType](name)
@@ -75,7 +76,7 @@ struct DigestNames(Movable):
         return self.lookup(label.unsafe_ptr().unsafe_origin_cast[ImmUnsafeAnyOrigin]())
 
 
-# OSSL_PARAM in openssl/core.h for the Linux x86-64 ABI.
+# OSSL_PARAM in openssl/core.h on both supported ABIs.
 @fieldwise_init
 struct Parameter(TrivialRegisterPassable):
     var key: Int

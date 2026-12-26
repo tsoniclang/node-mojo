@@ -3,6 +3,7 @@ from std.ffi import OwnedDLHandle, RTLD
 from std.memory import ArcPointer
 from std.os import abort
 from .input import CodecInput
+from ..system.libraries import BROTLIDEC
 
 
 struct BrotliCodec(Movable):
@@ -16,9 +17,9 @@ struct BrotliCodec(Movable):
             raise Error("ERR_OUT_OF_RANGE: Invalid Brotli chunk size")
         var owner: OwnedDLHandle
         try:
-            owner = OwnedDLHandle("libbrotlidec.so.1", RTLD.NOW | RTLD.NODELETE)
+            owner = OwnedDLHandle(BROTLIDEC, RTLD.NOW | RTLD.NODELETE)
         except:
-            raise Error("Brotli decompression requires libbrotlidec.so.1")
+            raise Error(String("Brotli decompression requires ", BROTLIDEC))
         _ = owner.get_function[NoneType]("BrotliDecoderDestroyInstance")
         _ = owner.get_function[Int32]("BrotliDecoderDecompressStream")
         var create = owner.get_function[Int]("BrotliDecoderCreateInstance")

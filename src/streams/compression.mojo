@@ -1,9 +1,10 @@
-# Linux x86-64 z_stream. zlib verifies the structure size at initialization.
+# LP64 z_stream. zlib verifies the structure size at initialization.
 from std.ffi import OwnedDLHandle, RTLD
 from std.memory import ArcPointer
 from std.os import abort
 from std.sys import size_of
 from .input import CodecInput
+from ..system.libraries import Z
 
 
 @fieldwise_init
@@ -66,7 +67,7 @@ struct DeflateCodec(Movable):
     def __init__(out self, var options: DeflateOptions) raises:
         if options.members and (options.window < 16 or not options.decompress):
             raise Error("Multiple members require a gzip decoder")
-        var library = OwnedDLHandle("libz.so.1", RTLD.NOW | RTLD.NODELETE)
+        var library = OwnedDLHandle(Z, RTLD.NOW | RTLD.NODELETE)
         var version = library.get_function[Int]("zlibVersion")
         var name = String("inflate" if options.decompress else "deflate")
         _ = library.get_function[Int32](name)

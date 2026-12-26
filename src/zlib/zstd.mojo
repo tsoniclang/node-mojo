@@ -1,3 +1,4 @@
+from ..system.libraries import ZSTD
 from std.ffi import OwnedDLHandle, RTLD
 from std.os import abort
 from ..text.cstring import copied
@@ -24,9 +25,9 @@ struct ZstdCodec(Movable):
             raise Error("Invalid Zstd chunk size")
         var owner: OwnedDLHandle
         try:
-            owner = OwnedDLHandle("libzstd.so.1", RTLD.NOW | RTLD.NODELETE)
+            owner = OwnedDLHandle(ZSTD, RTLD.NOW | RTLD.NODELETE)
         except:
-            raise Error("Zstd requires libzstd.so.1")
+            raise Error(String("Zstd requires ", ZSTD))
         _ = owner.get_function[Int32]("ZSTD_isError")
         _ = owner.get_function[Int]("ZSTD_getErrorName")
         var state: Int

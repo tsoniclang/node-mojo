@@ -1,3 +1,4 @@
+from ..system.libraries import NGHTTP2
 from std.ffi import OwnedDLHandle, RTLD
 from std.memory import ArcPointer
 from .frames import Body, Context, Event, install, provider
@@ -49,7 +50,7 @@ struct Engine(Movable):
     var session: Int
 
     def __init__(out self, server: Bool, maximum: UInt32, limit: UInt32) raises:
-        self.lib = OwnedDLHandle("libnghttp2.so.14", RTLD.NOW | RTLD.NODELETE)
+        self.lib = OwnedDLHandle(NGHTTP2, RTLD.NOW | RTLD.NODELETE)
         var version = self.lib.get_function[Int]("nghttp2_version")
         if not version(Int32(0x014500)):
             raise Error("ERR_HTTP2_SESSION_ERROR: libnghttp2 1.69 or later is required")

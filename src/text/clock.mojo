@@ -9,7 +9,7 @@ struct Timespec(TrivialRegisterPassable):
 
 @fieldwise_init
 struct CalendarTime(Copyable, Movable):
-    """`struct tm` of glibc."""
+    """LP64 `struct tm` on both hosts."""
 
     var seconds: Int32
     var minutes: Int32

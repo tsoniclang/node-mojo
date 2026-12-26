@@ -1,6 +1,7 @@
 # Versioned symbols of one ICU installation.
 from std.memory import ArcPointer
 from std.ffi import OwnedDLHandle, RTLD
+from ..system.libraries import icuuc, icui18n
 
 
 struct ICU(ImplicitlyCopyable, Identifiable):
@@ -13,7 +14,7 @@ struct ICU(ImplicitlyCopyable, Identifiable):
         try:
             _ = library.get_function[NoneType]("u_getVersion" + suffix)
         except:
-            raise Error(String("ERR_ICU_MISSING: libicuuc.so.", major, " has no u_getVersion", suffix))
+            raise Error(String("ERR_ICU_MISSING: ", icuuc(major), " has no u_getVersion", suffix))
         self.library = ArcPointer(library^)
         self.suffix = suffix^
         self.major = major
@@ -26,7 +27,7 @@ def load_icu(high: Int) raises -> Optional[ICU]:
     for major in range(high, 73, -1):
         var library: OwnedDLHandle
         try:
-            library = OwnedDLHandle(String("libicuuc.so.", major), RTLD.NOW | RTLD.NODELETE)
+            library = OwnedDLHandle(icuuc(major), RTLD.NOW | RTLD.NODELETE)
         except:
             continue
         return ICU(library^, major)
@@ -41,7 +42,7 @@ struct International(Movable):
         try:
             _ = data.get_function[NoneType]("ucol_open" + uc.suffix)
         except:
-            raise Error(String("ERR_ICU_MISSING: libicui18n.so.", uc.major, " has no ucol_open", uc.suffix))
+            raise Error(String("ERR_ICU_MISSING: ", icui18n(uc.major), " has no ucol_open", uc.suffix))
         self.uc = uc.copy()
         self.data = data^
 
@@ -70,7 +71,7 @@ def common(mut services: Services) raises -> ICU:
     if not services.selected:
         services.selected = load_icu(99)
         if not services.selected:
-            raise Error("ERR_ICU_MISSING: libicuuc.so version 74 or later is required")
+            raise Error(String("ERR_ICU_MISSING: ", icuuc(74), " or later is required"))
     return services.selected.value().copy()
 
 
@@ -81,11 +82,13 @@ def intl(mut services: Services) raises -> NativeIntl:
     while True:
         var data: OwnedDLHandle
         try:
-            data = OwnedDLHandle(String("libicui18n.so.", uc.major), RTLD.NOW | RTLD.NODELETE)
+            data = OwnedDLHandle(icui18n(uc.major), RTLD.NOW | RTLD.NODELETE)
         except:
             var lower = load_icu(uc.major - 1)
             if not lower:
-                raise Error("ERR_ICU_MISSING: Intl requires matching libicuuc.so and libicui18n.so version 74 or later")
+                raise Error(String(
+                    "ERR_ICU_MISSING: Intl requires matching ", icuuc(74), " and ", icui18n(74), " or later"
+                ))
             uc = lower.take()
             continue
         var loaded = NativeIntl(ArcPointer(International(uc, data^)))

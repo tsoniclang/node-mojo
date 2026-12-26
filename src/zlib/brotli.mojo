@@ -1,3 +1,4 @@
+from ..system.libraries import BROTLIENC
 from std.ffi import OwnedDLHandle, RTLD
 from std.os import abort
 from ..streams.input import CodecInput
@@ -20,9 +21,9 @@ struct BrotliEncoder(Movable):
             raise Error("ERR_OUT_OF_RANGE: Invalid Brotli chunk size")
         var owner: OwnedDLHandle
         try:
-            owner = OwnedDLHandle("libbrotlienc.so.1", RTLD.NOW | RTLD.NODELETE)
+            owner = OwnedDLHandle(BROTLIENC, RTLD.NOW | RTLD.NODELETE)
         except:
-            raise Error("Brotli compression requires libbrotlienc.so.1")
+            raise Error(String("Brotli compression requires ", BROTLIENC))
         _ = owner.get_function[Int32]("BrotliEncoderCompressStream")
         _ = owner.get_function[Int32]("BrotliEncoderIsFinished")
         var create = owner.get_function[Int]("BrotliEncoderCreateInstance")

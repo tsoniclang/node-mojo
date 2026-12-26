@@ -1,3 +1,4 @@
+from std.sys.info import CompilationTarget
 # The imports come from the actual file lists. Use both providers even for shared files.
 from std.ffi import ErrNo
 from std.memory import ArcPointer
@@ -51,6 +52,8 @@ def check_web(mut loop: rt_loop.Loop) raises:
     var state = web_console.ConsoleState()
     web_console.nativeAssert(state, True)
     _ = web_system_write.write_all(1, "".as_bytes())
+    _ = web_system_libraries.icuuc(78)
+    _ = web_system_clock.monotonic_ns()
     _ = web_date.nativeNow()
     _ = web_text_clock.utc_text(0)
     _ = web_fetch_blob.storeBytes("a".as_bytes(), "")
@@ -182,9 +185,11 @@ def children() raises:
 def check_node(mut loop: rt_loop.Loop) raises:
     performance(loop)
     check_node_network(loop)
-    _ = node._linux()
+    _ = node.supported()
     _ = node_buffer.maxLengthNative()
     _ = node_system_write.write_all(1, "".as_bytes())
+    _ = node_system_libraries.icuuc(78)
+    _ = node_system_clock.monotonic_ns()
     var callback = rt_callback.Called[Int](Callback(), 0)
     try:
         callback.finish(callback.at, loop)
@@ -262,6 +267,10 @@ def node_crypto_checks() raises:
         raise Error("Hash identity")
     _ = node_crypto_signing.Signing(calls, "sha256")
     var data = node_crypto_native.randomList(32)
+    comptime if CompilationTarget.is_linux():
+        node_crypto_linux.fill_random(Span(data))
+    else:
+        node_crypto_macos.fill_random(Span(data))
     _ = node_crypto_transform.Transform("aes-256-cbc", Span(data), Span(derived), True)
 
 
