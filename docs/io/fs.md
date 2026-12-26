@@ -10,12 +10,12 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 
 | Export | Way in Mojo |
 | --- | --- |
-| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null for both calls. ENOTDIR fails for both calls. Check the distinction in `test/platform/fs.ts`. Read the saved errno directly, before formatting any error. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: the size stays int64 and `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
+| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null and ENOTDIR fails for both calls. `test/native/fs.mojo` checks all four results. `test/platform/fs.ts` also checks ENOTDIR for `statSync`. Save errno before formatting any error. The snapshot supplies the mode, int64 size and modification time in seconds and nanoseconds. The Tsonic conversion computes `mtimeMs` as `seconds * 1000 + nanoseconds / 1000000`. |
 | `existsSync` | One `access(F_OK)` follows links. A path with NUL or a failed query gives false. |
 | `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Use the same encoding names as Node for both file read forms. |
 | `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](../host/process.md#writes-to-a-closed-peer) on closed peers. |
 | `copyFileSync` | the target gets the mode of the source. The same file twice does nothing. `copy_file_range`, and `read` with `write` where the file systems do not allow it. |
-| `mkdirSync` | `mkdir` with mode 0777 before the mask. With `recursive`: parents first; an existing folder is no error, an existing file is `EEXIST`. The options form gives the first directory created recursively, otherwise null. No check before creation. |
+| `mkdirSync` | Try `mkdir` with mode 0777 before the mask. In recursive mode, create missing parents on ENOENT and retry. Accept an existing directory and report EEXIST for an existing file. The options form gives the first directory created recursively, otherwise null. |
 | `mkdtempSync` | `mkdtemp` of the supplied path prefix with `XXXXXX`, with exclusive creation |
 | `readdirSync` | `opendir`, `readdir`, `closedir`; without `.` and `..`, in the order of the file system |
 | `realpathSync` | `realpath` resolves parent links and gives an absolute path |
@@ -165,15 +165,15 @@ identical files and destinations below the source. Resolve the nearest
 existing destination parent before this check. Even through a directory
 alias, report `ERR_FS_CP_EINVAL` before creating any part of the copy.
 Otherwise the traversal can copy its own output until paths are too long.
-Reject conflicts
-between directory and nondirectory entries. Create missing parents.
-Without force, leave an existing destination untouched or report
+Reject conflicts between directory and nondirectory entries.
+Create missing parents and merge directories. Reject FIFOs and sockets.
+Without force, leave an existing nondirectory destination untouched or report
 `ERR_FS_CP_EEXIST` when requested. By default preserve links and resolve
 relative targets against their source parent. A verbatim copy uses the
 written target. Both `cpSync` and the task form preserve a dangling link
 without asking the filesystem to follow it. This applies equally to
 the source itself and to a link inside a directory. Dereferencing follows the target and conflicts with
-verbatim copy. Preserve timestamps on request. Use only per-call state
+verbatim copy. Preserve file timestamps on request. Use only per-call state
 and propagate saved system errors.
 
 ## Watches and stream handles
@@ -203,12 +203,12 @@ stream client.
 
 ### File watches
 
-`src/fs/watcher.ts` is the same public wrapper as in node-js. The
-wrapper and the change, error and close adapters in `src/fs/watch.ts`
-use the existing `EventSubscription` and listener lists. The handle
-in `src/fs/watch-handles.ts` owns one listener group, a single pending
-receive task and one watch. The task borrows the handle through a weak
-reference between calls. Dropping a handle closes it. Closing stops a
+Pin `src/fs/watcher.ts` from node-js. Its change and error subscriptions
+use `EventSubscription`. In `src/fs/watch-handles.ts` the handle keeps a
+shared `Source` with a native watch and separate lists for changes and
+errors. In `src/fs/watch.ts`, `watchSource` owns the receive task.
+The task keeps the native watch and a weak reference to the source.
+The last source owner closes the watch. Closing stops a
 waiting read and all future callbacks, even later listeners in the
 current snapshot. A failed read reaches the error listeners before
 close. In their absence it reaches the program's uncaught hook. The
