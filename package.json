@@ -16,6 +16,6 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node test/support/form.mjs && node test/support/language.mjs && node test/support/run.mjs"
+    "test": "node test/support/form.mjs && node test/support/language.mjs && node test/support/run.mjs && node test/network/measure.mjs race"
   }
 }
