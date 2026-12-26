@@ -34,8 +34,9 @@ and an empty slice between fragments.
 End with input first consumes that input. End resets the decoder,
 so a later write starts fresh. No input means no allocation of a
 whole source copy. The decoder is mutable and used only on its
-owning thread. Creation can fail on an unknown name. A write or end
-on an initialized decoder consumes bytes locally without a host call,
+program thread. The Tsonic constructor rejects unknown names before native creation.
+Native construction only stores the validated encoding and an empty carry buffer.
+A write or end consumes bytes locally without a host call,
 callback or exceptional path for malformed source text.
 
 Use the shared [byte operations](buffer.md#native-text-primitives).
