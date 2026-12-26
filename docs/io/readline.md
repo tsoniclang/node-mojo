@@ -13,6 +13,10 @@ queue, editing state, events and end conditions. `src/readline/platform.ts`
 selects standard or supplied endpoints. Its native operations live in
 `src/readline/platform.mojo` and `src/readline/platform.rules.json`.
 
+Releasing a waiting task on Mojo runs its cleanup immediately.
+Releasing an iterator pauses the reader. On JavaScript the owner
+must call `pause()` to stop reading.
+
 Read from the same source used by the stream layer. Split CR, LF and
 CRLF incrementally, measuring the configured delay with a monotonic
 clock. Complete a final nonempty line once at EOF. Preserve partial

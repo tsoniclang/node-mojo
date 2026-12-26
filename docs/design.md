@@ -40,6 +40,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | fs | Files, watches and descriptors | buffer, events, path, stream, string_decoder, system, text, timers | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | util | Arguments, formatting and text decoding | intl, text | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
+| services | perf_hooks | Marks, measurements, observers and loop samples | timers | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | console | Lines, groups, counters and timings | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
 | services | crypto | OpenSSL operations | buffer, string_decoder, system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
@@ -77,8 +78,7 @@ The module pages for the remaining groups are
 [child_process](host/child_process.md),
 [worker_threads](host/worker_threads.md),
 [tty](io/tty.md),
-[readline](io/readline.md),
-[perf_hooks](host/perf_hooks.md).
+[readline](io/readline.md).
 
 ### Fixed inputs
 

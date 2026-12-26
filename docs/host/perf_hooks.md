@@ -54,3 +54,12 @@ mutation and observation belong to the program loop. Direct record
 queries cannot fail. Validation and observer errors belong to the
 Tsonic operation. Test duplicate and cleared marks, reverse ordering,
 negative derived starts, invalid options, delivery and disconnect.
+
+### Files of perf_hooks
+
+- `src/performance.mojo`, `src/performance.rules.json`, `src/performance.ts`
+- `src/perf_hooks.ts`
+- `src/perf_hooks/__init__.mojo`
+- `src/perf_hooks/entries.ts`
+- `src/perf_hooks/records.ts`
+- `src/perf_hooks/samples.mojo`, `src/perf_hooks/samples.rules.json`, `src/perf_hooks/samples.ts`
