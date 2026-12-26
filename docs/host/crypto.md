@@ -12,9 +12,9 @@ on Linux. Load only libcrypto and only when needed.
 | `src/crypto/native.ts` | Supply widths and ownership for the private calls, convert the PEM string or byte input, and expose a generated key pair. |
 | `src/crypto/native.mojo` and `native.rules.json` | Bind the native functions, implement digests, entropy, bounded integers and UUIDs, and submit jobs to the pool. |
 | `src/crypto/state.mojo` and `state.rules.json` | Define the identity and lifetime of each context. |
-| `src/crypto/algorithms.mojo` | Digest and cipher names accepted by the provider. |
+| `src/crypto/algorithms.mojo` | Resolve digest names and list names the provider can fetch for digests and ciphers. |
 | `src/crypto/hash.mojo` | Hash, HMAC and copies of hash state. |
-| `src/crypto/transform.mojo` | Cipher and decipher state, padding, additional data and authentication tags. |
+| `src/crypto/transform.mojo` | Resolve cipher names and manage cipher and decipher state, padding, additional data and authentication tags. |
 | `src/crypto/keys.mojo` | PEM keys, secret inputs, key metadata, generation and agreement. |
 | `src/crypto/signing.mojo` | Signing and verification against a key, once or with incremental data. |
 | `src/crypto/kdf.mojo` | Key derivation inputs, scrypt options and result lengths. |
@@ -34,7 +34,7 @@ on every path including a failed finalization. A repeated HMAC digest
 returns no bytes. The context keeps the provider alive until its last
 call. The key owner frees an EVP key or wipes secret material once.
 
-The native file keeps one lazy digest table per loop from the shared
+The thread’s `CryptoState` keeps one lazy digest table from the shared
 system loader. Hash, HMAC and signature contexts retain the table until
 their own last call. A copied hash owns an independent EVP context and
 shares the table. Context creation, updates and release use the saved
@@ -44,7 +44,7 @@ Use the OpenSSL 3 MAC interface for HMAC directly, passing the digest
 name to the provider in its documented parameter array. An empty key
 still supplies a non-null pointer with a zero length. The context
 releases on initialization failure as well as at finalization or
-abandonment. The provider accepts the digest aliases that it lists.
+abandonment. Accept the digest aliases the provider lists.
 
 A synchronous operation borrows its byte spans. Asynchronous calls
 move their inputs to one pool job. Parameter values are captured
@@ -61,7 +61,7 @@ an int for each input length and a size_t for its output. Its provider
 owns the limit on the information string. Scrypt uses size_t lengths.
 Use the kernel random source for random buffers and UUIDs. Retry a
 short read or interruption. Sample an integer range without modulo bias.
-The UUID has version four and the standard variant. The loop refills a
+The UUID has version four and the standard variant. `CryptoState` refills a
 block of 128 identifiers on demand. It consumes each set of 16 random
 bytes only once and advances the cursor only after a successful refill.
 This does not change the source or behavior of the other random calls.
