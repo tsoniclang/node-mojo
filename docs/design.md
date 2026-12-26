@@ -368,6 +368,19 @@ a run. Use two compilation threads per build. Follow the
 [Mac concurrency limits](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#7-limits-of-a-run)
 across all runners. Linux uses the existing systemd scope and timeout.
 
+Print the host, program and mode for each native control. Run the optimized
+programs on both hosts. Use ThreadSanitizer on the stream control and
+AddressSanitizer on the Linux callback and stream controls. Only Linux
+runs the full address checks for invalid reads and writes. Apple’s
+AddressSanitizer runtime does not match Mojo’s upstream LLVM runtime.
+
+On macOS also run the optimized callback, stream, process, fs and fsremove
+controls under the shared supervisor with `--leaks`, 150 seconds and 6 GiB.
+The socket control in globals-mojo uses the same leak check. This detects
+unreachable allocations at exit. Scribbling freed allocations and recording
+allocation stacks help diagnose failures. These modes cannot certify the
+absence of invalid reads or writes.
+
 - `test/native/callback.mojo`
 - `test/native/check.mojo`
 - `test/native/children.mojo`
