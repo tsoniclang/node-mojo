@@ -19,6 +19,17 @@ if (result.code !== 0 || result.output !== "ok\n") {
     process.exitCode = 1;
 }
 
+const lines = readFileSync(join(work, "src/main.ts"), "utf8").split("\n");
+for (const [name, message] of [["timer", "socket timer failed"], ["error", "socket error listener failed"]]) {
+    const line = lines.findIndex(value => value.includes(`throw new Error("${message}")`));
+    const location = `src/main.ts:${line + 1}:`;
+    const test = spawnSync(result.command[0], [], { env: { ...process.env, TSONIC_LISTEN_CASE: name },
+        cwd: work, timeout: 10000, encoding: "utf8" });
+    if (line < 0 || test.status !== 1 || !test.stderr.includes(message) || !test.stderr.includes(location)) {
+        throw new Error("expected " + message + " at " + location + " got " + test.stderr);
+    }
+}
+
 for (const [name, limit] of [["ipv4", "RestrictAddressFamilies=~AF_INET6"], ["files", "LimitNOFILE=32"]]) {
     const test = spawnSync("systemd-run", [
         "--user", "--quiet", "--wait", "--pipe", "--collect", "--working-directory=" + work,

@@ -7,7 +7,5 @@
     "outputStream": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "terminalSize": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "writeDescriptor": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
-    "isTerminal": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
-    "stdinIsRaw": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "setStdinRawMode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+    "isTerminal": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
 }

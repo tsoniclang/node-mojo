@@ -1,11 +1,12 @@
 from std.ffi import external_call
+from std.collections import Deque
 from std.memory import ArcPointer
 from tsonic_runtime.task import Pending
 from .signals import SignalSet
-from ..system.errors import failure as system_failure
+from ..system.errors import errno, failure as system_failure
 from tsonic_runtime.block import Address
 from tsonic_runtime.callback import Callback, Called
-from tsonic_runtime.events import Ending, Uncaught, onending, onuncaught, unhandled
+from tsonic_runtime.events import Ending, Uncaught, onending, onuncaught, unhandled, exitnow
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Handler, Loop, Timer
 from ..system.write import write_all
@@ -87,13 +88,15 @@ def _notify(slot: ArcPointer[Slot], mut loop: Loop, event: Message) raises Failu
 
 struct Registry(Movable):
     var slots: List[ArcPointer[Slot]]
-    var warnings: List[Message]
+    var warnings: Deque[Message]
+    var terminal: Terminal
     var turn: Optional[Timer]
     var signals: SignalSet
 
     def __init__(out self):
         self.slots = {}
-        self.warnings = {}
+        self.warnings = Deque[Message]()
+        self.terminal = Terminal()
         self.turn = None
         self.signals = SignalSet()
 
@@ -120,21 +123,25 @@ def deliver(
 
 
 def flush(state: ArcPointer[Registry], mut loop: Loop) raises Failure:
-    while state[].warnings:
-        var pending = List[Message]()
-        swap(pending, state[].warnings)
-        for index in range(len(pending)):
-            ref message = pending[index]
-            var text = String("(node:", external_call["getpid", Int32](), ") ")
-            if message.code:
-                text += "[" + message.code.value() + "] "
-            text += message.name + ": " + message.message
-            if message.detail:
-                text += "\n" + message.detail.value()
-            text += "\n"
-            if write_all(2, text.as_bytes()):
-                raise Failure("write: cannot write warning", "node:process")
+    while len(state[].warnings):
+        var message: Message
+        try:
+            message = state[].warnings.popleft()
+        except:
+            raise Failure("Missing warning", "node:process")
+        var text = String("(node:", external_call["getpid", Int32](), ") ")
+        if message.code:
+            text += "[" + message.code.value() + "] "
+        text += message.name + ": " + message.message
+        if message.detail:
+            text += "\n" + message.detail.value()
+        text += "\n"
+        if write_all(2, text.as_bytes()):
+            raise Failure("write: cannot write warning", "node:process")
+        try:
             _ = deliver(state, loop, _WARNING, message)
+        except cause:
+            unhandled(loop, cause^, task=False)
 
 
 @fieldwise_init
@@ -142,8 +149,10 @@ struct Warnings(Handler, not Deinitable):
     var state: ArcPointer[Registry]
 
     def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
-        self.state[].turn = None
-        flush(self.state, loop)
+        try:
+            flush(self.state, loop)
+        finally:
+            self.state[].turn = None
         return None
 
     def end(deinit self, mut loop: Loop) raises Failure:
@@ -157,7 +166,11 @@ struct ProgramEnd(Ending, not Deinitable):
     def call(self, mut loop: Loop, before: Bool, code: Int32) raises Failure:
         if before:
             flush(self.state, loop)
-        _ = deliver(self.state, loop, _BEFORE if before else _EXIT, Message.status(code))
+        try:
+            _ = deliver(self.state, loop, _BEFORE if before else _EXIT, Message.status(code))
+        finally:
+            if not before:
+                self.state[].terminal.restore()
 
     def end(deinit self, mut loop: Loop) raises Failure:
         var last: Optional[Failure] = None
@@ -309,3 +322,60 @@ def reportStream(mut loop: Loop, mut source: Source, fd: Int32, drain: Bool, mes
         _ = deliver(state, loop, -6 - 2 * Int(fd) - Int(drain), event)
     except cause:
         unhandled(loop, cause^, task=False)
+
+
+# Linux x86-64 termios. Retain the original block including control characters and speeds.
+comptime Termios = Array[UInt32, 15]
+
+
+struct Terminal(Defaultable, Movable):
+    var saved: Optional[Termios]
+
+    def __init__(out self):
+        self.saved = None
+
+    def restore(mut self):
+        if self.saved:
+            var previous = self.saved.take()
+            while external_call["tcsetattr", Int32](Int32(0), Int32(0), Pointer(to=previous)) != 0:
+                if errno() != 4:
+                    self.saved = previous^
+                    return
+
+    def __deinit__(deinit self):
+        self.restore()
+
+
+def stdinIsRaw(mut source: Source) -> Bool:
+    return Bool(source.state and source.state.value()[].terminal.saved)
+
+
+def setStdinRawMode(mut loop: Loop, mut source: Source, enabled: Bool) raises:
+    var state = source.get(loop)
+    ref terminal = state[].terminal
+    if enabled == Bool(terminal.saved):
+        return
+    var mode: Termios
+    var previous = Termios(fill=0)
+    if enabled:
+        if external_call["tcgetattr", Int32](Int32(0), Pointer(to=previous)) != 0:
+            var code = errno()
+            raise system_failure("tcgetattr", code)
+        mode = previous.copy()
+        external_call["cfmakeraw", NoneType](Pointer(to=mode))
+        # Node's input mode preserves terminal output processing.
+        mode[1] = previous[1]
+    else:
+        mode = terminal.saved.value().copy()
+    if external_call["tcsetattr", Int32](Int32(0), Int32(0), Pointer(to=mode)) != 0:
+        var code = errno()
+        raise system_failure("tcsetattr", code)
+    if enabled:
+        terminal.saved = previous^
+    else:
+        terminal.saved = None
+
+def endProgram(mut loop: Loop, mut source: Source, code: Int32) -> Never:
+    if source.state:
+        source.state.value()[].terminal.restore()
+    exitnow(loop, code)

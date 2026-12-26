@@ -18,8 +18,8 @@ def nativeTurn[F: Tick, //](mut loop: Loop, var handler: F) -> NativeTurn:
     return NativeTurn(loop.register(Delivery[F](handler^)))
 
 
-def uncaught(mut loop: Loop, message: String) raises Failure:
-    unhandled(loop, Failure(message, "node:events"), task=False)
+def uncaught(mut loop: Loop, error: Failure) raises Failure:
+    unhandled(loop, error.copy(), task=False)
 
 
 def nativeRefresh(mut loop: Loop, turn: NativeTurn):

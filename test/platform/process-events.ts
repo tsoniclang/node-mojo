@@ -34,6 +34,8 @@ function warningListeners(): void {
             stdout().write("next " + next.message + "\n");
         });
         stdout().write("removed\n");
+        emitWarning("c");
+        throw new Error("warning listener");
     }));
     const last = onWarning((value: Error, name: string, code: string | null, detail: string | null): void => {
         throw new Error("A removed listener ran");

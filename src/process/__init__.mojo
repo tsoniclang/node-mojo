@@ -1,7 +1,6 @@
 # The functions that process.ts declares.
 from std.ffi import external_call
 from std.sys import argv
-from tsonic_runtime.events import exitnow
 
 from tsonic_runtime.loop import Loop
 
@@ -28,10 +27,6 @@ def programArguments() -> List[String]:
 
 def onFirstThread() -> Bool:
     return external_call["gettid", Int32]() == external_call["getpid", Int32]()
-
-
-def endProgram(mut loop: Loop, code: Int32) -> Never:
-    exitnow(loop, code)
 
 
 def processNumber() -> Int32:

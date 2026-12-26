@@ -80,10 +80,32 @@ async function ipv4(): Task<void> {
     await server.close();
 }
 
+function fail(): Task<void> {
+    throw new Error("socket timer failed");
+}
+
+async function location(replaceError: boolean): Task<void> {
+    const server = createServer(reply);
+    const address = await server.listen(0, "127.0.0.1");
+    const client = await connect(address.port, "127.0.0.1");
+    if (replaceError) {
+        client.onError((error: Error): void => {
+            throw new Error("socket error listener failed");
+        });
+    }
+    client.onTimeout(fail);
+    client.setTimeout(5);
+    await wait(500);
+    client.close();
+    await server.close();
+    throw new Error("missing listener failure");
+}
+
 export async function main(): Task<void> {
     const mode = env("TSONIC_LISTEN_CASE") ?? "";
     if (mode === "files") await shortage();
     else if (mode === "ipv4") await ipv4();
+    else if (mode === "timer" || mode === "error") await location(mode === "error");
     else await crossing();
     stdout().write("ok\n");
 }

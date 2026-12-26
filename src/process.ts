@@ -1,7 +1,7 @@
 import { ReadStream, WriteStream } from "./process/streams";
 import { ReadStreamHandle, onSignalNative } from "./process/native";
 import { EventSubscription } from "./events";
-import { endingListener, failureListener, warningListener, removal } from "./events/registry";
+import { endProgram, endingListener, failureListener, warningListener, removal } from "./events/registry";
 import { queueWarning } from "./events/warning";
 export { ReadStream, WriteStream } from "./process/streams";
 import { signals } from "./os/constants";
@@ -14,7 +14,6 @@ export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/
 
 declare function programArguments(): string[];
 declare function onFirstThread(): boolean;
-declare function endProgram(code: int32): never;
 declare function programStatus(): int32 | null;
 declare function setProgramStatus(code: int32 | null): void;
 declare function processNumber(): int32;

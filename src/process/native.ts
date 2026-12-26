@@ -18,8 +18,7 @@ declare function outputStream(fd: int32): NativeStream;
 declare function terminalSize(fd: int32): uint32 | null;
 declare function writeDescriptor(fd: int32, text: string): void;
 export declare function isTerminal(fd: int32): boolean;
-export declare function stdinIsRaw(): boolean;
-export declare function setStdinRawMode(enabled: boolean): void;
+export { stdinIsRaw, setStdinRawMode } from "../events/registry";
 
 export function stdoutStream(): NativeStream { return outputStream(1); }
 export function stderrStream(): NativeStream { return outputStream(2); }

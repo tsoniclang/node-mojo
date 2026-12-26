@@ -8,6 +8,9 @@ export declare class Ticket implements ImplicitlyCopyable {
 
 type Notice = (message: string, name: string, code: string | null, detail: string | null) => void;
 
+export declare function stdinIsRaw(): boolean;
+export declare function setStdinRawMode(enabled: boolean): void;
+export declare function endProgram(code: int32): never;
 export declare function eventOwner(): Owner;
 export declare function endingListener(before: boolean, listener: owned<(code: int32) => void>): Ticket;
 export declare function failureListener(task: boolean, listener: owned<Notice>): Ticket;

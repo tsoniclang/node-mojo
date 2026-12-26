@@ -6,7 +6,7 @@ declare class NativeTurn implements ImplicitlyCopyable {
 
 declare function nativeTurn(handler: owned<() => void>): NativeTurn;
 declare function nativeRefresh(turn: NativeTurn): void;
-declare function uncaught(message: string): void;
+declare function uncaught(error: Error): void;
 declare function nativeCancel(turn: NativeTurn): void;
 
 export class Entry<F> {
@@ -80,13 +80,13 @@ export function emitError(list: Listeners<(error: Error) => void>, error: Error)
         if (entry.value.id.load() === 0) continue;
         delivered = true;
         try { entry.value.handler(error); }
-        catch (failure) { uncaught(failure.message); }
+        catch (failure) { uncaught(failure); }
     }
     return delivered;
 }
 
 export function emitUncaught(list: Listeners<(error: Error) => void>, error: Error): void {
-    if (!emitError(list, error)) uncaught(error.message);
+    if (!emitError(list, error)) uncaught(error);
 }
 
 class Job {
