@@ -21,9 +21,9 @@ reason. An import then gets the ordinary missing-export diagnostic.
 `form.json` records a source commit and paths for each owner.
 `scripts/take-form.mjs` takes the files from the sibling repositories
 or the checkouts in `FORM_SOURCE` for node-js and `GLOBALS_MOJO` for
-globals-mojo. `test/support/form.mjs` compares every byte at the recorded commits. A change to portable Tsonic or a shared
-declaration file belongs in node-js. Each implementing group takes the files
-it uses, including the portable sources in section 9 of the node-js design.
+globals-mojo. `test/support/form.mjs` compares every byte at the recorded commits.
+Correct portable Tsonic declarations and bodies in node-js. The provider takes
+the files in the form, including the portable sources in section 9 of the node-js design.
 The process snapshots and portable validation come from `process/values.ts`.
 `process/streams.ts` supplies the common ReadStream and WriteStream
 contracts. The endpoint adapters, terminal and event source are native.
@@ -34,12 +34,13 @@ distinct from that file. The byte check alone proves no public signature.
 
 [globals-mojo](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md)
 owns the private URL parser and domain conversion. Take
-`src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
+`src/url/{authority,endpoint,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8}.ts`, `src/url/__init__.mojo`,
 `src/intl/icu.{ts,mojo,rules.json}`, `src/url/host.mojo` and `src/url/host.rules.json` together from that package.
-The same source owns `src/network/__init__.mojo` and `src/system/errno.mojo`
-for system error handling, `src/text/cstring.mojo` for borrowed C buffers,
-`src/text/clock.mojo` for the HTTP Date header,
+The same source owns the shared network package and `src/system/errno.mojo`
+for system error handling, `src/system/openssl.mojo` for library loading,
+the shared crypto and compression code, `src/text/cstring.mojo` for borrowed C buffers,
+`src/performance/clock.mojo` for the timeline, `src/text/clock.mojo` for the HTTP Date header,
 `src/text/base64.mojo` for the Base64 alphabet and byte operations,
 `src/system/write.mojo`, which protects pipe writes,
 `src/timers/handles.mojo`, the callback timer and registration code,
@@ -57,8 +58,8 @@ Values provide data and independent host operations. Delivery owns
 events, timed work and byte streams. Services provide files, process
 resources and data processing. Network services build on those layers.
 Open flags, status and descriptor I/O belong in `system` below both
-files and streams. Process and OS queries use the same low-level reads
-for Linux system records. The system layer owns the Linux descriptor
+files and streams. Process and OS queries share its Linux record reads
+and environment lookup. That layer also owns the Linux descriptor
 writer and system error reporting independently of console and network.
 HTTPS supplies the TLS policy to HTTP. HTTP sees only the effective
 transport settings.
@@ -87,7 +88,7 @@ by commit from globals-mojo. Only this provider needs raw DNS and HTTP/2.
 - The [target's library design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md)
   governs native declarations and package discovery. The build links the
   source directory once under `tsonic_native/<package>`. The root and each
-  folder of native modules have `__init__.mojo`. Imports are relative.
+folder of native modules have `__init__.mojo`. Imports within the package are relative.
   One compile-time assertion in the root package requires Linux x86-64.
   The stat layout, system record offsets and constants use that ABI.
   Each external declaration has its implementation in the matching module
@@ -110,17 +111,17 @@ independent of a port to macOS.
 | `fs/__init__.mojo`, `fs/file.mojo`, `fs/handle.mojo`, `fs/tree.mojo`, `fs/copy.mojo` | `statfs` and `dirent` layouts, `AT_*` values, clock numbers and `copy_file_range` |
 | `fs/inotify.mojo` | Nonblocking inotify descriptors, events and watch ownership |
 | `stream/descriptor.mojo`, `stream/native.mojo` | Polling, file and pipe reads, socket sends and shutdown |
-| `os.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
-| `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
+| `os.ts`, `os/constants.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
+| `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
 | `process/native.mojo`, `events/registry.mojo` | Linux termios and window-size layout, raw mode, terminal ioctls and standard descriptors |
 | `readline/edit.mojo` | glibc locale handles and terminal column widths |
-| `performance/clock.mojo` | Linux clock numbers and tick frequency |
+| `performance/clock.mojo` | Linux clock numbers, tick frequency and process start ticks in `/proc/self/stat` |
 | `events/signals.mojo` | Nonblocking eventfd, pending mask, sigaction, SA_RESTART and saved Linux signal dispositions |
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `system/openssl.mojo` | OpenSSL 3 library loading and Linux loader flags |
 | `crypto/native.mojo` | `getrandom` and OpenSSL operations |
-| `crypto/algorithms.mojo`, `crypto/derivation.mojo`, `crypto/functions.mojo`, `crypto/kdf.mojo`, `crypto/keys.mojo`, `crypto/material.mojo`, `crypto/pkey.mojo`, `crypto/transform.mojo` | Symbol calls into the loaded OpenSSL libraries |
+| `crypto/algorithms.mojo`, `crypto/derivation.mojo`, `crypto/functions.mojo`, `crypto/hash.mojo`, `crypto/signing.mojo`, `crypto/kdf.mojo`, `crypto/keys.mojo`, `crypto/material.mojo`, `crypto/pkey.mojo`, `crypto/transform.mojo` | Symbol calls into the loaded OpenSSL libraries |
 | `network/address.mojo`, `network/socket.mojo`, `network/context.mojo`, `network/selection.mojo`, `network/tls.mojo`, `tls/peer.mojo` | [Shared socket and TLS platform calls](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md#platform-boundary), Linux resolver and socket ABI, OpenSSL 3 |
 | `dns/channel.mojo`, `dns/native.mojo` | `libcares.so.2`, resolver events and numeric network address conversion |
 | `http2/engine.mojo`, `http2/frames.mojo` | `libnghttp2.so.14` and its native callbacks |
@@ -139,7 +140,7 @@ the compiler supplies. Only public signatures fixed by the common
 form and callbacks fixed by a native API can exceed five inputs.
 The structure check identifies the file, function and arity in each case. A folder holds at most 20
 units directly. An implementation, native file, rules and expected output
-with one stem count as one unit. Subfolders do not count. The exception
+with one stem count as one unit. Subfolders and `__init__.mojo` do not count. The exception
 is `src` with 28 units. Its public names are the import paths of the 28
 top-level Node modules. Private entries belong in subject folders.
 
@@ -189,11 +190,11 @@ The [reference runner](https://github.com/tsoniclang/node-js/blob/main/docs/desi
 owns the clients, fixtures, output and Node controls. Select this package
 through `TSONIC_PROVIDER` and `tsonic-mojo/test/support/client.mjs`
 through `TSONIC_DRIVER`. Build and run each unchanged client with the
-installed library. `test/support/language.mjs` calls the pinned JavaScript
+installed library. `test/support/language.mjs` calls the JavaScript
 structure checker, `test/contract/scope.mjs` and
-`test/support/run.mjs` from node-js. Its providers and generated sources
-stay in `contract/cases` and the reference support modules. Check all
-client names against that inventory. Only clients which pass all checks
+`test/support/run.mjs` in the node-js checkout chosen by `NODE_JS` or in
+the sibling node-js checkout. These checks read the current checkout directly. Clients live in `contract/cases`
+and generators in `test/support`. Reject duplicate client names. Only clients which pass all checks
 count towards declaration coverage.
 Repeat the abort and terminal clients against the built executable.
 
@@ -205,9 +206,10 @@ Native tests use the driver checkout’s runtime sources under the same
 The same runner builds one program from `test/support/modules.mjs` and
 `test/support/modules.mojo`. Enumerate the Mojo files of that runtime and the
 two provider source trees. Import each module including packages and
-exercise an operation in each implementation. An empty package marker
-only needs its import. A missing call for a new implementation fails
-the test. Include system error text via both providers and the Mojo
+exercise an operation in each implementation. A module declaring only
+traits needs a qualified reference. An empty package marker needs only its import.
+The checker requires a call in the source to each module defining a function or struct.
+Include system error text via both providers and the Mojo
 standard library so that incompatible C declarations meet in one build.
 Every module page justifies failure and thread rules. Verify them and
 the lifetime of loans and handles with native and installed probes.
