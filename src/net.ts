@@ -1,4 +1,3 @@
-import { CloseWait } from "./net/closed";
 import type { ReadableSource, WritableSink, StreamStage, StreamCompletion } from "./stream/contracts";
 import { EventSubscription } from "./events";
 import { ServerHandle, SocketHandle } from "./net/handles";
@@ -21,12 +20,7 @@ export class Server {
     listen(port: uint32): Task<AddressInfo> { return this.handle.listen(port, ""); }
     listenPath(path: string): Task<void> { return this.handle.listenPath(path); }
     address(): AddressInfo | null { return this.handle.address(); }
-    async closed(): Task<void> {
-        if (this.address() === null) return;
-        const wait = new CloseWait();
-        const signal = copy(wait.ready);
-        await wait.wait(this.onClose(move((): void => { signal.wake(); })));
-    }
+    closed(): Task<void> { return this.handle.closed(); }
 
     close(): Task<void> { return this.handle.close(); }
     async getConnections(): Task<uint32> { return this.handle.source.value.clients.value.count.load(); }

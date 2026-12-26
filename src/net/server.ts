@@ -1,3 +1,4 @@
+import { CloseWait } from "./closed";
 import { AddressInfo, ServerOptions, checkPort } from "./addresses";
 import { Connections, SocketHandle, Wire } from "./socket";
 import { info, pathAddress } from "./options";
@@ -9,6 +10,12 @@ import {
     NativeSocket, socketOpen, socketClose, socketClosed, socketName, socketListen, socketReuse, socketBind,
     acceptFrom, socketNoDelay, socketKeepAlive, socketDelay
 } from "../network/socket";
+
+const unused: uint32 = 0;
+const binding: uint32 = 1;
+const listening: uint32 = 2;
+const draining: uint32 = 3;
+const stopped: uint32 = 4;
 
 type Accept = (socket: owned<SocketHandle>) => Task<void>;
 
@@ -25,8 +32,7 @@ class Service {
     readonly keepDelay: uint32;
     readonly tls: Mutex<TlsOptions | null>;
     readonly socket: Mutex<NativeSocket | null>;
-    readonly used: Atomic<boolean>;
-    readonly active: Atomic<boolean>;
+    readonly phase: Atomic<uint32>;
     readonly limit: Mutex<int32 | null>;
     readonly clients: Shared<Connections>;
     readonly connections: Listeners<Accept>;
@@ -44,8 +50,7 @@ class Service {
         this.keepDelay = options.keepAliveInitialDelay ?? 0;
         this.tls = new Mutex<TlsOptions | null>(copy(tls));
         this.socket = new Mutex<NativeSocket | null>(null);
-        this.used = new Atomic<boolean>(false);
-        this.active = new Atomic<boolean>(false);
+        this.phase = new Atomic<uint32>(unused);
         this.limit = new Mutex<int32 | null>(null);
         this.clients = new Shared<Connections>(new Connections());
         this.connections = new Listeners<Accept>();
@@ -58,12 +63,12 @@ class Service {
     }
 
     begin(): void {
-        if (this.active.load()) throw new Error("ERR_SERVER_ALREADY_LISTEN: Server is already listening");
-        this.active.store(true);
+        const phase = this.phase.load();
+        if (phase !== unused && phase !== stopped) throw new Error("ERR_SERVER_ALREADY_LISTEN: Server is already listening");
+        this.phase.store(binding);
     }
 
     stop(): void {
-        this.active.store(false);
         using guard = this.socket.lock();
         const socket = replace(guard.value, null);
         if (socket !== null) socketClose(socket);
@@ -200,7 +205,7 @@ function launch(server: Shared<Service>, listener: NativeSocket): AddressInfo {
             using guard = server.value.socket.lock();
             guard.value = listener;
         }
-        server.value.used.store(true);
+        server.value.phase.store(listening);
         const errors = copy(server.value.errors);
         server.value.pending.start(receive(server.weak(), listener), move((error: Error): void => {
             emitError(errors, error);
@@ -234,6 +239,7 @@ async function listenTcp(server: owned<Shared<Service>>, port: uint32, host: str
         const listener = await bindTcp(port, host);
         return launch(server, listener);
     } catch (error) {
+        server.value.phase.store(unused);
         server.value.stop();
         emitError(server.value.errors, error);
         throw move(error);
@@ -245,19 +251,43 @@ async function listenPath(server: owned<Shared<Service>>, path: string): Task<vo
     server.value.begin();
     try { launch(server, bind(address)); }
     catch (error) {
+        server.value.phase.store(unused);
         server.value.stop();
         emitError(server.value.errors, error);
         throw move(error);
     }
 }
 
-async function close(server: owned<Shared<Service>>): Task<void> {
-    if (!server.value.used.load()) throw new Error("ERR_SERVER_NOT_RUNNING: Server is not running");
-    if (!server.value.active.load()) return;
-    server.value.stop();
+async function closed(server: owned<Shared<Service>>): Task<void> {
+    const phase = server.value.phase.load();
+    if (phase !== listening && phase !== draining) return;
+    const wait = new CloseWait();
+    const signal = copy(wait.ready);
+    await wait.wait(server.value.closed.add(move((): void => { signal.wake(); })));
+}
+
+async function drain(server: owned<Shared<Service>>): Task<void> {
     while (server.value.clients.value.count.load() !== 0) await server.value.clients.value.changed.next();
+    server.value.phase.store(stopped);
     server.value.pending.close();
     notify(server.value.closed);
+}
+
+async function close(server: owned<Shared<Service>>): Task<void> {
+    const phase = server.value.phase.load();
+    if (phase === unused || phase === binding) throw new Error("ERR_SERVER_NOT_RUNNING: Server is not running");
+    if (phase === stopped) return;
+    if (phase === listening) {
+        server.value.phase.store(draining);
+        server.value.stop();
+        if (server.value.clients.value.count.load() === 0) {
+            await drain(move(server));
+            return;
+        }
+        const errors = copy(server.value.errors);
+        server.value.pending.start(drain(copy(server)), move((error: Error): void => { emitError(errors, error); }));
+    }
+    await closed(move(server));
 }
 
 export class ServerHandle implements Copyable {
@@ -277,6 +307,7 @@ export class ServerHandle implements Copyable {
     listen(port: uint32, host: string): Task<AddressInfo> { return listenTcp(copy(this.source), port, host); }
     listenPath(path: string): Task<void> { return listenPath(copy(this.source), path); }
     close(): Task<void> { return close(copy(this.source)); }
+    closed(): Task<void> { return closed(copy(this.source)); }
 
     replaceTls(options: owned<TlsOptions>): void {
         let previous: TlsOptions | null = null;
