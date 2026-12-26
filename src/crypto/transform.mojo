@@ -98,7 +98,10 @@ struct Transform(Movable):
     def finish(mut self) raises -> List[UInt8]:
         if not self.ctx:
             raise invalid_state()
+        var verify = self.authenticated and not self.encrypt
         try:
+            if verify and not self.tagged:
+                raise invalid_state()
             ref lib = self.owner.crypto()
             var result = List[UInt8](unsafe_uninit_length=32)
             var size = finish(lib, self.ctx, Int(result.unsafe_ptr()))
@@ -109,7 +112,7 @@ struct Transform(Movable):
                 self.saved = tag^
             return result^
         except problem:
-            if self.authenticated and not self.encrypt:
+            if verify:
                 raise Error("Unsupported state or unable to authenticate data")
             raise problem^
         finally:
