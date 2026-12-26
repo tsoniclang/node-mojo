@@ -208,7 +208,9 @@ both directions and a one-byte range. In `test/platform/fs.ts` count
 descriptors for each named pipe in `/proc/self/fd` (Linux only) after
 EOF, a read error and explicit close with each automatic close setting.
 Node can complete close asynchronously. These immediate descriptor counts
-are specific to Mojo. Check an offset above 2^53 on a small regular file.
+are specific to Mojo. Use both ends of one named pipe to check that
+closing the reader leaves the writer open, then that `EPIPE` releases
+only an automatic writer. Check an offset above 2^53 on a small regular file.
 
 ### File watches
 
