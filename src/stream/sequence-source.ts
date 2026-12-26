@@ -18,6 +18,11 @@ class PullState {
     }
 }
 
+function closed(state: Shared<Mutex<PullState>>): boolean {
+    using guard = state.value.lock();
+    return guard.value.errorText !== null;
+}
+
 async function pump(
     source: owned<AsyncSequence<uint8[]>>,
     state: Shared<Mutex<PullState>>,
@@ -29,13 +34,16 @@ async function pump(
     const demand = copy(pumpWake);
     try {
         await demand.wait();
+        if (closed(live)) return;
         for await (const item of move(source)) {
             {
                 using guard = live.value.lock();
+                if (guard.value.errorText !== null) return;
                 guard.value.item = move(item);
             }
             reader.wake();
             await demand.wait();
+            if (closed(live)) return;
         }
         {
             using guard = live.value.lock();
@@ -43,7 +51,7 @@ async function pump(
         }
     } catch (error) {
         using guard = live.value.lock();
-        guard.value.errorText = copy(error.message);
+        if (guard.value.errorText === null) guard.value.errorText = copy(error.message);
     }
     reader.wake();
 }
@@ -101,7 +109,11 @@ export class SequenceSource implements ReadableSource {
             guard.value.item = null;
             guard.value.errorText = prematureCloseMessage();
         }
-        this.readerWake.wake();
-        pending = null;
+        try {
+            pending = null;
+        } finally {
+            this.pumpWake.wake();
+            this.readerWake.wake();
+        }
     }
 }
