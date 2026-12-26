@@ -9,7 +9,7 @@ Pin the public overloads, resolver, order check and record classes from
 node-js. The provider in `platform.ts` selects the system resolver or a
 raw DNS query. For address and reverse service lookup use the existing
 [shared address layer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/socket.md).
-A literal address needs no worker. Other names, and the service of an
+A literal of the requested family needs no worker. Other inputs, and the service of an
 address and port, use the loop's worker pool. Pass through family, flags,
 port and order. The Linux hint constants apply on Linux only. Sort by
 family stably when an explicit or default order requires it. System
@@ -27,9 +27,10 @@ report the corresponding operation. A query reports failure at await.
 
 Give each live query its own channel. c-ares cancels a whole channel,
 so sharing across tasks would cancel unrelated queries on release of
-one task. Copy the options at the call and apply them when opening the
-channel. Use the socket-state callback of `ares_init_options` to track
-every read and write interest and `ares_timeout` for the next deadline.
+one task. Apply the timeout and retry count when opening each channel.
+Install local binds and servers before submitting the query. The
+socket-state callback of `ares_init_options` tracks
+every read and write interest. Use `ares_timeout` for the next deadline.
 The loop already owns descriptor readiness, timeouts and signals.
 `wait.ts` awaits the first ready descriptor, timer or cancellation,
 drops the other waits, then calls c-ares. Only after detachment may a
@@ -41,10 +42,10 @@ context. Never call a program handler from c-ares.
 
 ## Records and native boundary
 
-`channel.mojo` owns the C ABI, resolver configuration, channel and
-nonraising callbacks. The callback retains one copy of the c-ares
+`channel.mojo` owns the C channel, its configuration and the
+nonraising callbacks. The answer callback retains one copy of the c-ares
 answer for access after return. `native.mojo` binds these operations to
-the loop and exposes typed field readers. `answers.ts` selects the record
+the loop and calls the C record accessors. `answers.ts` selects the record
 classes and copies the requested fields. Keep answer order, optional
 fields, repeated text chunks, TTL and byte arrays. Use the c-ares record
 accessors for A, AAAA, CAA, CNAME, MX, NAPTR, NS, PTR, SOA, SRV, TLSA and
