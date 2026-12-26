@@ -74,7 +74,11 @@ readers. Each handler receives fresh wrappers. Complete with the last
 body byte when framing permits it. Breaking iteration before completion
 aborts the connection. `src/http/request.ts` retains the first final
 response for late access. Awaiting or cancelling one waiter does not
-take another waiter's response. Start handlers in registration order.
+take another waiter's response. Abort records `ECONNRESET: The request
+was aborted` before waking response waiters. Use the exchange rejection
+path without raising a second error event. Client rejection discards
+the connection through its lease. Server rejection lets the server send
+its final error response. Start handlers in registration order.
 Route each handler through the shared background dispatch operation,
 including after close. The request owns a single response reader
 registration. Releasing it cancels the reader after the current turn.
