@@ -6,7 +6,8 @@ from ..child_process.system import NativeChild, NativePlan, childPipe
 from ..stream.native import NativeStream, Stream
 from ..system.errors import terminated
 from ..system.worker import PARENT, CHANNEL
-from .frames import Descriptor, Endpoint, Incoming, Outgoing, initial, socket_pair
+from .descriptor import Descriptor
+from .frames import Endpoint, Incoming, Outgoing, initial, socket_pair
 
 
 @fieldwise_init

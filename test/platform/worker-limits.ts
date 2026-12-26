@@ -1,7 +1,7 @@
 import { Worker, WorkerOptions, ResourceLimits, isMainThread } from "node:worker_threads";
 import { stdout, argv, env, pid, exit, kill } from "node:process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { schedulerWait } from "node:timers/promises";
 
 function rejectLimits(): void {
@@ -38,7 +38,7 @@ async function worker(file: string): Task<void> {
     if (isMainThread() || env("TSONIC_PARENT_PID") !== null || env("TSONIC_PARENT_FD") !== null) {
         throw new Error("worker identity");
     }
-    writeFileSync(file, `/proc/${pid()}/stat`);
+    writeFileSync(file, `${pid()}`);
     await schedulerWait(5000);
 }
 
@@ -63,15 +63,13 @@ async function launch(action: string): Task<void> {
     if (action === "killed" ? (status.signal ?? "") !== "SIGKILL" : (status.exitCode ?? 1) !== 0) {
         throw new Error("parent exit");
     }
-    const path = readFileSync(action, "utf8");
+    const workerPid = readFileSync(action, "utf8");
     for (let i = 0; i < 100; i += 1) {
-        if (!existsSync(path)) return;
-        try {
-            if (readFileSync(path, "utf8").contains(") Z ")) return;
-        } catch (error) {
-            if (!existsSync(path)) return;
-            throw move(error);
-        }
+        const query = spawnSync("ps", ["-p", workerPid, "-o", "stat="]);
+        if (query.errorCode !== null || query.signal !== null) throw new Error("worker status query failed");
+        if (query.status === 1 && query.stdout.count === 0 && query.stderr.count === 0) return;
+        if (query.status !== 0 || query.stdout.count === 0) throw new Error("worker status unavailable");
+        if (query.stdout[0] === 90) return; // Z, exited and awaiting reaping
         await schedulerWait(10);
     }
     throw new Error("worker outlived parent");

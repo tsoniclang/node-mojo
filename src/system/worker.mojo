@@ -1,9 +1,26 @@
-# Linux x86-64. Validate the inherited socket before trusting worker metadata.
+# Only a channel connected to the process that launched this worker establishes its identity.
+from std.sys.info import CompilationTarget
+from .worker_linux import Linux
+from .worker_macos import MacOS
 from std.ffi import external_call
-from .descriptor import close_descriptor
+from .descriptor import close_descriptor, set_cloexec
 from .errors import errno, failure
 from ..text.cstring import copied
 
+
+trait Parent(Movable, Deinitable):
+    def __init__(out self):
+        ...
+
+    def start(mut self, parent: Int32) raises:
+        ...
+
+    @staticmethod
+    def peer(fd: Int32) -> Int32:
+        ...
+
+
+comptime _Host: Parent = Linux if CompilationTarget.is_linux() else MacOS
 comptime PARENT = "TSONIC_PARENT_PID"
 comptime CHANNEL = "TSONIC_PARENT_FD"
 
@@ -23,16 +40,6 @@ def _value(name: String) -> Int32:
     return Int32(number)
 
 
-def _peer(fd: Int32) -> Int32:
-    var values = Array[Int32, 3](fill=0)
-    var length = UInt32(12)
-    if external_call["getsockopt", Int32](
-        fd, Int32(1), Int32(17), values.unsafe_ptr(), Pointer(to=length)
-    ) != 0 or length != 12:
-        return -1
-    return values[0]
-
-
 def _hide(name: String) raises:
     var key = name + "\0"
     if external_call["unsetenv", Int32](key.as_bytes().unsafe_ptr()) != 0:
@@ -43,13 +50,15 @@ def _hide(name: String) raises:
 struct Identity(Movable):
     var pid: Int32
     var fd: Int32
+    var monitor: _Host
 
     def __init__(out self) raises:
         self.pid = 0
         self.fd = -1
+        self.monitor = _Host()
         var parent = _value(PARENT)
         var channel = _value(CHANNEL)
-        if parent <= 0 or channel < 3 or _peer(channel) != parent:
+        if parent <= 0 or channel < 3 or _Host.peer(channel) != parent:
             return
         if external_call["getppid", Int32]() != parent:
             # A grandchild may have inherited the same two variables.
@@ -58,14 +67,10 @@ struct Identity(Movable):
             external_call["_exit", NoneType](Int32(1))
         self.fd = channel
         self.pid = external_call["getpid", Int32]()
-        if external_call["prctl", Int32, num_fixed_args=1](Int32(1), Int(9), Int(0), Int(0), Int(0)):
-            var code = errno()
-            raise failure("prctl", code)
+        self.monitor.start(parent)
         if external_call["getppid", Int32]() != parent:
             external_call["_exit", NoneType](Int32(1))
-        if external_call["fcntl", Int32, num_fixed_args=2](channel, Int32(2), Int32(1)) < 0:
-            var code = errno()
-            raise failure("fcntl", code)
+        set_cloexec(channel)
         _hide(PARENT)
         _hide(CHANNEL)
 

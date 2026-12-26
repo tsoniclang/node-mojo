@@ -1,10 +1,12 @@
 from std.ffi import external_call
+from tsonic_native.node_mojo.system.write import MSG_NOSIGNAL
 from check import section, check
-from tsonic_native.node_mojo.worker_threads.frames import Descriptor, Endpoint, Incoming, Outgoing, socket_pair
+from tsonic_native.node_mojo.worker_threads.descriptor import Descriptor
+from tsonic_native.node_mojo.worker_threads.frames import Endpoint, Incoming, Outgoing, socket_pair
 
 
 def put(fd: Int32, data: Span[UInt8, _]) raises:
-    var size = external_call["send", Int](fd, data.unsafe_ptr(), len(data), Int32(0x4000))
+    var size = external_call["send", Int](fd, data.unsafe_ptr(), len(data), MSG_NOSIGNAL)
     if size != len(data):
         raise Error("short test write")
 
@@ -51,6 +53,8 @@ def pressure() raises:
     check("large frame", incoming.data == bytes)
     check("released writer", source.flush())
     check("one attachment", incoming.attachment.fd >= 0)
+    var flags = external_call["fcntl", Int32, num_fixed_args=2](incoming.attachment.fd, Int32(1))
+    check("private port", flags >= 0 and (flags & 1) == 1)
     var next = Incoming()
     check("after large frame", next.receive(sink) == 1 and next.attachment.fd == -1)
     check("ordered next", String(from_utf8=Span(next.data)) == "ok")

@@ -195,8 +195,8 @@ def children() raises:
         _ = node_child_process_linux.Linux.flags(False)
     else:
         _ = node_child_process_macos.MacOS.flags(False)
-    var plan = node_child_process_launch.Plan("/bin/true", Span(args), None)
-    var child = node_child_process_launch.Process(plan, "", 1024, 15)
+    var plan = node_child_process_launch.Plan("true", Span(args), None)
+    var child = node_child_process_launch.Process(plan, "/usr/bin:/bin", 1024, 15)
     node_child_process_pump.pump(child, "".as_bytes(), 0)
     _ = node_child_process_system.prepare("echo", Span(args), None)
 
@@ -411,6 +411,17 @@ def readline() raises:
 
 def workers() raises:
     _ = node_worker_threads_frames.Incoming()
+    _ = node_worker_threads_descriptor.Descriptor(-1)
+    comptime if CompilationTarget.is_linux():
+        var sockets = node_worker_threads_linux.Linux.pair()
+        _ = node_system_worker_linux.Linux.peer(sockets[0])
+        node_system_descriptor.close_descriptor(sockets[0])
+        node_system_descriptor.close_descriptor(sockets[1])
+    else:
+        var sockets = node_worker_threads_macos.MacOS.pair()
+        _ = node_system_worker_macos.MacOS.peer(sockets[0])
+        node_system_descriptor.close_descriptor(sockets[0])
+        node_system_descriptor.close_descriptor(sockets[1])
     var first = node_worker_threads_native.pair(-200, -201)
     var other = node_worker_threads_native.partner(first)
     if first is other:

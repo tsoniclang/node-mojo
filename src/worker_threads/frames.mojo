@@ -1,53 +1,34 @@
-# Linux x86-64. A five-byte header carries the kind and a little-endian uint32 length.
+# Five bytes carry the kind and little-endian UInt32 length on both hosts.
 from std.ffi import external_call
 from std.collections import Deque
-from ..system.descriptor import close_descriptor, O_CLOEXEC
+from std.sys.info import CompilationTarget
+from ..system.errno import ECONNRESET, EPIPE
 from ..system.errors import errno, failure, EAGAIN, EINTR
+from .descriptor import Descriptor
+from .linux import Linux
+from .macos import MacOS
 
-comptime _NOSIGNAL = Int32(0x4000)
-comptime _CMSG_CLOEXEC = Int32(0x40000000)
+
+trait Socket:
+    @staticmethod
+    def pair() raises -> Array[Int32, 2]:
+        ...
+
+    @staticmethod
+    def send(fd: Int32, vector: Array[Int, 2], attachment: Int32) -> Int:
+        ...
+
+    @staticmethod
+    def read(fd: Int32, vector: Array[Int, 2], mut attachment: Descriptor) raises -> Int:
+        ...
+
+
+comptime _Socket: Socket = Linux if CompilationTarget.is_linux() else MacOS
 comptime _HEADER = 5
-comptime _EPIPE = Int32(32)
-comptime _ECONNRESET = Int32(104)
-
-
-@fieldwise_init
-struct Descriptor(Movable):
-    var fd: Int32
-
-    def __deinit__(deinit self):
-        if self.fd >= 0:
-            close_descriptor(self.fd)
-
-    def take(mut self) -> Int32:
-        var result = self.fd
-        self.fd = -1
-        return result
-
-    def close(mut self):
-        if self.fd >= 0:
-            close_descriptor(self.take())
 
 
 def socket_pair() raises -> Array[Int32, 2]:
-    var pair = Array[Int32, 2](fill=-1)
-    var flags = Int32(1 | 2048) | O_CLOEXEC  # SOCK_STREAM | SOCK_NONBLOCK
-    if external_call["socketpair", Int32](Int32(1), flags, Int32(0), pair.unsafe_ptr()) != 0:
-        var saved = errno()
-        raise failure("socketpair", saved)
-    return pair^
-
-
-# Linux msghdr references a single iovec and the control buffer for one SCM_RIGHTS.
-@fieldwise_init
-struct _Message[o: Origin, c: Origin](Movable):
-    var name: Int
-    var length: Int
-    var vector: Pointer[Array[Int, 2], Self.o]
-    var count: Int
-    var control: Pointer[Array[Int32, 6], Self.c]
-    var auxiliary: Int
-    var flags: Int
+    return _Socket.pair()
 
 
 struct Outgoing(Movable):
@@ -72,10 +53,7 @@ struct Outgoing(Movable):
             var vector: Array[Int, 2] = [
                 Int(self.bytes.unsafe_ptr().unsafe_offset(self.sent)), len(self.bytes) - self.sent
             ]
-            var control: Array[Int32, 6] = [20, 0, 1, 1, self.attachment.fd, 0]
-            var length = 24 if self.attachment.fd >= 0 else 0
-            var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), length, 0)
-            var count = external_call["sendmsg", Int](target.fd, Pointer(to=msg), _NOSIGNAL)
+            var count = _Socket.send(target.fd, vector, self.attachment.fd)
             if count > 0:
                 self.sent += count
                 self.attachment.close()
@@ -83,7 +61,7 @@ struct Outgoing(Movable):
             var saved = errno()
             if saved == EAGAIN:
                 return 0
-            if saved == _EPIPE or saved == _ECONNRESET:
+            if saved == EPIPE or saved == ECONNRESET:
                 return -1
             if saved != EINTR:
                 raise failure("sendmsg", saved)
@@ -92,25 +70,14 @@ struct Outgoing(Movable):
 
 def _read(fd: Int32, address: Int, length: Int, mut attachment: Descriptor) raises -> Int:
     var vector: Array[Int, 2] = [address, length]
-    var control = Array[Int32, 6](fill=0)
     while True:
-        var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), 24, 0)
-        var count = external_call["recvmsg", Int](fd, Pointer(to=msg), _CMSG_CLOEXEC)
+        var count = _Socket.read(fd, vector, attachment)
         if count >= 0:
-            if msg.auxiliary >= 20 and control[2] == 1 and control[3] == 1:
-                var received = Descriptor(control[4])
-                if control[0] >= 24:
-                    close_descriptor(control[5])
-                if attachment.fd >= 0 or control[0] != 20:
-                    raise Error("ERR_INVALID_TRANSFER_OBJECT: Expected just one port")
-                attachment = received^
-            if (msg.flags & 8) != 0:
-                raise Error("ERR_INVALID_TRANSFER_OBJECT: Truncated control data")
             return count
         var saved = errno()
         if saved == EAGAIN:
             return -1
-        if saved == _ECONNRESET:
+        if saved == ECONNRESET:
             return 0
         if saved != EINTR:
             raise failure("recvmsg", saved)
