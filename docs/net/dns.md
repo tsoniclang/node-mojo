@@ -25,6 +25,11 @@ future queries on that resolver alone. Load the native library named by `system/
 resolver only stores settings. Configuration errors and missing symbols
 report the corresponding operation. A query reports failure at await.
 
+Each server entry must name a single numeric IP address, optionally
+with a port. Bracket IPv6 addresses when specifying a port. Validate
+all entries before passing the list to c-ares. A rejected update keeps
+the previous server list.
+
 Give each live query its own channel. c-ares cancels a whole channel,
 so sharing across tasks would cancel unrelated queries on release of
 one task. Apply the timeout and retry count when opening each channel.

@@ -68,14 +68,55 @@ def resolverSetLocalAddressNative(resolver: ResolverRef, ipv4: String, ipv6: Opt
     resolver.settings[].ipv6 = six^
 
 
+def _invalid_server() -> Error:
+    return Error("ERR_INVALID_IP_ADDRESS: Invalid DNS server address")
+
+
+def _server(entry: String) raises -> String:
+    # c-ares accepts a list in a single field. Validate one numeric endpoint
+    # before joining the fields so its separators never change the list.
+    if not entry or "\0" in entry:
+        raise _invalid_server()
+    var host = entry.copy()
+    var end = entry.byte_length()
+    var bracket = entry.startswith("[")
+    if bracket:
+        var close = entry.find("]")
+        if not close:
+            raise _invalid_server()
+        end = close.value() + 1
+        host = String(entry[byte=1:end-1])
+    else:
+        var colon = entry.find(":")
+        if colon and not entry.find(":", colon.value() + 1):
+            end = colon.value()
+            host = String(entry[byte=:end])
+    var address = numericAddress(host, 0, 0)
+    if not address or (bracket and addressFamily(address.value()) != 6):
+        raise _invalid_server()
+    var bytes = entry.as_bytes()
+    if end == len(bytes):
+        return host^
+    if bytes[end] != 58 or end + 1 == len(bytes):
+        raise _invalid_server()
+    var port = 0
+    for i in range(end + 1, len(bytes)):
+        if bytes[i] < 48 or bytes[i] > 57:
+            raise _invalid_server()
+        port = port * 10 + Int(bytes[i]) - 48
+        if port > 65535:
+            raise Error("ERR_SOCKET_BAD_PORT: Port must be in range 0 to 65535")
+    if not port:
+        return host^
+    return String("[", host, "]:", port) if bracket else String(host, ":", port)
+
+
 def resolverSetServersNative(resolver: ResolverRef, servers: Span[String, _]) raises:
     var csv = String()
     for server in servers:
-        if not server or "," in server or "\0" in server:
-            raise Error("ERR_INVALID_IP_ADDRESS: Invalid DNS server address")
         if csv:
             csv += ","
-        csv += server
+        csv += _server(server)
     csv += "\0"
     var candidate = Channel(resolver.settings)
     candidate.set_servers(csv)
