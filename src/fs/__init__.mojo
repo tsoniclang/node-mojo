@@ -5,7 +5,7 @@ from . import transfer_linux, transfer_darwin
 
 from .file import copy_whole, write_whole
 from ..system.descriptor import StatBuffer, mode_of, read_whole, size_of_file, MTIME_WORD
-from .tree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
+from .tree import AT_FDCWD, AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
 from .tree import scan_folder
 from ..system.errno import EINTR, ENOENT
 from ..system.errors import errno, failure, path_failure, terminated
@@ -13,8 +13,6 @@ from ..text.cstring import copied
 
 from .copy import CopyPolicy
 from ..string_decoder import NativeDecoder
-
-comptime AT_FDCWD = Int32(-100) if CompilationTarget.is_linux() else Int32(-2)
 
 
 def statNumbers(path: String, follow: Bool) raises -> Array[Int64, 4]:

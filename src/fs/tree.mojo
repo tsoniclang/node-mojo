@@ -9,6 +9,8 @@ from ..system.errno import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR
 from ..system.errors import clear_errno, errno, path_failure, terminated
 from ..text.cstring import copied
 
+comptime AT_FDCWD = Int32(-100) if CompilationTarget.is_linux() else Int32(-2)
+comptime _MODE = DType.uint32 if CompilationTarget.is_linux() else DType.uint16
 comptime AT_REMOVEDIR = Int32(512) if CompilationTarget.is_linux() else Int32(128)
 comptime AT_SYMLINK_NOFOLLOW = Int32(256) if CompilationTarget.is_linux() else Int32(32)
 comptime _D_TYPE = 18 if CompilationTarget.is_linux() else 20
@@ -26,7 +28,7 @@ def is_folder(path: String) raises -> Bool:
 def create(path: String) raises -> Int32:
     """0, or the number of the error."""
     var name = terminated(path)
-    if external_call["mkdir", Int32](name.unsafe_ptr(), Int32(0o777)) == 0:
+    if external_call["mkdirat", Int32](AT_FDCWD, name.unsafe_ptr(), Scalar[_MODE](0o777)) == 0:
         return 0
     return errno()
 
