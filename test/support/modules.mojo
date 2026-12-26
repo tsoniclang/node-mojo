@@ -171,6 +171,14 @@ def performance(mut loop: rt_loop.Loop) raises:
         raise Error("histogram timer")
 
 
+def children() raises:
+    var args = List[String]()
+    var plan = node_child_process_launch.Plan("/bin/true", Span(args), None)
+    var child = node_child_process_launch.Process(plan, "", 1024, 15)
+    node_child_process_pump.pump(child, "".as_bytes(), 0)
+    _ = node_child_process_system.prepare("echo", Span(args), None)
+
+
 def check_node(mut loop: rt_loop.Loop) raises:
     performance(loop)
     check_node_network(loop)
@@ -331,6 +339,7 @@ def compression() raises:
 
 
 def main() raises:
+    children()
     var loop = rt_loop.Loop()
     try:
         var code = Int32(2)

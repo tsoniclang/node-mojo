@@ -19,3 +19,10 @@ def variable(name: String) raises -> Optional[String]:
     if address == 0:
         return None
     return copied(address)
+
+
+def environment_address() raises -> Int:
+    var symbol = external_call["dlsym", Int](Int(0), "environ\0".as_bytes().unsafe_ptr())
+    if not symbol:
+        raise failure("environ", Int32(5))
+    return Pointer[Int, ImmUnsafeAnyOrigin](unsafe_from_address=symbol)[]

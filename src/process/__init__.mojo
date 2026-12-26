@@ -8,6 +8,7 @@ from .account import account_id, change_groups, change_id, initialize_groups, us
 from ..fs import readLink
 from .cgroup import memory_bound
 from ..os import freeMemory
+from ..system.context import environment_address
 from ..system.descriptor import read_whole
 from ..system.errors import clear_errno, EINVAL
 from ..system.errors import errno, failure, path_failure, terminated
@@ -286,10 +287,7 @@ def changeDirectory(path: String) raises:
 
 
 def environmentNames() raises -> List[String]:
-    var symbol = external_call["dlsym", Int](Int(0), "environ\0".as_bytes().unsafe_ptr())
-    if not symbol:
-        raise failure("environ", _EIO)
-    var address = Pointer[Int, ImmUnsafeAnyOrigin](unsafe_from_address=symbol)[]
+    var address = environment_address()
     var result = List[String]()
     if address:
         var entries = Pointer[Int, ImmUnsafeAnyOrigin](unsafe_from_address=address)
