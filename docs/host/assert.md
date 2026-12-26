@@ -7,13 +7,13 @@ are in `contract/cases/assert` of node-js.
 ## Checks
 
 Pin `src/assert.ts` and `src/assert/strict.ts`. The strict module forwards
-the same declarations. Tsonic owns all comparisons and message selection.
+assertions with the strict aliases for equality. Tsonic owns comparison and failure messages.
 No native declarations, host coercion or global mutable state are needed.
 The primitive comparisons have the semantics of the language. Never
 round an integer through a platform Number.
 
-Execute each tested action once. An expected exception compares its
-message or exact leading code. Distinguish a failed action from a
+Execute each tested action once. `throws` and `rejects` accept any failure.
+`throwsCode` and `rejectsCode` require the message to start with the supplied text. Distinguish a failed action from a
 failure raised by the subsequent assertion. Task checks await the
 action within the check, deliver their own failure through the task,
 and release a kept action on every exit.
