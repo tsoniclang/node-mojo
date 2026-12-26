@@ -34,6 +34,13 @@ on every path including a failed finalization. A repeated HMAC digest
 returns no bytes. The context keeps the provider alive until its last
 call. The key owner frees an EVP key or wipes secret material once.
 
+For authenticated decryption, accept a tag only after OpenSSL has
+installed it on the live context. Require that tag before calling
+the provider's final operation. A missing tag and a rejected tag
+both report `Unsupported state or unable to authenticate data`.
+Release the context on either failure. A later call cannot add
+input, replace the tag or finish the same operation again.
+
 The thread’s `CryptoState` keeps one lazy digest table from the shared
 system loader. Hash, HMAC and signature contexts retain the table until
 their own last call. A copied hash owns an independent EVP context and
