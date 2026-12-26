@@ -61,7 +61,11 @@ the loop. The callback owns the running tasks and retains their error
 listeners. The source keeps the registration token and weak access
 to the group. Observe failures on this thread, invoking the error
 listeners and closing the affected connection. Every settlement requests
-a turn. Only that later turn removes completed tasks. Close marks the
+a turn. Only that later turn removes completed tasks. A signal-reading
+task has no other failure receiver. Move its original failure into the
+loop handler on retirement, preserving whether an uncaught listener
+already saw it. In particular, a failure of the uncaught listener
+itself must not reach that listener again. Close marks the
 group closed. Its registration cancels itself when the group is empty
 and closed. Releasing an unclosed source cancels its registration and
 therefore its unfinished tasks. Explicit close allows outstanding
