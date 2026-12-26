@@ -15,8 +15,9 @@ No HTTP/1 parser or pool runs on this connection.
 
 `handles.ts` holds session and stream state. The loop reads one chunk
 at a time and drains frame events in order. One writer takes output
-until the engine has none, then waits for input, a submission or
-released receive credit. This lets a reader advance a flow-controlled
+until the engine has none. Register its wait before draining final
+events so a submission during a close listener also wakes the writer.
+Input, a submission or released receive credit can resume the task. This lets a reader advance a flow-controlled
 write without a second write to the socket. `driver.ts` owns both
 tasks, protocol failure, graceful GOAWAY and cancellation. A client
 waiting for the first peer settings closes its socket if the task is
@@ -30,8 +31,10 @@ requests. `channel.ts` adapts a stream to the existing read, completion
 and write contracts. `fields.ts` orders pseudo-fields before other fields
 and supplies HTTP/2 defaults. `delivery.ts` converts the protocol events
 to operations on one stream, a session or a server. Keep read data until
-consumed, release the stream credit with each read and return any
-remaining connection credit on discard. A reset reports only that
+consumed. Return connection credit for every DATA byte immediately
+after feeding nghttp2. Return only stream credit as the program reads
+the bytes. This bounds unread data per stream while other streams can
+progress. Dropping a finished stream needs no further credit. A reset reports only that
 stream's error. Close prevents new requests, drains live streams and
 ends the transport. End of data and protocol close are distinct, since
 data can remain readable after both ends have finished sending.
@@ -50,7 +53,7 @@ the response finishes report premature close to the waiting reader.
 the C records and nonraising callbacks. nghttp2 owns HPACK, frame
 validation, continuation, flow control, reset and GOAWAY. Use the
 memory APIs and copy the produced bytes before reentering the engine.
-The data callback reads a submitted buffer until consumed. A following
+Pass the priority record by pointer through submission. The data callback reads a submitted buffer until consumed. A following
 write waits until the previous DATA has been sent. Trailers keep the
 send side open until submitted. Push has no public operation.
 
