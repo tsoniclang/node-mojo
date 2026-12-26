@@ -49,6 +49,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | network | tls | Secure connections | events, net, network, stream, system, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
 | network | http | Requests and HTTP/1 servers | events, net, network, stream, streams, string_decoder, text, timers, tls, url | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
 | network | https | HTTP with TLS | crypto, events, http, net, network, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
+| network | http2 | HTTP/2 sessions and streams | events, http, net, network, stream, streams, string_decoder, timers, tls, url | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
 | tests | form | Copy from pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
 | tests | contract | Outstanding public signatures, calls and clients | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | platform | Installed platform checks | — | `test/platform` | — | `docs/design.md` | `test/platform` |
@@ -77,8 +78,7 @@ The module pages for the remaining groups are
 [tty](io/tty.md),
 [readline](io/readline.md),
 [util](host/util.md),
-[perf_hooks](host/perf_hooks.md),
-[http2](net/http2.md).
+[perf_hooks](host/perf_hooks.md).
 
 ### Fixed inputs
 
@@ -92,6 +92,9 @@ The module pages for the remaining groups are
 | `src/tls/options.ts` | `PeerCertificate.constructor` | 6 | The public certificate snapshot takes six fields. |
 | `src/url/parts.ts` | `LegacyUrl.constructor` | 12 | The public legacy parser result exposes all twelve components in order. |
 | `src/network/selection.mojo` | `_choose` | 6 | The OpenSSL protocol selection callback fixes all six inputs. |
+| `src/http2/frames.mojo` | `_header` | 8 | nghttp2 passes two byte ranges, the frame, flags, session and context. |
+| `src/http2/frames.mojo` | `_data` | 6 | nghttp2 supplies the stream, flags, byte range, session and context. |
+| `src/http2/frames.mojo` | `_read` | 7 | The nghttp2 data provider fills a destination and returns flags. |
 
 ## 3. Native rules
 

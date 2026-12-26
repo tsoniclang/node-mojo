@@ -6,23 +6,44 @@ are in `contract/cases/http2` of node-js.
 
 ## Protocol ownership
 
-`src/http2.ts`, `src/http2/headers.ts`, `src/http2/options.ts` and
-`src/http2/state.ts` own public overloads, validation, pseudo-header
-rules and state. `src/http2/handles.ts` holds private native references.
-`src/http2/sessions.ts` and `src/http2/streams.ts` own event delivery
-and per-stream source and sink adapters. Only this provider uses HTTP/2.
-Connect with the existing plain or secure transport. A secure HTTP/2
-session requires h2 negotiation and uses the shared TLS ALPN setting.
+The pinned Tsonic files in the inventory own all public overloads,
+settings validation, request options, response snapshots and waits.
+`server.ts` adapts the net listener and socket handle. DNS, TCP,
+deadlines and connection shutdown stay with the transport. Secure
+sessions use the TLS server options and client context with h2 ALPN.
+No HTTP/1 parser or pool runs on this connection.
 
-`src/http2/__init__.mojo`, `src/http2/handles.mojo` and the corresponding
-rules files use libnghttp2.so.14, tested with 1.68.0. Resolve symbols
-at first session creation. nghttp2 already implements HPACK, frame
-validation, continuation, flow control, reset and GOAWAY. A second
-framer would duplicate those state machines. Feed the session with
-the memory APIs. Transfer produced bytes before invoking nghttp2 again.
-Wait on the underlying connection and resume sending only when output
-space or a flow-control update permits. Credit input consumption when
-the receiver takes data, bounding buffered bytes per stream.
+`handles.ts` holds session and stream state. The loop reads one chunk
+at a time and drains frame events in order. One writer takes output
+until the engine has none, then waits for input, a submission or
+released receive credit. This lets a reader advance a flow-controlled
+write without a second write to the socket. `driver.ts` owns both
+tasks, protocol failure, graceful GOAWAY and cancellation. A client
+waiting for the first peer settings closes its socket if the task is
+released. A server exposes the session before its first settings.
+Errors from synchronous and asynchronous handlers take the same path
+through the server error listeners. Keep observing each started task
+through settlement, even after closing the listener.
+
+`session.ts` owns settings snapshots, ping acknowledgement and outgoing
+requests. `channel.ts` adapts a stream to the existing read, completion
+and write contracts. `fields.ts` orders pseudo-fields before other fields
+and supplies HTTP/2 defaults. `delivery.ts` converts the protocol events
+to operations on one stream, a session or a server. Keep read data until
+consumed, release the stream credit with each read and return any
+remaining connection credit on discard. A reset reports only that
+stream's error. Close prevents new requests, drains live streams and
+ends the transport. End of data and protocol close are distinct, since
+data can remain readable after both ends have finished sending.
+
+`engine.ts` is the sole boundary to libnghttp2.so.14, tested with 1.68.0.
+`engine.mojo` loads it on first session creation. `frames.mojo` contains
+the C records and nonraising callbacks. nghttp2 owns HPACK, frame
+validation, continuation, flow control, reset and GOAWAY. Use the
+memory APIs and copy the produced bytes before reentering the engine.
+The data callback reads a submitted buffer until consumed. A following
+write waits until the previous DATA has been sent. Trailers keep the
+send side open until submitted. Push has no public operation.
 
 ## C boundary and lifetime
 
@@ -35,7 +56,12 @@ after returning to Tsonic, outside every native loan. A reset ends
 only its stream. A session shutdown stops new work, settles existing
 streams and frees its callbacks, tables and transport once. All calls
 and events are local to the session loop. State reads cannot fail.
-Protocol operations, loading and transport can fail.
+Protocol operations, loading and transport can fail. Building a
+field or settings record only appends owned data. Taking event fields
+and payloads consumes already captured values. These operations need
+no system calls and have no recoverable failure. No function calls a
+Tsonic closure from inside nghttp2, and no native handle crosses the
+owning loop.
 
 ## Proof
 
@@ -47,3 +73,11 @@ crosses the C boundary. Keep this check with the c-ares callback test.
 Use installed clients for clear and secure sessions, streaming data,
 trailers, settings, peer limits, stream reset, premature close, session
 errors, timeout, cancellation and final listener release.
+
+### Files of http2
+
+- `src/http2.ts`, `src/http2/headers.ts`, `src/http2/options.ts`, `src/http2/sessions.ts`, `src/http2/state.ts`, `src/http2/streams.ts` are pinned from node-js.
+- `src/http2/server.ts`, `src/http2/session.ts`, `src/http2/channel.ts`
+- `src/http2/driver.ts`, `src/http2/handles.ts`, `src/http2/delivery.ts`, `src/http2/fields.ts`
+- `src/http2/engine.ts`, `src/http2/engine.rules.json`, `src/http2/engine.mojo`
+- `src/http2/__init__.mojo`, `src/http2/frames.mojo`
