@@ -108,6 +108,12 @@ these fields. All native operations return before callbacks run.
 The monitor defers delivery with an immediate. Await
 each output concurrently for execFile. The synchronous form uses
 poll, the same byte limit per output and the same saved exit result.
+On timeout or output overflow, signal the direct child and close the
+buffered call's own pipe ends. Interrupt pending readers before closing
+their descriptors. Retain the output already collected and wait only
+for the direct child. A descendant holding a pipe cannot prolong the
+call past termination of that child. Streams transferred to a spawn
+caller remain under the caller's control.
 
 ## Tests
 

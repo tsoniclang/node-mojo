@@ -169,6 +169,8 @@ def _resolver_error(call: StaticString, result: Int32, saved: Int32) -> Error:
         comptime for index in range(14):
             if result == Int32(index + 1):
                 code = names[index]
+    if code == "EAI_NONAME" or code == "EAI_NODATA":
+        code = "ENOTFOUND"
     var message = external_call["gai_strerror", Int](result)
     return Error(code + ": " + call + " " + copied(message))
 

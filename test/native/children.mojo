@@ -1,4 +1,5 @@
 from std.ffi import external_call
+from tsonic_runtime.loop import Loop
 from tsonic_native.node_mojo.child_process import system
 from check import check, section
 
@@ -33,7 +34,14 @@ def unread() raises:
 
 def interrupted() raises:
     var child = launch("dd", ["if=/dev/zero", "bs=4096", "count=256"])
-    system.expired(child)
+    var loop = Loop()
+    try:
+        system.expired(loop, child)
+    finally:
+        try:
+            loop^.end()
+        except error:
+            raise Error(error.text)
     system.waitStatus(child)
     check("killed", system.killed(child))
     check("signal", system.status(child).value() == -15)

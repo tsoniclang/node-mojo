@@ -20,9 +20,7 @@ def receive(mut process: Process, index: Int) raises -> Bool:
             result.shrink(start + count)
             if start + count > process.limit:
                 result.shrink(process.limit)
-                if not process.error:
-                    process.error = "ENOBUFS"
-                    _ = process.send(process.signal)
+                process.error = "ENOBUFS"
             elif count > 0:
                 return False
             process.pipes.close(index)
@@ -55,15 +53,20 @@ def _write_some(mut process: Process, data: Span[UInt8, _], mut offset: Int) rai
     process.pipes.close(0)
 
 
-def _timeout(mut child: Process, mut deadline: Int64) raises -> Int32:
-    if deadline == 0 or child.fd < 0:
+def stop(mut child: Process) raises:
+    # childPipe already transferred any public spawn streams out of these slots.
+    _ = child.send(child.signal)
+    for i in range(3):
+        child.pipes.close(i)
+
+
+def _timeout(deadline: Int64) -> Int32:
+    if deadline == 0:
         return -1
     var remaining = deadline - monotonicTime()
-    if remaining > 0:
-        return Int32(min(Int64(2147483647), (remaining + 999999) // 1000000))
-    deadline = 0
-    _ = child.send(child.signal)
-    return -1
+    if remaining <= 0:
+        return 0
+    return Int32(min(Int64(2147483647), (remaining + 999999) // 1000000))
 
 
 def pump(mut child: Process, data: Span[UInt8, _], timeout: UInt32) raises:
@@ -73,7 +76,11 @@ def pump(mut child: Process, data: Span[UInt8, _], timeout: UInt32) raises:
     var offset = 0
     _write_some(child, data, offset)
     while child.fd >= 0 or child.pipes.ends[1] >= 0 or child.pipes.ends[2] >= 0:
-        var delay = _timeout(child, deadline)
+        var delay = _timeout(deadline)
+        if delay == 0:
+            stop(child)
+            child.wait()
+            return
         var watches: Array[Poll, 4] = [
             Poll(child.pipes.ends[0], 4, 0), Poll(child.pipes.ends[1], 1, 0),
             Poll(child.pipes.ends[2], 1, 0), Poll(child.fd, 1, 0),
@@ -88,6 +95,10 @@ def pump(mut child: Process, data: Span[UInt8, _], timeout: UInt32) raises:
         for index in range(1, 3):
             if watches[index].ready:
                 _ = receive(child, index)
+                if child.error:
+                    stop(child)
+                    child.wait()
+                    return
         if watches[3].ready:
             child.wait()
             child.pipes.close(0)

@@ -90,10 +90,14 @@ export function spawnSyncProcess(
     };
 }
 
+function deadline(child: NativeChild, timeout: uint32): Timeout | null {
+    if (timeout === 0) return null;
+    return setTimeout(move((): void => { expired(child); }), timeout);
+}
+
 export async function reap(child: NativeChild, timeout: uint32): Task<void> {
-    let alarm: Timeout | null = null;
+    const alarm = deadline(child, timeout);
     try {
-        if (timeout !== 0) alarm = setTimeout(move((): void => { expired(child); }), timeout);
         await childReady(child);
         waitStatus(child);
     } finally {
@@ -105,8 +109,8 @@ async function readAll(child: NativeChild, index: int32): Task<void> {
     while (!readOutput(child, index)) await outputReady(child, index);
 }
 
-async function watch(child: NativeChild, timeout: uint32, wait: owned<Waiters>): Task<void> {
-    try { await reap(child, timeout); }
+async function watch(child: NativeChild, wait: owned<Waiters>): Task<void> {
+    try { await reap(child, 0); }
     finally { wait.wake(); }
 }
 
@@ -120,12 +124,17 @@ export async function execFileNative(
     closeInput(child);
     const wait = new Waiters();
     const done = wait.next();
-    watchSource(watch(child, handle.timeout, copy(wait)));
-    const output = readAll(child, 1);
-    const errors = readAll(child, 2);
-    await move(output);
-    await move(errors);
-    await move(done);
+    const alarm = deadline(child, handle.timeout);
+    try {
+        watchSource(watch(child, copy(wait)));
+        const output = readAll(child, 1);
+        const errors = readAll(child, 2);
+        await move(output);
+        await move(errors);
+        await move(done);
+    } finally {
+        if (alarm !== null) alarm.close();
+    }
     if (problem(child) !== null) throw new Error("ERR_CHILD_PROCESS_STDIO_MAXBUFFER: Maximum buffer exceeded");
     return {
         exitCode: exitCodeOf(child), signal: exitSignalOf(child),

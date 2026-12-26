@@ -6,7 +6,7 @@ from ..stream.descriptor import Descriptor
 from ..stream.native import NativeStream
 from ..system.errors import terminated
 from .launch import Plan, Process
-from .pump import pump, receive
+from .pump import pump, receive, stop
 
 
 @fieldwise_init
@@ -81,8 +81,12 @@ def sendSignal(handle: NativeChild, number: Int32) raises -> Bool:
     return handle.child[].send(number)
 
 
-def expired(handle: NativeChild) raises:
-    _ = handle.child[].send(handle.child[].signal)
+def expired(mut loop: Loop, handle: NativeChild) raises:
+    ref child = handle.child[]
+    for fd in child.pipes.ends:
+        if fd >= 0:
+            loop.interrupt(fd)
+    stop(child)
 
 
 def childReady(mut loop: Loop, handle: NativeChild) raises -> Pending[NoneType]:
@@ -104,8 +108,13 @@ def outputReady(mut loop: Loop, handle: NativeChild, index: Int32) raises -> Pen
     return loop.readable(handle.child[].pipes.ends[Int(index)])
 
 
-def readOutput(handle: NativeChild, index: Int32) raises -> Bool:
-    return receive(handle.child[], Int(index))
+def readOutput(mut loop: Loop, handle: NativeChild, index: Int32) raises -> Bool:
+    if handle.child[].pipes.ends[Int(index)] < 0:
+        return True
+    var done = receive(handle.child[], Int(index))
+    if handle.child[].error:
+        expired(loop, handle)
+    return done
 
 
 def collect(handle: NativeChild, index: Int32) -> List[UInt8]:
