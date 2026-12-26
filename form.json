@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "51700792a792b5b2605cc98feb6eb4706285cc4b",
+    "commit": "838195a073219e5435cd43d5157305ca09fe1eb2",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -36,6 +36,7 @@
       "src/net/ip.ts",
       "src/os/values.ts",
       "src/path/parts.ts",
+      "src/perf_hooks/records.ts",
       "src/process/events.ts",
       "src/process/streams.ts",
       "src/process/values.ts",
@@ -77,7 +78,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "a6203ffbed4142250f4372494b7280e0827adda8",
+    "commit": "50ac74ccaaef23505048e1f77d0e59fe74eff736",
     "files": [
       "src/crypto/derivation.mojo",
       "src/crypto/functions.mojo",
@@ -113,6 +114,7 @@
       "src/network/token.ts",
       "src/network/turns.ts",
       "src/network/write.ts",
+      "src/performance.mojo",
       "src/streams/__init__.mojo",
       "src/streams/brotli.mojo",
       "src/streams/compression.mojo",

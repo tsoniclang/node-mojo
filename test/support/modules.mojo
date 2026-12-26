@@ -144,7 +144,32 @@ def utilities(uc: node_intl_icu.ICU) raises:
         raise Error("Legacy decoder")
 
 
+def performance(mut loop: rt_loop.Loop) raises:
+    var timeline = node_performance.Timeline()
+    var entries = node_performance.nativeTimeline(timeline)
+    node_performance.nativeRecord(loop, timeline, "a", "mark", 1.0, 0.0, String("test"))
+    if node_performance.nativeDetail(entries, 0).value() != "test":
+        raise Error("performance detail")
+    var clock = node_perf_hooks_samples.Clock()
+    var first = node_perf_hooks_samples.sampleUsage(loop, clock)
+    if first.active() != 0.0 or first.idle() != 0.0:
+        raise Error("first utilization")
+    var samples = node_perf_hooks_samples.Samples()
+    samples.record(1023)
+    samples.record(2047)
+    samples.record(4096)
+    samples.record(65535)
+    if samples.rank(25.0) != 1023 or samples.rank(50.0) != 2047:
+        raise Error("exact percentile")
+    if samples.rank(75.0) != 4099 or samples.rank(100.0) != 65535:
+        raise Error("bucket bounds")
+    var monitor = node_perf_hooks_samples.NativeDelay(10)
+    if not monitor.enable(loop) or not monitor.disable(loop):
+        raise Error("histogram timer")
+
+
 def check_node(mut loop: rt_loop.Loop) raises:
+    performance(loop)
     check_node_network(loop)
     _ = node._linux()
     _ = node_buffer.maxLengthNative()

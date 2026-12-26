@@ -1,3 +1,4 @@
+import { format } from "node:util";
 import { Buffer } from "node:buffer";
 import { matchesGlob } from "node:path";
 import { URLSearchParams } from "node:url";
@@ -29,6 +30,8 @@ function encodings(): void {
 }
 
 export async function main(): Task<void> {
+    if (format("%d/%i/%f", "", "12px", "0x10") !== "NaN/NaN/NaN") throw new Error("whole numeric fields");
+    if (format("%i/%i/%d", "1e2", "-2.4", " 1.5 ") !== "100/-2/1.5") throw new Error("numeric fields");
     encodings();
     boundaries();
     const fired = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));

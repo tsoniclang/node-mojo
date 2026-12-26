@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from "./terminal";
 import type { ResolvedOptions } from "./options";
 import { inspectNumber } from "./numbers";
-export { decimal, inspectNumber, integerPrefix, floatingPrefix } from "./numbers";
+export { inspectNumber, numericField } from "./numbers";
 
 export function inspectText(value: string, options: ResolvedOptions): string {
     const colors: boolean = options.colors ?? false;

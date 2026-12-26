@@ -1,14 +1,6 @@
 import { FormatOptions, resolveOptions } from "./options";
 import type { ResolvedOptions } from "./options";
-import {
-    decimal,
-    floatingPrefix,
-    inspectBytes,
-    inspectNumber,
-    inspectNumbers,
-    inspectText,
-    integerPrefix
-} from "./inspect";
+import { inspectBytes, inspectNumber, inspectNumbers, inspectText, numericField } from "./inspect";
 export { FormatOptions } from "./options";
 
 export function formatParts(template: string, parts: Slice<string>): string {
@@ -78,7 +70,7 @@ function formatPart(resolved: ResolvedOptions, spec: uint32, part: string): stri
         return part;
     }
     if (spec === 100 || spec === 102 || spec === 105) {
-        const value = spec === 100 ? decimal(part) : spec === 105 ? integerPrefix(part) : floatingPrefix(part);
+        const value = numericField(part, spec);
         return inspectNumber(value, resolved.numericSeparator ?? false);
     }
     return inspectText(part, resolved);
