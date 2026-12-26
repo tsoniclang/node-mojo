@@ -19,6 +19,11 @@ After subscription close it starts no call, even if an earlier listener
 closed the subscription during that dispatch. The portable emitter
 retains its Tsonic snapshot as specified by the common contract.
 
+The emitter acquires one shared snapshot for the whole dispatch and
+borrows each registration from it. Consecutive emissions reuse it until
+a registration changes. Nested delivery gets the current list while
+an earlier call retains the prior snapshot.
+
 `once` installs one named listener. Its guard detaches it on completion or cancellation.
 `on` owns its queue and detaches on return, failure and early close.
 No native event queue duplicates the payload store. The warning on a
