@@ -37,7 +37,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | delivery | streams | Shared wait queue and compression codecs | events | `src/streams` | — | `docs/design.md` | `test/network` |
 | delivery | stream | Byte streams and transforms | events, string_decoder, system | `src`, `src/stream`, `src/stream/transform` | `src/stream/consumers.ts`, `src/stream/promises.ts`, `src/stream.ts` | `docs/io/stream.md` | `contract/cases/stream` |
 | services | zlib | Compression, decompression and CRC-32 | events, stream, streams, text | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
-| services | fs | Files, watches and descriptors | buffer, path, stream, string_decoder, system, text | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
+| services | fs | Files, watches and descriptors | buffer, events, path, stream, string_decoder, system, text | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | console | Lines, groups, counters and timings | — | `src/console` | — | `docs/host/console.md` | `contract/cases/console` |
 | services | crypto | OpenSSL operations | buffer, string_decoder, system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
