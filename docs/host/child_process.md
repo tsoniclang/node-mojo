@@ -6,9 +6,9 @@ are in `contract/cases/child_process` of node-js.
 
 ## Launch
 
-`src/child_process.ts` owns option validation, overloads and results.
-Pin the public file and `src/child_process/{options,native}.ts` for
-the validated option and result records and `src/process/environment.ts`
+`src/child_process.ts` owns overloads and results. `options.ts` validates
+the signal and stream choices. Pin both files, `src/child_process/native.ts` for
+the option and result records and `src/process/environment.ts`
 for the environment snapshot. `src/child_process/bindings.ts` supplies
 launch and execution to the common overloads. `platform.ts` owns the
 ChildProcess facade and event delivery. `system.ts`, `system.mojo` and
@@ -37,8 +37,8 @@ Hold a Linux pidfd from creation through final status. The loop
 waits for readable pidfd and obtains the status with waitid exactly
 once. Keep the final status independent of the input and output
 streams. A signal or timeout uses the stable child identity. A
-successful exit notifies exit listeners before close, which follows
-the end of borrowed streams. An explicit kill and a timer ending on
+completed launch delivers exit before close. Both touched output streams
+finish or close before the close event. An explicit kill and a timer ending on
 the same turn cannot terminate a later process using the same number.
 
 Handles, delivery and timers are local to the registering loop. Status
@@ -47,10 +47,10 @@ can fail with a system code. Task forms validate inside the task and
 own their inputs. A detached or final listener releases exactly once.
 The program loop owns one status monitor per spawn and registers it
 before returning. Its first turn delivers spawn or start failure.
-Dropping a process handle releases its pipes while the monitor keeps
-the pidfd until reaping. The monitor holds only a weak reference to
+Dropping a process handle releases its pipe references. Other stream owners
+can still read. The monitor keeps the pidfd until reaping. It holds only a weak reference to
 the wrapper's outputs while waiting. A pending wait observes a stored
-exit even if a callback throws. Repeated or concurrent waiters never
+exit when an uncaught-error listener handles a callback failure. Repeated or concurrent waiters never
 reap a second time. No ref flag is observable on this target.
 
 A worker uses the same plan and one extra inherited Unix socket.
@@ -82,7 +82,7 @@ program thread. The private handle constructors, local setters,
 identity and reads of stored fields cannot fail. Removing a pipe
 from its slot transfers it once. Only the registering thread accesses
 these fields. All native operations return before callbacks run.
-Only explicit timers and descriptor waits cross a suspension. Await
+The monitor defers delivery with an immediate. Await
 each output concurrently for execFile. The synchronous form uses
 poll, the same byte limit per output and the same waitid result.
 
