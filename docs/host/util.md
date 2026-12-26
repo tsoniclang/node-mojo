@@ -9,9 +9,10 @@ are in `contract/cases/util` of node-js.
 Pin `src/util.ts`, `src/util/args.ts`, `src/util/options.ts` and
 `src/util/format.ts` from node-js. They own the public interface,
 argument parsing, options and format placeholders. `src/util/platform.ts`
-exports the codec, environment and terminal operations for this target. Preserve token positions and repeated
-flags in input order. Reject a missing value at the argument responsible,
-without consulting the process unless the public default asks for it.
+exports the codec, environment and terminal operations for this target. Keep
+positionals in input order. Append values in order for `multiple` options,
+otherwise keep the last. In strict mode reject a missing value at the
+responsible argument. Only read the supplied argument list.
 `src/util/env.ts` parses environment text directly into a fresh map.
 Skip comments and empty lines, accept optional export, trim unquoted
 values, keep quoted content across lines, expand backslash-n in double
@@ -35,9 +36,9 @@ UTF-8 byte counts. Write only complete characters to the caller’s span.
 For the other labels accepted by Node, `src/util/labels.ts` maps
 [Encoding Standard labels](https://encoding.spec.whatwg.org/encodings.json)
 to the names that Node reports. The host ICU converter decides
-the mapping of each older encoding. The decoder borrows the
-ICU service of its thread and owns the converter in `src/util/decoder.ts`
-and its Mojo companion. A converter lives with its native handle,
+the mapping of each older encoding. A converter retains a copy of the
+thread’s ICU handle. `src/util/decoder.ts` and its Mojo companion own
+the converter. It lives with its native handle,
 preserves partial input between calls and resets after a flush or
 error. Reading the canonical label never starts a second converter.
 Unsupported labels fail at construction. This includes ISO-8859-16 and
@@ -48,7 +49,8 @@ Never retain a caller’s span.
 ## Inspection
 
 `src/util/inspect.ts` receives a string, a byte slice or a number slice
-and the selected options. Quote and escape text, apply the length
+and the selected options. Apply `maxStringLength` in UTF-16 units without
+splitting a scalar. Quote and escape text, apply the array length
 limits and color settings, then lay out the items within the break
 length. For partial byte views the visible range alone determines the
 displayed length. The input retains its order. `src/util/numbers.ts`
