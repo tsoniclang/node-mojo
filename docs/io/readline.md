@@ -62,6 +62,10 @@ mixed UTF-8. The scalar delimiter scan with the same decoder took 0.21
 seconds for both. Both builds counted lines and UTF-8 bytes, including
 line feeds. These are single-run measurements.
 
+Counting lines alone on the same million ASCII lines, the best of
+five runs took 0.150 seconds with direct reads from the queue and
+0.162 seconds when the sequence took a batch at a time.
+
 ## Private editor
 
 Pass one settings record to the editor factory. Initialize the prompt,
