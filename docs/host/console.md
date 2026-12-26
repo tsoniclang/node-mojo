@@ -20,8 +20,9 @@ Pin `src/console.ts`, `src/console/format.ts` and `src/console/state.ts`.
 The state declarations have their implementation and rules in
 `src/console/state.mojo` and `src/console/state.rules.json`.
 `src/console/__init__.mojo` is the native package boundary.
-The default writer and user-supplied sinks share formatting and differ
-only in delivery. Verify separate stderr, delayed completion, counters,
+The default writer uses the terminal bit for automatic colors and clearing.
+Supplied sinks use the configured color mode and share the formatter.
+Verify separate stderr, delayed completion, counters,
 group indentation, monotonic timings and a failing supplied sink.
 
 ### Files of console
