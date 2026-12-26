@@ -79,6 +79,10 @@ function state(encoding: string): Bytes {
     return new Utf16State();
 }
 
+function contentStart(data: Slice<uint8>, strip: boolean): uint32 {
+    return strip && data.count >= 3 && data[0] === 239 && data[1] === 187 && data[2] === 191 ? 3 : 0;
+}
+
 export class TextDecoder {
     readonly encoding: string;
     readonly fatal: boolean;
@@ -124,6 +128,14 @@ export class TextDecoder {
     }
 
     private read(this: mut<TextDecoder>, input: Slice<uint8>, stream: boolean): string {
+        const strip = !this.started && !this.ignoreBOM;
+        if (is<Utf8State>(this.bytes) && this.bytes.needed === 0) {
+            const text = string.fromBytes(input.slice(contentStart(input, strip)));
+            if (text !== null) {
+                this.started = stream && (this.started || input.count !== 0);
+                return text;
+            }
+        }
         let out: uint8[] = [];
         try {
             if (is<Utf8State>(this.bytes)) {
@@ -134,11 +146,8 @@ export class TextDecoder {
                 if (!stream) finishUtf16(this.bytes, this.fatal, out);
             } else decodeWindows1252(input, out);
 
-            const first = !this.started;
             this.started = stream && (this.started || out.count !== 0);
-            const strip = first && !this.ignoreBOM && out.count >= 3 && out[0] === 239 && out[1] === 187 && out[2] === 191;
-            const offset: uint32 = strip ? 3 : 0;
-            const text = string.fromBytes(out.slice(offset));
+            const text = string.fromBytes(out.slice(contentStart(out, strip)));
             if (text === null) throw new Error("ERR_ENCODING_INVALID: Invalid decoder output");
             return text;
         } catch (error) {

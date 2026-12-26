@@ -26,19 +26,22 @@ export function formatted(path: ParsedPath, separator: string): string {
 // The parts between "/" without empty ones and ".", with each ".." applied. `above` keeps a ".." that has no part
 // before it.
 export function reduced(path: string, above: boolean): string {
-    let kept: string[] = [];
-    for (const part of path.split("/")) {
+    let parts = path.split("/");
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < parts.count; i += 1) {
+        const part: borrow<string> = parts[i];
         if (part.isEmpty || part === ".") continue;
-        if (part !== "..") {
-            kept.add(part);
-            continue;
+        if (part === "..") {
+            if (count > 0 && parts[count - 1] !== "..") {
+                count -= 1;
+                continue;
+            }
+            if (!above) continue;
         }
-        const last = kept.pop();
-        if (last !== null && last !== "..") continue;
-        if (last !== null) kept.add(last);
-        if (above) kept.add("..");
+        if (count !== i) parts.exchange(count, i);
+        count += 1;
     }
-    return kept.join("/");
+    return parts.slice(0, count).join("/");
 }
 
 // Node keeps trailing separators when a longer suffix matches the whole component.

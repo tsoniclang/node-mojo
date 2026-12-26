@@ -86,7 +86,8 @@ export class Walk {
     }
 
     include(this: mut<Walk>, parent: string, name: string, kind: uint8, exclude: string[] | null): string | null {
-        const relative = parent.isEmpty ? name : join(parent, name);
+        const relative = parent.isEmpty || parent === "." ? name :
+            parent === "/" ? "/" + name : parent + "/" + name;
         if ((this.foldersOnly && kind !== 4) || excluded(relative, exclude)) return null;
         if (kind === 4 && (this.recursive || relative.split("/").count < this.depth)) {
             if (this.pattern === null || !name.startsWith(".") || this.pattern.contains("/.")) {

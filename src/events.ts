@@ -84,14 +84,17 @@ class Registration<A> {
 
 class Listeners<A> {
     entries: Shared<Registration<A>>[];
+    saved: Shared<Shared<Registration<A>>[]> | null;
     private warned: boolean;
 
     constructor() {
         this.entries = [];
+        this.saved = null;
         this.warned = false;
     }
 
     add(this: mut<Listeners<A>>, item: owned<Shared<Registration<A>>>, first: boolean, maximum: uint32): boolean {
+        this.saved = null;
         if (first) this.entries.insert(0, move(item));
         else this.entries.add(move(item));
         if (maximum === 0 || this.warned || this.entries.count <= maximum) return false;
@@ -99,9 +102,17 @@ class Listeners<A> {
         return true;
     }
 
+    snapshot(this: mut<Listeners<A>>): Shared<Shared<Registration<A>>[]> {
+        if (this.saved !== null) return copy(this.saved);
+        const entries = new Shared<Shared<Registration<A>>[]>(copyRegistrations<A>(this.entries));
+        this.saved = copy(entries);
+        return move(entries);
+    }
+
     remove(this: mut<Listeners<A>>, id: uint64): Shared<Registration<A>> | null {
         for (let i: uint32 = 0; i < this.entries.count; i += 1) {
             if (this.entries[i].value.id === id) {
+                this.saved = null;
                 if (this.entries.count === 1) this.warned = false;
                 return this.entries.remove(i);
             }
@@ -213,32 +224,23 @@ export class EventEmitter<T extends Copyable> {
     }
 
     emit(event: string, value: T): boolean {
-        const state = copy(this.state);
-        let snapshot: Shared<Registration<T>>[] = [];
-        {
-            using guard = state.value.lock();
-            if (guard.value.events.has(event)) {
-                snapshot = copyRegistrations<T>(guard.value.events[event].entries);
+        const snapshot = ordinarySnapshot<T>(this.state, event);
+        if (snapshot === null) return false;
+        for (const entry of snapshot.value) {
+            const registration: borrow<Registration<T>> = entry.value;
+            if (registration.once) {
+                if (!registration.claim()) continue;
+                removeOrdinary<T>(this.state, event, registration.id);
             }
+            registration.callback(copy(value));
         }
-        return dispatchSnapshot<T>(
-            snapshot,
-            (id: uint64): void => { removeOrdinary<T>(state, event, id); },
-            (callback: (value: T) => void): void => { callback(copy(value)); }
-        );
+        return true;
     }
 
     emitError(error: Error): boolean {
-        const state = copy(this.state);
-        let snapshot: Shared<Registration<Error>>[] = [];
-        {
-            using guard = state.value.lock();
-            snapshot = copyRegistrations<Error>(guard.value.errors.entries);
-        }
-        if (snapshot.count === 0) {
-            throw new Error(error.message);
-        }
-        for (const entry of snapshot) entry.value.callback(error);
+        const snapshot = errorSnapshot<T>(this.state);
+        if (snapshot.value.count === 0) throw new Error(error.message);
+        for (const entry of snapshot.value) entry.value.callback(error);
         return true;
     }
 
@@ -329,25 +331,21 @@ function copyRegistrations<A>(items: Shared<Registration<A>>[]): Shared<Registra
     return move(snapshot);
 }
 
-function dispatchSnapshot<A>(
-    snapshot: Shared<Registration<A>>[],
-    removeOnce: (id: uint64) => void,
-    deliver: (callback: (value: A) => void) => void
-): boolean {
-    if (snapshot.count === 0) {
-        return false;
+function ordinarySnapshot<T extends Copyable>(
+    state: Shared<Mutex<EmitterState<T>>>, event: string
+): Shared<Shared<Registration<T>>[]> | null {
+    using guard = state.value.lock();
+    {
+        const list = guard.value.events.get(event);
+        if (list === null) return null;
+        if (list.saved !== null) return copy(list.saved);
     }
-    for (let i: uint32 = 0; i < snapshot.count; i += 1) {
-        const registration: borrow<Registration<A>> = snapshot[i].value;
-        if (registration.once) {
-            if (!registration.claim()) {
-                continue;
-            }
-            removeOnce(registration.id);
-        }
-        deliver(registration.callback);
-    }
-    return true;
+    return guard.value.events[event].snapshot();
+}
+
+function errorSnapshot<T extends Copyable>(state: Shared<Mutex<EmitterState<T>>>): Shared<Shared<Registration<Error>>[]> {
+    using guard = state.value.lock();
+    return guard.value.errors.snapshot();
 }
 
 function makeRegistration<A>(

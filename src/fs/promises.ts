@@ -130,12 +130,13 @@ async function* directory(path: owned<string>, recursive: owned<boolean>): Async
     while (true) {
         const parent = walk.next();
         if (parent === null) break;
-        let page = await directoryTask(walk.path(parent));
+        const folder = walk.path(parent);
+        let page = await directoryTask(folder);
         const names = page.takeNames();
         const kinds = page.takeKinds();
         for (let j: uint32 = 0; j < names.count; j += 1) {
             walk.include(parent, names[j], kinds[j], null);
-            yield dirent(names[j], walk.path(parent), kinds[j]);
+            yield dirent(names[j], folder, kinds[j]);
         }
     }
 }

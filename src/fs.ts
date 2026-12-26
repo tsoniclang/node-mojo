@@ -171,10 +171,11 @@ function* directory(path: owned<string>, recursive: owned<boolean>): Sequence<Di
         const parent = walk.next();
         if (parent === null) break;
         let kinds: uint8[] = [];
-        const names = directoryKinds(walk.path(parent), kinds);
+        const folder = walk.path(parent);
+        const names = directoryKinds(folder, kinds);
         for (let j: uint32 = 0; j < names.count; j += 1) {
             walk.include(parent, names[j], kinds[j], null);
-            yield dirent(names[j], walk.path(parent), kinds[j]);
+            yield dirent(names[j], folder, kinds[j]);
         }
     }
 }
