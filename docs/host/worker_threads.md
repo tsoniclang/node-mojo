@@ -107,6 +107,13 @@ unexpected system errors with the saved system code.
 Check V8 options separately in `test/platform/worker-limits.ts`.
 Check the frame and transfer boundary in `test/native/frames.mojo`.
 
+### Worker input
+
+When requested, the parent owns the input pipe to this worker. Calling
+`end()` delivers EOF to the child. This pipe is never a process-wide
+standard stream. Keep the shared output readers separate from that
+owned input.
+
 ### Files of worker_threads
 
 - `src/worker_threads.ts`

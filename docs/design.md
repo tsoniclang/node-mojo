@@ -267,7 +267,6 @@ compiler options and host.
 
 - `test/platform/fs.ts`, `test/platform/fs.out`
 - `test/platform/worker-limits.ts`, `test/platform/worker-limits.out`
-
 - `test/platform/numbers.out`
 - `test/platform/numbers.ts`
 - `test/platform/process-events.out`
