@@ -32,8 +32,9 @@ writeFileSync(join(modules, "__init__.mojo"), "");
 for (const file of readdirSync(runtime)) {
     if (file.endsWith(".mojo") && file !== "__init__.mojo") symlinkSync(join(runtime, file), join(modules, file));
 }
+const mac = process.platform === "darwin";
 function limits(seconds) {
-    if (process.platform === "darwin") {
+    if (mac) {
         const target = process.env.TSONIC_MOJO_ROOT ?? resolve(dirname(driver), "../..");
         return [process.execPath, join(target, "test/support/darwin.mjs"), seconds, "6144"];
     }
@@ -50,6 +51,7 @@ function expected(output) {
 }
 
 async function check(name, sanitizer) {
+    console.log(process.platform, name, sanitizer || "optimized");
     const binary = join(work, name + ".bin");
     const [program, ...args] = limits("300");
     const flags = sanitizer ? ["-O1", "--sanitize", sanitizer] : ["-O3"];
@@ -65,13 +67,21 @@ async function check(name, sanitizer) {
     if (sanitizer && errors) return errors.slice(0, 4000);
     const want = expected(output);
     if (output !== want || !output) return `wanted:\n${want}\nis:\n${output}`;
+    if (mac && !sanitizer && ["callback", "stream", "process", "fs", "fsremove"].includes(name)) {
+        console.log(process.platform, name, "leaks with MallocScribble and MallocStackLogging");
+        const [supervisor, ...prefix] = limits("150");
+        const cwd = mkdtempSync(join(work, name + "-"));
+        const result = await run(supervisor, [...prefix, "--leaks", binary, "one two", "é"], { cwd, env });
+        if (!result.ok || /^FAIL /m.test(result.output)) return "leaks\n" + result.output + result.errors.slice(-4000);
+    }
     return null;
 }
 
 function builds(name) {
-    if (name === "stream") return ["", "address", "thread"];
-    if (name === "callback") return ["", "address"];
-    return [""];
+    const modes = [""];
+    if (!mac && (name === "stream" || name === "callback")) modes.push("address");
+    if (name === "stream") modes.push("thread");
+    return modes;
 }
 
 const failed = [];
