@@ -1,16 +1,10 @@
-import { once, on } from "../events";
-import { Delivery } from "./state";
+import { Wake } from "../events/wake";
 import { Reader, CLOSE_MESSAGE } from "./engine";
 import { invokeLater } from "./platform";
 import { Input } from "./input";
 
-class Answer {
-    readonly callback: (answer: string) => void;
-
-    constructor(callback: owned<(answer: string) => void>) {
-        this.callback = move(callback);
-    }
-}
+type Reply = { line: Mutex<string | null>, signal: Wake };
+type Answer = { callback: (answer: string) => void };
 
 class LineGuard {
     readonly handle: InterfaceHandle;
@@ -22,7 +16,7 @@ class LineGuard {
     @drop
     release(this: mut<LineGuard>): void {
         try {
-            this.handle.input.value.reader.value.endIteration();
+            this.handle.input.value.reader.value.iterating.store(false);
             this.handle.pause();
         } catch {
         }
@@ -37,14 +31,14 @@ export class InterfaceHandle implements Copyable {
     }
 
     askCallback(query: string, callback: owned<(answer: string) => void>): void {
-        this.input.value.reader.value.checkOpen();
-        const slot = new Shared<Answer>(new Answer(move(callback)));
-        this.input.value.reader.value.events.once("line", move((event: Shared<Delivery>): void => {
-            if (event.value.lines.count !== 0) {
+        this.input.value.reader.value.checkOpen(true);
+        const slot = new Shared<Answer>({ callback: move(callback) });
+        this.input.value.reader.value.request(move((line: string | null): void => {
+            if (line !== null) {
                 const current = copy(slot);
                 invokeLater(move((text: string): void => {
                     current.value.callback(text);
-                }), event.value.lines[0]);
+                }), line);
             }
         }));
         this.query(query);
@@ -55,6 +49,8 @@ export class InterfaceHandle implements Copyable {
     }
 
     query(query: string): void {
+        this.input.value.reader.value.answer();
+        if (this.isClosed()) return;
         const editor = this.input.value.reader.value.editor;
         const prior = editor.getPrompt();
         editor.setPrompt(query);
@@ -79,15 +75,14 @@ export class InterfaceHandle implements Copyable {
     }
 
     lines(): AsyncSequence<string> {
-        this.input.value.reader.value.checkOpen();
+        this.input.value.reader.value.checkOpen(true);
         if (this.input.value.reader.value.iterating.load()) {
             throw new Error("ERR_INVALID_STATE: A lines sequence is already active");
         }
         this.input.value.reader.value.iterating.store(true);
         const guard = new LineGuard(copy(this));
-        const events = on(this.input.value.reader.value.events, "line");
         this.resume();
-        return lineSequence(move(guard), move(events));
+        return lineSequence(move(guard));
     }
 
     pause(): void { this.input.value.pause(); }
@@ -106,41 +101,46 @@ export class InterfaceHandle implements Copyable {
     }
 
     write(data: string): void {
-        this.input.value.reader.value.checkOpen();
+        this.input.value.reader.value.checkOpen(false);
         const lines = this.input.value.reader.value.editor.write(data);
         this.input.value.reader.value.deliver(move(lines));
-        if (this.input.value.reader.value.events.listenerCount("line") === 0) this.pause();
+        if (!this.input.value.reader.value.wantsInput()) this.pause();
         else this.resume();
     }
 }
 
 async function question(handle: owned<InterfaceHandle>, query: owned<string>): Task<string> {
-    handle.input.value.reader.value.checkOpen();
+    handle.input.value.reader.value.checkOpen(true);
+    const reader = copy(handle.input.value.reader);
+    const result = new Shared<Reply>({ line: new Mutex<string | null>(null), signal: new Wake() });
+    const slot = copy(result);
+    const id = reader.value.request(move((line: string | null): void => {
+        {
+            using guard = slot.value.line.lock();
+            guard.value = copy(line);
+        }
+        slot.value.signal.wake();
+    }));
     try {
-        const answer = once(handle.input.value.reader.value.events, "line");
         handle.query(query);
-        const event = await move(answer);
-        const error = event.value.error;
-        if (error !== null) throw new Error(error);
-        if (event.value.lines.count === 0) throw new Error(CLOSE_MESSAGE);
-        return event.value.lines[0];
+        await result.value.signal.wait();
+        using guard = result.value.line.lock();
+        const line = guard.value;
+        if (line !== null) return copy(line);
+        using queue = reader.value.queue.lock();
+        throw new Error(queue.value.error ?? CLOSE_MESSAGE);
     } finally {
-        if (handle.input.value.reader.value.events.listenerCount("line") === 0) handle.pause();
+        reader.value.cancel(id);
+        if (!reader.value.wantsInput()) handle.pause();
     }
 }
 
-async function* lineSequence(
-    guard: owned<LineGuard>,
-    events: owned<AsyncSequence<Shared<Delivery>>>
-): AsyncSequence<string> {
-    for await (const event of move(events)) {
-        const error = event.value.error;
-        if (error !== null) throw new Error(error);
-        const count = event.value.lines.count;
-        if (count === 0) return;
-        guard.handle.input.value.reader.value.taken(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            yield event.value.lines[i];
-        }
+async function* lineSequence(guard: owned<LineGuard>): AsyncSequence<string> {
+    const reader = copy(guard.handle.input.value.reader);
+    while (true) {
+        const line = reader.value.take();
+        if (line !== null) yield line;
+        else if (reader.value.ended.value.load()) return;
+        else await reader.value.available.wait();
     }
 }

@@ -2,13 +2,30 @@ import type { WritableSink } from "../stream/contracts";
 import { isPrematureClose, destroyedMessage } from "../stream/state";
 import { observeTask, reportUncaught } from "./platform";
 
-export class Delivery {
-    readonly lines: string[];
-    readonly error: string | null;
+export type Question = { id: uint64, answer: (line: string | null) => void };
 
-    constructor(lines: owned<string[]>, error: string | null) {
-        this.lines = move(lines);
-        this.error = copy(error);
+export class Lines {
+    items: string[];
+    first: uint32;
+    requests: Question[];
+    next: uint64;
+    error: string | null;
+
+    constructor() {
+        this.items = [];
+        this.first = 0;
+        this.requests = [];
+        this.next = 0;
+        this.error = null;
+    }
+
+    count(): uint32 { return this.items.count - this.first; }
+
+    take(this: mut<Lines>): string | null {
+        if (this.count() === 0) return null;
+        const line = replace(this.items[this.first], "");
+        this.first += 1;
+        return move(line);
     }
 }
 
