@@ -78,7 +78,6 @@ The [shared network layer](https://github.com/tsoniclang/globals-mojo/blob/main/
 owns addresses, sockets, TLS and HTTP/1. Take its implementation files
 by commit from globals-mojo. Only this provider needs raw DNS and HTTP/2.
 
-
 - Tsonic owns exports, classes, validation, ordinary algorithms and the
   contracts for resources and asynchronous operations.
 - Native files supply platform calls and loops over system operations.
@@ -88,7 +87,7 @@ by commit from globals-mojo. Only this provider needs raw DNS and HTTP/2.
 - The [target's library design](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md)
   governs native declarations and package discovery. The build links the
   source directory once under `tsonic_native/<package>`. The root and each
-folder of native modules have `__init__.mojo`. Imports within the package are relative.
+  folder of native modules have `__init__.mojo`. Imports within the package are relative.
   One compile-time assertion in the root package requires Linux x86-64.
   The stat layout, system record offsets and constants use that ABI.
   Each external declaration has its implementation in the matching module
@@ -129,7 +128,7 @@ independent of a port to macOS.
 | `text/cstring.mojo` | Length and conversion of borrowed C strings |
 | `text/clock.mojo` | glibc calendar layout, `gmtime_r` and the real-time clock |
 | `system/errno.mojo` | `std.ffi` thread error, glibc `strerrorname_np`, `strerror` and system error text |
-| `system/write.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/HLD.md#linux-only) for protected writes and ICU loading |
+| `system/write.mojo` and `intl/icu.mojo` | [Shared Linux bindings](https://github.com/tsoniclang/globals-mojo/blob/main/docs/design.md#5-native-files) for protected writes and ICU loading |
 
 ## 4. Directories
 
