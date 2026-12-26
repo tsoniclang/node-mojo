@@ -1,4 +1,4 @@
-from std.memory import ArcPointer
+from tsonic_runtime.shared import Shared, Weak, weakof, upgradeweak
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Handler, Loop, now
 from .socket import NativeSocket, socketClose
@@ -75,10 +75,13 @@ struct _Idle(Movable):
 
 @fieldwise_init
 struct _Expiry(Handler, not Deinitable):
-    var state: ArcPointer[_Idle]
+    var pool: Weak[_Idle, False]
 
     def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
-        ref state = self.state[]
+        var owner = upgradeweak(self.pool)
+        if not owner:
+            return None
+        ref state = owner.value().block[].value
         var time = now()
         state.expire(loop, time)
         if state.entries:
@@ -87,21 +90,26 @@ struct _Expiry(Handler, not Deinitable):
         return None
 
     def end(deinit self, mut loop: Loop) raises Failure:
-        self.state[].clear(loop)
+        var owner = upgradeweak(self.pool)
+        if owner:
+            owner.value().block[].value.clear(loop)
 
 
 struct NativePool(ImplicitlyCopyable, Identifiable):
-    var state: ArcPointer[_Idle]
+    var state: Shared[_Idle, False]
 
     def __init__(out self, per_key: UInt32, total: UInt32, lifetime: UInt64, newest: Bool, evict: Bool):
-        self.state = ArcPointer(_Idle(_Limits(Int(per_key), Int(total), lifetime, newest, evict)))
+        self.state = Shared[_Idle, False](_Idle(_Limits(Int(per_key), Int(total), lifetime, newest, evict)))
+
+    def __init__(out self, *, copy: Self):
+        self.state = copy.state.copy()
 
     def __is__(self, other: Self) -> Bool:
-        return self.state is other.state
+        return self.state.block == other.state.block
 
 
 def takeIdle(mut loop: Loop, pool: NativePool, key: String) -> Optional[NativeIdle]:
-    ref state = pool.state[]
+    ref state = pool.state.block[].value
     state.expire(loop, now())
     for index in range(len(state.entries)):
         var i = len(state.entries) - 1 - index if state.limits.newest else index
@@ -112,7 +120,7 @@ def takeIdle(mut loop: Loop, pool: NativePool, key: String) -> Optional[NativeId
 
 
 def saveIdle(mut loop: Loop, pool: NativePool, key: String, socket: NativeSocket, var session: Optional[NativeSession]):
-    ref state = pool.state[]
+    ref state = pool.state.block[].value
     var time = now()
     state.expire(loop, time)
     if not state.admit(loop, key):
@@ -122,15 +130,15 @@ def saveIdle(mut loop: Loop, pool: NativePool, key: String, socket: NativeSocket
     state.entries.append(_Entry(key, NativeIdle(socket, session^), time + delay))
     if delay and not state.armed:
         state.armed = True
-        _ = loop.call(delay, _Expiry(pool.state))
+        _ = loop.call(delay, _Expiry(weakof(pool.state)))
 
 
 def clearIdle(mut loop: Loop, pool: NativePool):
-    pool.state[].clear(loop)
+    pool.state.block[].value.clear(loop)
 
 
 def makeRoom(mut loop: Loop, pool: NativePool, active: UInt32):
-    ref state = pool.state[]
+    ref state = pool.state.block[].value
     while state.entries and len(state.entries) + Int(active) > state.limits.total:
         state.remove(loop, 0)
 
