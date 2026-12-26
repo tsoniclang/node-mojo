@@ -190,7 +190,8 @@ def node_crypto_checks() raises:
     if len(node_crypto_functions.digest(library.crypto(), "SHA256", Span(bytes))) != 32:
         raise Error("Digest width")
     var derived = List[UInt8](length=16, fill=0)
-    var kdf = node_crypto_derivation.Derivation(node_crypto_algorithms.digest_type(library.crypto(), "sha256"))
+    var calls = ArcPointer(node_system_openssl.DigestCalls())
+    var kdf = node_crypto_derivation.Derivation(node_crypto_algorithms.digest_type(library.crypto(), calls[].names, "sha256"))
     var salt: List[UInt8] = [4, 5, 6]
     kdf.pbkdf(library.crypto(), Span(bytes), Span(salt), 2, derived)
     _ = node_crypto_kdf.Settings.pbkdf(2, 16, "sha256")
@@ -200,10 +201,10 @@ def node_crypto_checks() raises:
     var key = node_crypto_keys.secret_key(Span(bytes))
     if not (node_crypto_handles.NativeCryptoKey(key.key) is key):
         raise Error("Key identity")
-    var hash = node_crypto_state.HashHandle(ArcPointer(node_crypto_hash.Hash("sha256")))
+    var hash = node_crypto_state.HashHandle(ArcPointer(node_crypto_hash.Hash(calls, "sha256")))
     if not (node_crypto_state.HashHandle(hash.state) is hash):
         raise Error("Hash identity")
-    _ = node_crypto_signing.Signing("sha256")
+    _ = node_crypto_signing.Signing(calls, "sha256")
     var data = node_crypto_native.randomList(32)
     _ = node_crypto_transform.Transform("aes-256-cbc", Span(data), Span(derived), True)
 

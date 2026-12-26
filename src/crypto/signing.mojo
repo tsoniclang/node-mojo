@@ -1,3 +1,5 @@
+from std.memory import ArcPointer
+from ..system.openssl import DigestCalls
 from ..system.openssl import clear_errors
 from .algorithms import digest_type
 from .functions import sign_value, verify_value
@@ -11,8 +13,8 @@ from .pkey import address
 struct Signing(Movable):
     var digest: DigestState
 
-    def __init__(out self, algorithm: String) raises:
-        var state = DigestState()
+    def __init__(out self, var calls: ArcPointer[DigestCalls], algorithm: String) raises:
+        var state = DigestState(calls^)
         state.start(algorithm)
         self.digest = state^
 
@@ -28,7 +30,7 @@ struct Signing(Movable):
     def _sign(mut self, key: NativeCryptoKey) raises -> List[UInt8]:
         var ctx = self.digest.active()
         try:
-            ref lib = self.digest.owner.crypto()
+            ref lib = self.digest.calls[].library
             var size = lib.get_function[Int32]("EVP_PKEY_get_size")
             var write = lib.get_function[Int32]("EVP_SignFinal")
             var limit = size(address(key))
@@ -51,7 +53,7 @@ struct Signing(Movable):
     def _verify(mut self, key: NativeCryptoKey, signature: Span[UInt8, _]) raises -> Bool:
         var ctx = self.digest.active()
         try:
-            ref lib = self.digest.owner.crypto()
+            ref lib = self.digest.calls[].library
             var check = lib.get_function[Int32]("EVP_VerifyFinal")
             clear_errors(lib)
             var status = check(ctx, signature.unsafe_ptr(), UInt32(len(signature)), address(key))
@@ -66,23 +68,23 @@ def initialize(mut state: DigestState, algorithm: Optional[String], key: NativeC
     ref kind = key.key[].info.kind
     if kind == "secret" or (signing and kind != "private"):
         raise wrong_key()
-    ref lib = state.owner.crypto()
-    var md = digest_type(lib, algorithm.value()) if algorithm else 0
+    ref lib = state.calls[].library
+    var md = digest_type(lib, state.calls[].names, algorithm.value()) if algorithm else 0
     var name = String("EVP_DigestSignInit" if signing else "EVP_DigestVerifyInit")
     var begin = lib.get_function[Int32](name)
     clear_errors(lib)
     require_success(lib, begin(state.context, Int(0), md, Int(0), address(key)), "Signature setup")
 
 
-def sign(algorithm: Optional[String], data: Span[UInt8, _], key: NativeCryptoKey) raises -> List[UInt8]:
-    var state = DigestState()
+def sign(var calls: ArcPointer[DigestCalls], algorithm: Optional[String], data: Span[UInt8, _], key: NativeCryptoKey) raises -> List[UInt8]:
+    var state = DigestState(calls^)
     initialize(state, algorithm, key, True)
-    return sign_value(state.owner.crypto(), state.context, data)
+    return sign_value(state.calls[].library, state.context, data)
 
 
 def verify(
-    algorithm: Optional[String], data: Span[UInt8, _], key: NativeCryptoKey, signature: Span[UInt8, _]
+    var calls: ArcPointer[DigestCalls], algorithm: Optional[String], data: Span[UInt8, _], key: NativeCryptoKey, signature: Span[UInt8, _]
 ) raises -> Bool:
-    var state = DigestState()
+    var state = DigestState(calls^)
     initialize(state, algorithm, key, False)
-    return verify_value(state.owner.crypto(), state.context, signature, data)
+    return verify_value(state.calls[].library, state.context, signature, data)

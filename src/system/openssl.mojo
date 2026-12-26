@@ -5,6 +5,15 @@ from std.sys import size_of
 comptime OPENSSL_INIT_NO_ATEXIT = UInt64(0x00080000)
 
 
+def load_crypto() raises -> OwnedDLHandle:
+    var library = OwnedDLHandle("libcrypto.so.3", RTLD.NOW | RTLD.NODELETE)
+    # Workers may still be running when the program returns.
+    var initialize = library.get_function[Int32]("OPENSSL_init_crypto")
+    if initialize(OPENSSL_INIT_NO_ATEXIT, Int(0)) != 1:
+        raise Error("libcrypto.so.3: OPENSSL_init_crypto failed")
+    return library^
+
+
 struct OpenSSL(Defaultable, Movable):
     var _crypto: Optional[OwnedDLHandle]
     var _tls: Optional[OwnedDLHandle]
@@ -15,12 +24,7 @@ struct OpenSSL(Defaultable, Movable):
 
     def crypto(mut self) raises -> ref[origin_of(self._crypto.value())] OwnedDLHandle:
         if not self._crypto:
-            var library = OwnedDLHandle("libcrypto.so.3", RTLD.NOW | RTLD.NODELETE)
-            # Workers may still be running when the program returns.
-            var initialize = library.get_function[Int32]("OPENSSL_init_crypto")
-            if initialize(OPENSSL_INIT_NO_ATEXIT, Int(0)) != 1:
-                raise Error("libcrypto.so.3: OPENSSL_init_crypto failed")
-            self._crypto = library^
+            self._crypto = load_crypto()
         return self._crypto.value()
 
     def tls(mut self) raises -> ref[origin_of(self._tls.value())] OwnedDLHandle:
@@ -52,3 +56,71 @@ def symbol[F: TrivialRegisterPassable](library: OwnedDLHandle, name: String) rai
         raise Error("Missing OpenSSL 3 symbol " + name)
     var value = address.value()
     return Pointer(to=value).unsafe_bitcast[F]()[]
+
+
+comptime _Input = Pointer[UInt8, ImmUnsafeAnyOrigin]
+comptime _Output = Pointer[UInt8, MutUnsafeAnyOrigin]
+
+
+# Resolve these two for an independent worker too, without preparing the stream operations.
+struct DigestNames(Movable):
+    var clear: def() thin abi(.c)
+    var lookup: def(_Input) thin abi(.c) -> Int
+
+    def __init__(out self, lib: OwnedDLHandle) raises:
+        self.clear = symbol[def() thin abi(.c)](lib, "ERR_clear_error")
+        self.lookup = symbol[def(_Input) thin abi(.c) -> Int](lib, "EVP_get_digestbyname")
+
+    def find(self, label: ImmSpan[UInt8, _]) -> Int:
+        return self.lookup(label.unsafe_ptr().unsafe_origin_cast[ImmUnsafeAnyOrigin]())
+
+
+# OSSL_PARAM in openssl/core.h for the Linux x86-64 ABI.
+@fieldwise_init
+struct Parameter(TrivialRegisterPassable):
+    var key: Int
+    var kind: UInt32
+    var data: Int
+    var size: UInt
+    var returned: UInt
+
+
+comptime _Parameters = Pointer[Parameter, MutUnsafeAnyOrigin]
+comptime _HashLength = Pointer[UInt32, MutUnsafeAnyOrigin]
+comptime _MacLength = Pointer[UInt, MutUnsafeAnyOrigin]
+
+
+struct DigestCalls(Movable):
+    var library: OwnedDLHandle
+    var names: DigestNames
+    var allocate: def() thin abi(.c) -> Int
+    var release: def(Int) thin abi(.c)
+    var duplicate: def(Int, Int) thin abi(.c) -> Int32
+    var start: def(Int, Int, Int) thin abi(.c) -> Int32
+    var update: def(Int, _Input, Int) thin abi(.c) -> Int32
+    var finish: def(Int, _Output, _HashLength) thin abi(.c) -> Int32
+    var mac_fetch: def(Int, _Input, Int) thin abi(.c) -> Int
+    var mac_free: def(Int) thin abi(.c)
+    var mac_create: def(Int) thin abi(.c) -> Int
+    var mac_release: def(Int) thin abi(.c)
+    var mac_init: def(Int, _Input, Int, _Parameters) thin abi(.c) -> Int32
+    var mac_update: def(Int, _Input, Int) thin abi(.c) -> Int32
+    var mac_final: def(Int, _Output, _MacLength, Int) thin abi(.c) -> Int32
+
+    def __init__(out self) raises:
+        var lib = load_crypto()
+        self.names = DigestNames(lib)
+        self.allocate = symbol[def() thin abi(.c) -> Int](lib, "EVP_MD_CTX_new")
+        self.release = symbol[def(Int) thin abi(.c)](lib, "EVP_MD_CTX_free")
+        self.duplicate = symbol[def(Int, Int) thin abi(.c) -> Int32](lib, "EVP_MD_CTX_copy_ex")
+        self.start = symbol[def(Int, Int, Int) thin abi(.c) -> Int32](lib, "EVP_DigestInit_ex")
+        self.update = symbol[def(Int, _Input, Int) thin abi(.c) -> Int32](lib, "EVP_DigestUpdate")
+        self.finish = symbol[def(Int, _Output, _HashLength) thin abi(.c) -> Int32](lib, "EVP_DigestFinal_ex")
+        self.mac_fetch = symbol[def(Int, _Input, Int) thin abi(.c) -> Int](lib, "EVP_MAC_fetch")
+        self.mac_free = symbol[def(Int) thin abi(.c)](lib, "EVP_MAC_free")
+        self.mac_create = symbol[def(Int) thin abi(.c) -> Int](lib, "EVP_MAC_CTX_new")
+        self.mac_release = symbol[def(Int) thin abi(.c)](lib, "EVP_MAC_CTX_free")
+        self.mac_init = symbol[def(Int, _Input, Int, _Parameters) thin abi(.c) -> Int32](lib, "EVP_MAC_init")
+        self.mac_update = symbol[def(Int, _Input, Int) thin abi(.c) -> Int32](lib, "EVP_MAC_update")
+        self.mac_final = symbol[def(Int, _Output, _MacLength, Int) thin abi(.c) -> Int32](lib, "EVP_MAC_final")
+        self.library = lib^

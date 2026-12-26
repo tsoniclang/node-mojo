@@ -61,7 +61,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "dbfd38e2fe024d9c6d7a46eec84243049cd80909",
+    "commit": "8b510309e4b37d447da5e6b2f9b31893a046b828",
     "files": [
       "src/crypto/derivation.mojo",
       "src/crypto/functions.mojo",

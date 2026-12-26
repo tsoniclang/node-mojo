@@ -9,7 +9,7 @@ from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
 from ..buffer import encodeText
 from ..string_decoder import NativeDecoder
-from ..system.openssl import OpenSSL
+from ..system.openssl import OpenSSL, DigestCalls
 from .algorithms import names
 from .kdf import Scrypt, Settings
 from .state import HashHandle, HmacHandle, CipherHandle, DecipherHandle, SignHandle, VerifyHandle, KeyObjectHandle
@@ -20,6 +20,22 @@ from .keys import Generation, load_key, public_key, secret_key, wrong_key
 from .derivation import agreement
 
 
+struct CryptoState(Defaultable, Movable):
+    var calls: Optional[ArcPointer[DigestCalls]]
+    var random: List[UInt8]
+    var next: Int
+
+    def __init__(out self):
+        self.calls = None
+        self.random = List[UInt8]()
+        self.next = 0
+
+    def digests(mut self) raises -> ArcPointer[DigestCalls]:
+        if not self.calls:
+            self.calls = ArcPointer(DigestCalls())
+        return self.calls.value()
+
+
 def decode(text: String, encoding: String) raises -> List[UInt8]:
     if encoding == "hex" and len(text.as_bytes()) % 2:
         raise Error("ERR_INVALID_ARG_VALUE: Odd number of hexadecimal digits")
@@ -27,12 +43,14 @@ def decode(text: String, encoding: String) raises -> List[UInt8]:
 
 
 def encode(data: Span[UInt8, _], encoding: String) -> String:
+    if encoding == "hex":
+        return hexadecimal(data)
     var decoder = NativeDecoder(encoding)
     return decoder.read(data, True)
 
 
-def createHashNative(algorithm: String) raises -> HashHandle:
-    return HashHandle(ArcPointer(Hash(algorithm)))
+def createHashNative(mut state: CryptoState, algorithm: String) raises -> HashHandle:
+    return HashHandle(ArcPointer(Hash(state.digests(), algorithm)))
 
 
 def hashUpdateNative(handle: HashHandle, data: Span[UInt8, _]) raises:
@@ -57,8 +75,8 @@ def hashCopyNative(handle: HashHandle) raises -> HashHandle:
     return HashHandle(ArcPointer(handle.state[].duplicate()))
 
 
-def createHmacNative(algorithm: String, key: Span[UInt8, _]) raises -> HmacHandle:
-    return HmacHandle(ArcPointer(Hmac(algorithm, key)))
+def createHmacNative(mut state: CryptoState, algorithm: String, key: Span[UInt8, _]) raises -> HmacHandle:
+    return HmacHandle(ArcPointer(Hmac(state.digests(), algorithm, key)))
 
 
 def hmacUpdateNative(handle: HmacHandle, data: Span[UInt8, _]) raises:
@@ -185,19 +203,26 @@ def randomList(count: UInt32) raises -> List[UInt8]:
     return result^
 
 
-def uuidText() raises -> String:
-    var bytes = Array[UInt8, 16](fill=0)
-    fill_random(Span(bytes))
+def uuidText(mut state: CryptoState) raises -> String:
+    if state.next == len(state.random):
+        state.random = randomList(128 * 16)
+        state.next = 0
+    var begin = state.next
+    state.next += 16
+    var bytes = Span(state.random)[begin:state.next]
     bytes[6] = (bytes[6] & 0x0F) | 0x40
     bytes[8] = (bytes[8] & 0x3F) | 0x80
-    var hex = hexadecimal(Span(bytes))
-    var all = hex.as_bytes()
-    var result = List[UInt8](capacity=36)
-    for index in range(32):
-        if index == 8 or index == 12 or index == 16 or index == 20:
-            result.append(UInt8(ord("-")))
-        result.append(all[index])
-    return String(from_utf8_lossy=result)
+    var digits = "0123456789abcdef".as_bytes()
+    var result = String(unsafe_uninit_length=36)
+    var to = result.unsafe_ptr_mut()
+    comptime for i in range(16):
+        comptime gaps = Int(i >= 4) + Int(i >= 6) + Int(i >= 8) + Int(i >= 10)
+        comptime at = i * 2 + gaps
+        comptime if i == 4 or i == 6 or i == 8 or i == 10:
+            to.unsafe_offset(at - 1)[] = UInt8(ord("-"))
+        to.unsafe_offset(at)[] = digits[Int(bytes[i] >> 4)]
+        to.unsafe_offset(at + 1)[] = digits[Int(bytes[i] & 15)]
+    return result^
 
 
 def bounded(minimum: UInt32, maximum: UInt32) raises -> UInt32:
@@ -309,8 +334,8 @@ def hkdfNative(mut loop: Loop, digest: String, var key: List[UInt8], var salt: L
     return loop.work(_Derive(settings^, key^, salt^, info^))
 
 
-def createSignNative(algorithm: String) raises -> SignHandle:
-    return SignHandle(ArcPointer(Signing(algorithm)))
+def createSignNative(mut state: CryptoState, algorithm: String) raises -> SignHandle:
+    return SignHandle(ArcPointer(Signing(state.digests(), algorithm)))
 
 
 def signUpdateDataNative(handle: SignHandle, data: Span[UInt8, _]) raises:
@@ -331,8 +356,8 @@ def signTextWithKey(handle: SignHandle, pem: Span[UInt8, _], encoding: String) r
     return encode(Span(signature), encoding)
 
 
-def createVerifyNative(algorithm: String) raises -> VerifyHandle:
-    return VerifyHandle(ArcPointer(Signing(algorithm)))
+def createVerifyNative(mut state: CryptoState, algorithm: String) raises -> VerifyHandle:
+    return VerifyHandle(ArcPointer(Signing(state.digests(), algorithm)))
 
 
 def verifyUpdateDataNative(handle: VerifyHandle, data: Span[UInt8, _]) raises:
@@ -395,14 +420,14 @@ def keyObjectSymmetricKeySizeNative(handle: KeyObjectHandle) -> Optional[UInt32]
     return None
 
 
-def signDataKeyNative(var algorithm: Optional[String], data: Span[UInt8, _], key: KeyObjectHandle) raises -> List[UInt8]:
-    return sign(algorithm, data, key.value)
+def signDataKeyNative(mut state: CryptoState, var algorithm: Optional[String], data: Span[UInt8, _], key: KeyObjectHandle) raises -> List[UInt8]:
+    return sign(state.digests(), algorithm, data, key.value)
 
 
 def verifyDataKeyNative(
-    var algorithm: Optional[String], data: Span[UInt8, _], key: KeyObjectHandle, signature: Span[UInt8, _]
+    mut state: CryptoState, var algorithm: Optional[String], data: Span[UInt8, _], key: KeyObjectHandle, signature: Span[UInt8, _]
 ) raises -> Bool:
-    return verify(algorithm, data, key.value, signature)
+    return verify(state.digests(), algorithm, data, key.value, signature)
 
 
 @fieldwise_init

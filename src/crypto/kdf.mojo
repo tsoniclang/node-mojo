@@ -1,5 +1,5 @@
 from std.ffi import OwnedDLHandle
-from ..system.openssl import OpenSSL, clear_errors
+from ..system.openssl import OpenSSL, DigestNames, clear_errors
 from .algorithms import digest_type
 from .derivation import Derivation
 
@@ -65,7 +65,7 @@ struct Settings(Movable):
         self, lib: OwnedDLHandle, data: Span[UInt8, _], salt: Span[UInt8, _],
         info: Span[UInt8, _], mut result: List[UInt8]
     ) raises:
-        var md = digest_type(lib, self.digest)
+        var md = digest_type(lib, DigestNames(lib), self.digest)
         var flags = lib.get_function[UInt64]("EVP_MD_get_flags")
         if flags(md) & 2:
             raise Error("ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED: Variable length digest")

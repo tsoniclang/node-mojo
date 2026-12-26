@@ -1,14 +1,13 @@
 from std.ffi import OwnedDLHandle
-from ..system.openssl import OpenSSL, clear_errors, take_error
+from ..system.openssl import OpenSSL, DigestNames, clear_errors, take_error
 from ..system.errors import terminated
 from ..text.cstring import copied
 
 
-def digest_type(lib: OwnedDLHandle, name: String) raises -> Int:
+def digest_type(lib: OwnedDLHandle, names: DigestNames, name: String) raises -> Int:
     var label = terminated(name)
-    var lookup = lib.get_function[Int]("EVP_get_digestbyname")
-    clear_errors(lib)
-    var md = lookup(label.unsafe_ptr())
+    names.clear()
+    var md = names.find(Span(label))
     if not md:
         _ = take_error(lib)
         raise Error("ERR_CRYPTO_INVALID_DIGEST: " + name)
