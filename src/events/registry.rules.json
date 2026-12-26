@@ -17,5 +17,9 @@
     "waitSignal": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "dispatchSignal": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "reportStream": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
-    "detach": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}]}
+    "detach": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "privateKey": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "privateListener": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}]},
+    "dispatchPrivate": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "endPrivate": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}]}
 }

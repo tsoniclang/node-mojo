@@ -174,6 +174,11 @@
         "util/options",
         "util/platform",
         "util/terminal",
+        "worker_threads/native",
+        "worker_threads/options",
+        "worker_threads/platform",
+        "worker_threads/ports",
+        "worker_threads/worker",
         "zlib/native",
         "zlib/options",
         "zlib/stream"

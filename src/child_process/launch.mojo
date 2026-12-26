@@ -76,6 +76,7 @@ struct Plan(Movable):
     var directory: List[UInt8]
     var modes: Array[String, 3]
     var detached: Bool
+    var channel: Int32
 
     def __init__(out self, file: String, args: Span[String, _], cwd: Optional[Pointer[String, ImmUnsafeAnyOrigin]]) raises:
         if not file:
@@ -89,10 +90,15 @@ struct Plan(Movable):
         self.directory = terminated(cwd.value()[]) if cwd else List[UInt8]()
         self.modes = ["pipe", "pipe", "pipe"]
         self.detached = False
+        self.channel = -1
 
     def actions(
         self, mut setup: _Actions, mut parent: Pipes, mut child: Pipes
     ) raises:
+        if self.channel >= 0:
+            _checked(external_call["posix_spawn_file_actions_adddup2", Int32](
+                setup.unsafe_ptr(), self.channel, self.channel
+            ))
         if self.directory:
             _checked(external_call["posix_spawn_file_actions_addchdir_np", Int32](
                 setup.unsafe_ptr(), self.directory.unsafe_ptr()

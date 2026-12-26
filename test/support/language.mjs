@@ -9,6 +9,7 @@ const env = { ...process.env, TSONIC_PROVIDER: root,
     TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };
 const filters = process.argv.slice(2);
 const tasks = [["contract/scope", ...filters], ["support/run", ...filters]];
+if (!filters.length) tasks.unshift(["contract/structure", root]);
 if (!filters.length) tasks.push(["support/run", "--platform"], ["network/pressure"]);
 for (const [script, ...args] of tasks) {
     const owner = script === "network/pressure" ? root : source;

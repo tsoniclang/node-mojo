@@ -1,6 +1,7 @@
 from std.ffi import external_call
 from .errors import errno, failure, terminated
 from ..text.cstring import copied
+from .worker import Identity
 
 
 def workingFolder() raises -> String:
@@ -26,3 +27,23 @@ def environment_address() raises -> Int:
     if not symbol:
         raise failure("environ", Int32(5))
     return Pointer[Int, ImmUnsafeAnyOrigin](unsafe_from_address=symbol)[]
+
+
+struct WorkerState(Defaultable, Movable):
+    var identity: Optional[Identity]
+
+    def __init__(out self):
+        self.identity = None
+
+
+def workerIdentity(mut state: WorkerState) raises -> Int32:
+    if not state.identity:
+        state.identity = Identity()
+    return state.identity.value().pid
+
+
+def takeWorkerChannel(mut state: WorkerState) raises -> Int32:
+    _ = workerIdentity(state)
+    var fd = state.identity.value().fd
+    state.identity.value().fd = -1
+    return fd

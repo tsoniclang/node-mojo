@@ -27,3 +27,8 @@ declare function detach(ticket: Ticket): void;
 export function removal(ticket: owned<Ticket>): () => void {
     return move((): void => { detach(ticket); });
 }
+
+export declare function privateKey(): int64;
+export declare function privateListener(key: int64, listener: owned<(code: int32) => void>): Ticket;
+export declare function dispatchPrivate(key: int64, code: int32): void;
+export declare function endPrivate(key: int64): void;

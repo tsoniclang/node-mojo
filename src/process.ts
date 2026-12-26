@@ -5,7 +5,7 @@ import { endProgram, endingListener, failureListener, warningListener, removal }
 import { queueWarning } from "./events/warning";
 export { ReadStream, WriteStream } from "./process/streams";
 import { signals } from "./os/constants";
-import { variable, workingFolder } from "./system/context";
+import { variable, workingFolder, workerIdentity } from "./system/context";
 import {
     CpuUsage, MemoryUsage, ResourceUsage, WarningOptions, validateEnvironmentName, validateEnvironmentValue
 } from "./process/values";
@@ -84,7 +84,7 @@ export class ProcessEnv {
 export function environment(): ProcessEnv { return new ProcessEnv(new ProcessEnvHandle()); }
 
 export function exit(code: int32): never {
-    if (!onFirstThread()) {
+    if (!onFirstThread() || workerIdentity() !== 0) {
         throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the first thread of the program can end it");
     }
     endProgram(code);
@@ -166,7 +166,7 @@ export function emitWarning(warning: Error, options: WarningOptions): void {
 }
 
 export function abort(): never {
-    if (!onFirstThread()) {
+    if (!onFirstThread() || workerIdentity() !== 0) {
         throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the first thread of the program can abort it");
     }
     abortProgram();
@@ -178,28 +178,36 @@ export function getgid(): uint32 { return groupNumber(false); }
 export function getegid(): uint32 { return groupNumber(true); }
 export function getgroups(): uint32[] { return groupNumbers(); }
 
-export function setuid(id: uint32): void { setNumber(true, false, id); }
-export function setuid(user: string): void { setuid(accountNumber(user, true)); }
-export function seteuid(id: uint32): void { setNumber(true, true, id); }
-export function seteuid(user: string): void { seteuid(accountNumber(user, true)); }
-export function setgid(id: uint32): void { setNumber(false, false, id); }
-export function setgid(group: string): void { setgid(accountNumber(group, false)); }
-export function setegid(id: uint32): void { setNumber(false, true, id); }
-export function setegid(group: string): void { setegid(accountNumber(group, false)); }
+function credentialChange(): void {
+    if (!onFirstThread() || workerIdentity() !== 0) {
+        throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the main program may change credentials");
+    }
+}
 
-export function setgroups(groups: uint32[]): void { setSupplementary(groups); }
+export function setuid(id: uint32): void { credentialChange(); setNumber(true, false, id); }
+export function setuid(user: string): void { credentialChange(); setuid(accountNumber(user, true)); }
+export function seteuid(id: uint32): void { credentialChange(); setNumber(true, true, id); }
+export function seteuid(user: string): void { credentialChange(); seteuid(accountNumber(user, true)); }
+export function setgid(id: uint32): void { credentialChange(); setNumber(false, false, id); }
+export function setgid(group: string): void { credentialChange(); setgid(accountNumber(group, false)); }
+export function setegid(id: uint32): void { credentialChange(); setNumber(false, true, id); }
+export function setegid(group: string): void { credentialChange(); setegid(accountNumber(group, false)); }
+
+export function setgroups(groups: uint32[]): void { credentialChange(); setSupplementary(groups); }
 
 export function setgroups(groups: string[]): void {
+    credentialChange();
     let ids: uint32[] = [];
     ids.reserve(groups.count);
     for (const name of groups) ids.add(accountNumber(name, false));
     setSupplementary(ids);
 }
 
-export function initgroups(user: string, extraGroup: uint32): void { initializeGroups(user, extraGroup); }
-export function initgroups(user: string, extraGroup: string): void { initializeGroups(user, accountNumber(extraGroup, false)); }
-export function initgroups(user: uint32, extraGroup: uint32): void { initializeGroups(accountName(user), extraGroup); }
+export function initgroups(user: string, extraGroup: uint32): void { credentialChange(); initializeGroups(user, extraGroup); }
+export function initgroups(user: string, extraGroup: string): void { credentialChange(); initializeGroups(user, accountNumber(extraGroup, false)); }
+export function initgroups(user: uint32, extraGroup: uint32): void { credentialChange(); initializeGroups(accountName(user), extraGroup); }
 export function initgroups(user: uint32, extraGroup: string): void {
+    credentialChange();
     initializeGroups(accountName(user), accountNumber(extraGroup, false));
 }
 

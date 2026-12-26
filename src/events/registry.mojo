@@ -92,6 +92,7 @@ struct Registry(Movable):
     var terminal: Terminal
     var turn: Optional[Timer]
     var signals: SignalSet
+    var private_key: Int
 
     def __init__(out self):
         self.slots = {}
@@ -99,6 +100,7 @@ struct Registry(Movable):
         self.terminal = Terminal()
         self.turn = None
         self.signals = SignalSet()
+        self.private_key = -32
 
 
 def deliver(
@@ -379,3 +381,37 @@ def endProgram(mut loop: Loop, mut source: Source, code: Int32) -> Never:
     if source.state:
         source.state.value()[].terminal.restore()
     exitnow(loop, code)
+
+
+def privateKey(mut loop: Loop, mut source: Source) -> Int64:
+    var state = source.get(loop)
+    state[].private_key -= 1
+    return Int64(state[].private_key)
+
+
+def privateListener[F: Status, //](mut loop: Loop, mut source: Source, key: Int64, var listener: F) -> Ticket:
+    return _listen(loop, source, Int(key), listener^, status[F])
+
+
+def dispatchPrivate(mut loop: Loop, mut source: Source, key: Int64, code: Int32) raises Failure:
+    var state = source.get(loop)
+    try:
+        _ = deliver(state, loop, Int(key), Message.status(code))
+    except error:
+        unhandled(loop, error^, task=False)
+
+
+def endPrivate(mut loop: Loop, mut source: Source, key: Int64) raises Failure:
+    var state = source.get(loop)
+    var snapshot = List[ArcPointer[Slot]]()
+    for slot in state[].slots:
+        if slot[].channel == Int(key):
+            snapshot.append(slot)
+    var problem: Optional[Failure] = None
+    for slot in snapshot:
+        try:
+            detach(loop, Ticket(state, slot))
+        except error:
+            problem = error^
+    if problem:
+        raise problem.take()

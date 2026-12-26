@@ -30,6 +30,7 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 | HTTP and HTTPS | Check 26 common clients, the method and status tables, a pipelined pair, header and request deadlines, response failures, listener order, body ownership after handler return, HTTP/1.0 replies, bodyless responses with a declared length, upgrade bytes and reuse under changing credentials and TLS policy. |
 | Terminal and lines | Check descriptor identity, prompts, split UTF-8, line endings, history, cursor editing, output errors and overlapping readers. Mojo cases exercise release of a pending question and an unused iterator. |
 | Child processes | Ten installed clients exercise launch errors, pipes, environment, exit, close and signals. The native tests check descriptor counts, repeated status, signal delivery and a late read after an untouched output closes. |
+| Workers | Nine common clients cover identity, delivery, transfers, termination, listeners, streams and the process boundary. Native checks split a frame at each byte, fill the socket and interrupt delivery. Installed checks cover unsupported V8 options, inherited channels and loss of the parent. |
 | DNS | Check both imports, family, order, resolver options and service lookup. The loopback fixture checks mixed records, TTL, resolver cancellation and reuse. |
 | HTTP/2 | Check 14 common clients with nghttp2 1.69 or later. Native checks cover malformed peers and both flow-control windows. |
 
@@ -40,11 +41,12 @@ program importing the runtime and both providers by default. Installed
 platform checks exercise numeric boundaries, UTF-8 path units, process
 events and implicit server release.
 
-## Remaining groups
+## Provider checks
 
-Complete the groups in [the module map](design.md#2-module-map).
-[Differences of the targets](differences.md) identifies checks which
-belong with the native provider. No permanent exclusion is approved.
+The [module map](design.md#2-module-map) lists the owners. The
+[documented differences](differences.md) have provider checks. Native
+file metadata distinguishes a missing entry from a path component
+that is not a directory. A copy of a dangling link preserves the link.
 
 ## Listener release
 

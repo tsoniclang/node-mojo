@@ -357,7 +357,19 @@ def readline() raises:
         raise Error("closing an editor")
 
 
+def workers() raises:
+    _ = node_worker_threads_frames.Incoming()
+    var first = node_worker_threads_native.pair(-200, -201)
+    var other = node_worker_threads_native.partner(first)
+    if first is other:
+        raise Error("distinct endpoints")
+    var id = node_system_worker.Identity()
+    if id.pid != 0:
+        raise Error("worker number")
+
+
 def main() raises:
+    workers()
     readline()
     children()
     var loop = rt_loop.Loop()

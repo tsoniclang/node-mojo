@@ -71,10 +71,6 @@ export function writableFromNative(native: NativeStream): Writable {
     return new Writable(new NativeWritableSink(adoptNative(native, true)));
 }
 
-export function writableFromBorrowedNative(native: NativeStream): Writable {
-    return new Writable(new NativeWritableSink(adoptNative(native, false)));
-}
-
 export function duplexFromNative(native: NativeStream): Duplex {
     const port = adoptNative(native, true);
     return new Duplex(new NativeReadableSource(copy(port)), new NativeWritableSink(move(port)));

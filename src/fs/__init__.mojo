@@ -20,13 +20,13 @@ def statNumbers(path: String, follow: Bool) raises -> Array[Int64, 4]:
 
 
 def statOptional(path: String, follow: Bool, required: Bool) raises -> Optional[Array[Int64, 4]]:
-    var found = file_stat(path, follow, required, follow)
+    var found = file_stat(path, follow, required)
     if not found:
         return None
     return snapshot(found.value())
 
 
-def file_stat(path: String, follow: Bool, required: Bool, missing_parent: Bool = False) raises -> Optional[StatBuffer]:
+def file_stat(path: String, follow: Bool, required: Bool) raises -> Optional[StatBuffer]:
     var name = terminated(path)
     var info = StatBuffer(fill=0)
     var status: Int32
@@ -36,7 +36,7 @@ def file_stat(path: String, follow: Bool, required: Bool, missing_parent: Bool =
         status = external_call["lstat", Int32](name.unsafe_ptr(), info.unsafe_ptr())
     if status != 0:
         var code = errno()
-        if not required and (code == ENOENT or (missing_parent and code == ENOTDIR)):
+        if not required and code == ENOENT:
             return None
         var call: StaticString = "stat" if follow else "lstat"
         raise path_failure(call, path, code)
@@ -272,4 +272,4 @@ def removeEntry(path: String, force: Bool, recursive: Bool) raises:
 
 
 def cpNative(source: String, target: String, var policy: CopyPolicy) raises:
-    policy.run(source, target, sync=True)
+    policy.run(source, target)

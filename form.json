@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "116835b90f32d5f533a0799575b8cf4be9c59023",
+    "commit": "1de68107cb3c4e340a6088487ca0a9dde4787cfc",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -86,6 +86,8 @@
       "src/util/args.ts",
       "src/util/format.ts",
       "src/util/options.ts",
+      "src/worker_threads.ts",
+      "src/worker_threads/options.ts",
       "src/zlib.ts",
       "src/zlib/options.ts"
     ]

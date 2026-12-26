@@ -26,6 +26,8 @@ def fails(path: String, code: String, action: String) -> Bool:
             _ = readBytes(path)
         elif action == "stat":
             _ = statNumbers(path, True)
+        elif action == "stat-optional":
+            _ = statOptional(path, True, False)
         elif action == "lstat-optional":
             _ = statOptional(path, False, False)
         elif action == "mkdir":
@@ -124,7 +126,7 @@ def more(root: String) raises:
     write(base + "/file", "content")
     check("stat-missing", not statOptional(base + "/missing", True, False))
     check("lstat-missing", not statOptional(base + "/missing", False, False))
-    check("stat-parent", not statOptional(base + "/file/x", True, False))
+    check("stat-parent", fails(base + "/file/x", "ENOTDIR", "stat-optional"))
     check("lstat-parent", fails(base + "/file/x", "ENOTDIR", "lstat-optional"))
     check("stat-required", fails(base + "/file/x", "ENOTDIR", "stat"))
     check("mkdirs-over-file", fails(base + "/file", "EEXIST", "mkdirs"))
@@ -186,7 +188,8 @@ def trees(root: String) raises:
     check("copy-file-over-dir", rejects_copy(file, tree, "ERR_FS_CP_NON_DIR_TO_DIR"))
     check("copy-dir-over-file", rejects_copy(tree, file, "ERR_FS_CP_DIR_TO_NON_DIR"))
     check("copy-nonrecursive", rejects_copy(tree, root + "/other", "ERR_FS_EISDIR", False))
-    check("copy-dangling-root", rejects_copy(tree + "/dangling", root + "/other", "ENOENT"))
+    cpNative(tree + "/dangling", root + "/other", CopyPolicy(False, True, False, False, CopyLinks(False, False)))
+    check("copy-dangling-root", readLink(root + "/other") == tree + "/missing")
     cpNative(tree, root + "/tree-copy", CopyPolicy(True, True, False, False, CopyLinks(False, False)))
     check("copy-link", readLink(root + "/tree-copy/link") == file)
     check("copy-dangling", readLink(root + "/tree-copy/dangling") == tree + "/missing")

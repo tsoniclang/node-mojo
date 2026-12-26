@@ -60,13 +60,10 @@ struct CopyPolicy(Movable):
         self.timestamps = timestamps
         self.links = links^
 
-    def run(self, source: String, target: String, root: Bool = True, sync: Bool = False) raises:
+    def run(self, source: String, target: String, root: Bool = True) raises:
         var item = file_stat(source, self.links.follow, True)
         ref info = item.value()
         var kind = mode_of(info) & 0o170000
-        if sync and kind == 0o120000:
-            # Node checks a link supplied directly to cpSync before preserving it.
-            _ = file_stat(source, True, True)
         var folder = is_folder_mode(mode_of(info))
         var existing = file_stat(target, self.links.follow, False)
         if existing:

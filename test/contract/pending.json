@@ -1,11 +1,1 @@
-[
-    ["worker_threads/broadcast.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/channel-release.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/channel.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/exit.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/isolation.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/limits.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/live.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/port-release.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}],
-    ["worker_threads/transfer.ts", {"module": "node:worker_threads", "diagnostics": ["LINK07 node:worker_threads"]}]
-]
+[]
