@@ -234,7 +234,7 @@ promises iterator opens the same source on first use, reads on demand
 and closes in `finally`. The persistent setting does not extend main.
 
 `src/fs/inotify.mojo` and the declarations and rules beside it implement
-the shared handle. Select watch_linux.mojo or watch_darwin.mojo at compilation.
+the shared handle. Select inotify_linux.mojo or fsevents.mojo at compilation.
 On Linux allocate one close-on-exec nonblocking inotify
 descriptor, a map from watch number to relative path and one buffer
 for complete kernel records. Wait only after EAGAIN and interrupt the
@@ -300,8 +300,8 @@ root. Group the copy options into one typed record for both forms.
 - `src/fs/tree.mojo`
 - `src/fs/walk.ts`
 - `src/fs/inotify.mojo`
-- `src/fs/watch_linux.mojo`
-- `src/fs/watch_darwin.mojo`
+- `src/fs/inotify_linux.mojo`
+- `src/fs/fsevents.mojo`
 - `src/fs/inotify.rules.json`
 - `src/fs/inotify.ts`
 - `src/fs/watch-handles.ts`

@@ -108,7 +108,7 @@ independent of the host.
 | `child_process/launch.mojo`, `child_process/pump.mojo`, `child_process/system.mojo` | Native spawn actions and pipes, child status through a pidfd on Linux or a private kqueue on macOS, waiting and signals |
 | `worker_threads/frames.mojo`, `worker_threads/native.mojo` | Unix socket pairs, process number, `msghdr` and `SCM_RIGHTS` |
 | `fs/__init__.mojo`, `fs/file.mojo`, `fs/handle.mojo`, `fs/tree.mojo`, `fs/copy.mojo` and `fs/transfer_{linux,darwin}.mojo` | Host file and directory layouts, flags and clocks, Linux `copy_file_range` and Darwin `fcopyfile` |
-| `fs/inotify.mojo`, `fs/watch_linux.mojo` and `fs/watch_darwin.mojo` | [File watches](io/fs.md#file-watches) use inotify on Linux. On [Darwin](io/fs.md#darwin-arm64) use kqueue for one file and FSEvents for a folder tree |
+| `fs/inotify.mojo`, `fs/inotify_linux.mojo` and `fs/fsevents.mojo` | [File watches](io/fs.md#file-watches) use inotify on Linux. On [Darwin](io/fs.md#darwin-arm64) use kqueue for one file and FSEvents for a folder tree |
 | `stream/descriptor.mojo`, `stream/native.mojo` | Polling, file and pipe reads, socket sends and shutdown |
 | `os.ts`, `os/constants.ts`, `os.mojo` and `system/os_{linux,darwin}.mojo` | Identity, interfaces, processors, uptime and memory. Linux uses affinity, sysinfo and procfs. Darwin uses sysctl and Mach |
 | `process.ts`, `process/__init__.mojo`, `process/linux.mojo` and `process/darwin.mojo` | Process and thread identity and usage. Linux uses procfs and getrusage. Darwin uses proc_pid_rusage and Mach |
