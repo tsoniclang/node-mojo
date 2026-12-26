@@ -7,7 +7,7 @@ are in `contract/cases/http` of node-js.
 ## Messages and agents
 
 `src/http.ts` exports request, get and createServer from `src/http/{client,server}.ts`.
-are the portable sources from node-js. The private `src/network/token.ts`
+`src/http/headers.ts` and `src/http/options.ts` come from node-js. The private `src/network/token.ts`
 is the shared ASCII test. Use the URL endpoint owned by globals-mojo for
 string requests. Check the selected scheme, then use the host, port and
 path of that endpoint. `src/http/tables.ts` supplies the Node method and
@@ -74,8 +74,12 @@ incoming cursor, one UTF-8 decoder and one trailer record serve all
 readers. Each handler receives fresh wrappers. Complete with the last
 body byte when framing permits it. Breaking iteration before completion
 aborts the connection. `src/http/request.ts` retains the first final
-response for late access. Awaiting or cancelling one waiter does not
-take another waiter's response. Abort records `ECONNRESET: The request
+response across natural completion of the exchange or connection.
+A request's explicit `close()` or `abort()` releases its saved reply.
+After either operation a new handler stays silent and a new `response()`
+reports the failure or `ERR_STREAM_PREMATURE_CLOSE`. A waiting caller
+already given a reply keeps it. Awaiting or cancelling one waiter does
+not take another waiter's response. Abort records `ECONNRESET: The request
 was aborted` before waking response waiters. Use the exchange rejection
 path without raising a second error event. Client rejection discards
 the connection through its lease. Server rejection lets the server send
@@ -176,7 +180,9 @@ first final head.
 `test/platform/response-release.ts` drops response waiters before and
 after registering the surviving waiter. Check a successful response
 and a separately aborted request. The remaining waiter must receive
-its own result without a lost wake.
+its own result without a lost wake. In the common `http/delivery.ts`
+client check removal during dispatch, then a 204 response by task and
+handler after natural completion, explicit close and abort.
 
 All parsing, policy and events stay in Tsonic. Native calls use the
 socket layer's lifetime and failure rules. Do not enter application
