@@ -25,7 +25,7 @@ Use the same module for removing terminal control sequences.
 
 ## Text
 
-Pin `src/text.ts` and its label, single-byte, UTF-8 and UTF-16 sources
+Pin `src/text/codecs.ts` and its label, single-byte, UTF-8 and UTF-16 sources
 from globals-mojo. Expose its encoder and result type directly.
 `src/util/codec.ts` adapts the decoder options, final flush and Node
 errors. Suppress an initial BOM unless asked to preserve it. Reject

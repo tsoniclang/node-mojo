@@ -6,7 +6,7 @@ are in `contract/cases/perf_hooks` of node-js.
 
 ## Timeline
 
-Pin the native file `src/performance.mojo` from globals-mojo. Its
+Pin the native file `src/performance/clock.mojo` from globals-mojo. Its
 `Timeline` owns the clock origins, mark and measure entries, optional
 string detail and observer registrations. The private declarations and
 rules beside it give `node:perf_hooks` access to the timeline. Snapshot
@@ -58,7 +58,8 @@ negative derived starts, invalid options, delivery and disconnect.
 
 ### Files of perf_hooks
 
-- `src/performance.mojo`, `src/performance.rules.json`, `src/performance.ts`
+- `src/performance/__init__.mojo`
+- `src/performance/clock.mojo`, `src/performance/clock.rules.json`, `src/performance/clock.ts`
 - `src/perf_hooks.ts`
 - `src/perf_hooks/__init__.mojo`
 - `src/perf_hooks/entries.ts`

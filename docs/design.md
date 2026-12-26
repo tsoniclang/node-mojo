@@ -24,7 +24,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | values | package | Linux target and ABI check | — | `src` | — | `docs/design.md` | `test/support` |
-| values | text | Shared bytes, C strings, encoding, ordering and UTC clock | — | `src`, `src/text` | — | `docs/design.md` | `test/native` |
+| values | text | Shared bytes, C strings, encoding, ordering and UTC clock | — | `src/text` | — | `docs/design.md` | `test/native` |
 | values | intl | Lazy ICU symbol lookup | — | `src/intl` | — | `docs/design.md` | `test/native` |
 | values | system | OpenSSL loader, Linux descriptors and errors | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | assert | Assertions and failure checks | — | `src`, `src/assert` | `src/assert/strict.ts`, `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
@@ -44,7 +44,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | tty | Terminal identity and process streams | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
 | services | readline | Line input, editing and output | events, stream, string_decoder, text, timers | `src`, `src/readline` | `src/readline.ts`, `src/readline/promises.ts` | `docs/io/readline.md` | `contract/cases/readline` |
 | services | util | Arguments, formatting and text decoding | intl, text | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
-| services | perf_hooks | Marks, measurements, observers and loop samples | timers | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
+| services | perf_hooks | Marks, measurements, observers and loop samples | timers | `src`, `src/perf_hooks`, `src/performance` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | console | Lines, groups, counters and timings | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
 | services | crypto | OpenSSL operations | buffer, string_decoder, system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
@@ -74,7 +74,7 @@ Reject cycles, imports of a higher layer, unlisted dependencies and
 missing, repeated or obsolete paths. Enforce the [size and folder
 rules](HLD.md#4-directories) on implementation and tests. Place three
 related files with a common first word in a subject folder.
-An empty native package marker adds no unit. Public names with fixed
+Mojo requires `__init__.mojo` in each package, so this file does not count as a unit. Public names with fixed
 input order and callbacks with a prescribed C signature are listed
 below. An unused exception fails.
 
@@ -181,11 +181,11 @@ compiler options and host.
 
 ### Files of text
 
-- `src/text.ts`
 - `src/text/__init__.mojo`
 - `src/text/base64.mojo`
 - `src/text/bytes.mojo`
 - `src/text/clock.mojo`
+- `src/text/codecs.ts`
 - `src/text/cstring.mojo`
 - `src/text/hex.ts`
 - `src/text/join.mojo`
