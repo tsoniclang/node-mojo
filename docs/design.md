@@ -108,10 +108,10 @@ the pool owns all input and output. A source passing a callback to
 native code transfers ownership. It never supplies a borrowed closure.
 
 Use [the loop](io/tasks.md) for all waits. The native signature
-receives primitive values, text and native handles. A retained
+receives values including scalars, text, lists, spans, native handles and callbacks. A retained
 timer takes `() => void`. A process registration takes one typed
 notification callback, with scalar and text inputs. A timer has a
-`Handler` implementing a callback trait derived from `Callback`.
+`Handler` that owns a callback implementing `Tick`, a trait derived from `Callback`.
 Invoke it outside any loan of a loop slot, then end it once on its
 loop, including cancellation, self-cancellation and failure. Cancel
 detaches immediately. Its end runs at the next turn or at program exit.
@@ -133,7 +133,7 @@ error path. The loop ends outstanding registrations at program exit.
 
 Linux x86-64 supplies glibc (tested with 2.43). In addition to the
 [platform details](HLD.md#linux-only), descriptor readiness, inotify,
-pidfds, signalfd, socket flags, termios, ioctl and native record layouts
+pidfds, eventfd, socket flags, termios, ioctl and native record layouts
 are Linux only. Each owning page states where they are used. Load optional
 libraries locally at first use through glibc dlopen using the stated
 soname, RTLD_NOW and RTLD_NODELETE. Resolve symbols from the matching
@@ -147,7 +147,7 @@ primitives, never a fallible lazy load.
 | Raw DNS | libcares.so.2 | 1.34.6 |
 | HTTP/2 | libnghttp2.so.14 | 1.72.0 |
 | Compression | libz.so.1 | 1.3.1 |
-| Brotli | libbrotlienc.so.1, libbrotlidec.so.1, libbrotlicommon.so.1 | 1.2.0 |
+| Brotli | libbrotlienc.so.1, libbrotlidec.so.1 | 1.2.0 |
 | Zstandard | libzstd.so.1 | 1.5.7 |
 | Domain names and text | libicuuc.so.99 through .74 | 78.2 |
 
@@ -162,8 +162,8 @@ both providers with pixi and compiles one program that uses both.
 
 Keep all public clients and their expected results with node-js.
 The [runner](HLD.md#7-tests) compares this provider's exports and
-members against the common scope and applies the same checks to an
-installed executable. The compiler counts the unique declarations used
+members against the common scope and runs the clients with the installed
+library. The compiler counts the unique declarations used
 by successful clients, resolving aliases, fields, overloads and releases
 against the common reference. A missing class interface clause counts
 as an incomplete heading. The signature inventory and use inventory
