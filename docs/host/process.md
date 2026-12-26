@@ -2,14 +2,14 @@
 
 | Export | Where | Way |
 | --- | --- | --- |
-| `WriteStream.write` | `process/__init__.mojo` | The shared write operation to descriptor 1 or 2 until all bytes are out. `EINTR` is repeated; `EAGAIN` waits with `poll`. No buffer in the program, so nothing is lost at `exit`. |
+| `WriteStream.write` | `process/native.mojo` | The shared write operation to descriptor 1 or 2 until all bytes are out. `EINTR` is repeated; `EAGAIN` waits with `poll`. No buffer in the program, so nothing is lost at `exit`. |
 | `argv` | `process/__init__.mojo` | `std.sys.argv()`, with the program twice at the front |
 | `cwd` | `system/context.mojo` | `getcwd` with a block that the C library makes; it is freed after the copy |
 | `env` | `system/context.mojo` | `getenv`; a missing variable is `null`, an empty one is an empty text |
-| `exit` | `process.ts`, `process/__init__.mojo` | only on the first thread (`gettid() == getpid()`), else `ERR_WORKER_UNSUPPORTED_OPERATION`. Then `exit` of the C library. |
+| `exit` | `process.ts`, `process/__init__.mojo` | only on the first thread (`gettid() == getpid()`), else `ERR_WORKER_UNSUPPORTED_OPERATION`. Run the loop's exit hook with the requested status, then terminate. |
 | `pid` | `process/__init__.mojo` | `getpid` |
 | `platform` | `process.ts` | `"linux"` |
-| `stdout`, `stderr` | `process.ts` | a new `WriteStream`, which only says which of the two it is |
+| `stdout`, `stderr` | `process.ts` | a new `WriteStream` sharing its byte and completion state with its writable view |
 
 ## Host operations
 
@@ -48,9 +48,31 @@ exit from a normal main and the handling of an uncaught failure. The
 installed clients verify the status on normal return, after an await,
 after a clear and after a throw, along with full pipe output.
 
-The text sink borrows the process descriptor. The shared byte streams,
-listeners, resize and subscription behavior depend on the stream and
-event groups. No separate adapter implements those groups here.
+## Standard streams
+
+The pin of `src/process/streams.ts` supplies the ReadStream, WriteStream
+and WindowSize classes. `src/process/native.ts`, its rules and its Mojo
+companion supply the platform operations. The private ReadStreamHandle
+holds one UTF-8 decoder from string_decoder and a borrowed input stream.
+Handle copies share decoder state across waits. Decode incomplete
+suffixes only on the next chunk or at EOF. The first access inspects
+the descriptor and may report a host failure. Adopt it without ownership.
+All views close independently of the descriptor. File input uses the
+pool and pipe input uses the single loop readiness wait.
+Byte output uses the common sink. Synchronous text writes use the
+same descriptor writer without allocating an intermediate byte list.
+
+The [terminal operations](../io/tty.md) share this owner. `isTerminal`
+queries any descriptor and is total on any thread. `terminalSize`
+returns absence on ioctl failure. Raw mode changes save the terminal
+settings once and restore them on leaving raw mode. Report a termios
+failure by errno before changing the stored mode. These operations,
+incremental decoding and mutable stream state belong to the program
+thread. Reading the stored mode, getting a stream from a live handle
+and decoding UTF-8 with replacement cannot fail. Terminal controls use
+ANSI sequences and propagate write failures. Depth is 1, 4, 8 or 24
+according to color overrides and terminal environment. No color count
+less than two is valid.
 
 ## Stateless queries
 
@@ -117,7 +139,7 @@ These operations can run on any thread. A current-directory query can
 also run on any thread using a call-local result and a thread-local error.
 It raises on a system failure. The descriptor writer has thread-local
 signal protection and no shared buffer. It may fail on an output error.
-No call retains a slice, an environment pointer or a client callback.
+No call retains a slice or an environment pointer.
 
 Access to mutable process settings and environment storage belongs to
 the program thread. Mutations, process record reads and account lookups
@@ -149,17 +171,24 @@ on a regular file. The direct operation avoids that cost.
 
 ## Delivery
 
-`src/process/streams.ts` adapts the private process endpoints to the
-byte stream contracts. `src/process/events.ts` owns subscriptions.
-`src/process/native.ts`, `src/process/native.mojo` and
-`src/process/native.rules.json` supply readiness and signal operations.
-The event loop owns timers, readiness and detachment. The process
-owner delivers listeners on the program loop, including beforeExit
-and exit in the runtime endprogram hook. No callback outlives its
-source. Mutable state is program-thread only. A local closed flag
-cannot fail. Terminal queries, registration and waits report coded
-system failures. Do not change a process-global signal disposition
-as a side effect of closing a stream.
+`src/process/events.ts` adapts [the event owner](../io/events.md#process-events)
+to the public listeners and validates signal names against the OS table.
+Return an EventSubscription for each registration. Preserve the current
+status on beforeExit and allow exit listeners to update the status.
+Immediate exit skips beforeExit. Abort skips all listeners. A warning
+carries its message, name, optional code and detail. A warning from an
+Error takes its name and code from the error. Deliver queued warnings
+before beforeExit even if main returns without another wait. Report
+the default text on descriptor 2 when no listener receives it.
+
+Reader and writer error listeners track the underlying descriptor.
+A resize listens to SIGWINCH only for a terminal and compares the
+new dimensions with the last reported pair. Closing an output wrapper
+leaves the signal disposition and process streams alone. Each signal
+subscription restores the old disposition on final removal. Report
+unavailable signals and system errors at registration. Test listeners
+added and removed during delivery, repeated removal, self-removal
+and release of captured owners.
 
 Credential access belongs to `src/process/account.mojo` and cgroup
 measurement belongs to `src/process/cgroup.mojo`. The native module lives in
@@ -171,6 +200,11 @@ never call check the thread and native worker identity first.
 - `src/process/__init__.mojo`
 - `src/process/account.mojo`
 - `src/process/cgroup.mojo`
+- `src/process/events.ts`
+- `src/process/native.mojo`
+- `src/process/native.rules.json`
+- `src/process/native.ts`
+- `src/process/streams.ts`
 - `src/process/values.ts`
 - `src/process.rules.json`
 - `src/process.ts`

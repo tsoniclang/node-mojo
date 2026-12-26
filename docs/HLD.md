@@ -25,6 +25,8 @@ globals-mojo. `test/support/form.mjs` compares every byte at the recorded commit
 declaration file belongs in node-js. Each implementing group takes the files
 it uses, including the portable sources in section 9 of the node-js design.
 The process snapshots and portable validation come from `process/values.ts`.
+`process/streams.ts` supplies the common ReadStream and WriteStream
+contracts. The endpoint adapters, terminal and event source are native.
 In the file group, `fs/stats.ts` owns the value classes and the conversion from
 Linux stat fields belongs in a different, private file. `path/parts.ts` in
 the shared form owns ParsedPath. Local lexical helpers need a private path
@@ -65,7 +67,10 @@ The compiler owns the loop of each thread, descriptor waits, workers,
 timers, callback release and wake-ups. A library never drains the loop
 when main ends. A program waits in main for the work it needs.
 The reference flag of a handle is observable but does not extend the
-program lifetime.
+program lifetime. The runtime owns its ending and uncaught failure hooks.
+The [event layer](io/events.md#process-events) owns the process listener
+lists on the main loop. Process streams, warnings and system signals use
+that layer without a dependency back into process.
 
 The [shared network layer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md)
 owns addresses, sockets, TLS and HTTP/1. Take its implementation files
@@ -100,6 +105,8 @@ independent of a port to macOS.
 | `fs/file.mojo`, `fs/tree.mojo` and `fs/` | `statfs` and `dirent` layouts, `AT_*` values, clock numbers and `copy_file_range` |
 | `os.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
 | `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, `environ` lookup, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
+| `process/native.mojo` | Linux termios and window-size layout, terminal ioctls, standard descriptors |
+| `events/signals.mojo` | Nonblocking pipe, sigaction, SA_RESTART and saved Linux signal dispositions |
 | `process/account.mojo` | glibc user and group records and credential calls |
 | `process/cgroup.mojo` | `/proc/self/cgroup`, `/proc/self/mountinfo` and memory controller files of cgroup v1 and v2 |
 | `crypto/__init__.mojo` | `getrandom`, `libcrypto.so.3` and Linux loader flags |

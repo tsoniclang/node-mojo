@@ -75,6 +75,45 @@ callback and invokes it only on a later turn. Refresh and cancellation
 only change the registration and schedule work. Neither reenters user
 code. The loop ends the callback once after a pending call returns.
 
+## Process events
+
+`src/events/registry.mojo` owns one listener registry per loop. Its
+Tsonic declarations and rules are in the same folder. The first
+registration on the program loop installs the runtime ending and
+uncaught hooks. A loop-local handle shares the registry and releases
+the loan of native state before any invocation. Each registration
+holds one `Called` with a synchronous Notice callback. Its adapter
+receives the status, message, name, code and detail. A snapshot holds
+the slots present at the start of dispatch. A closed slot receives no
+further call even in that snapshot. On removal mark it closed now,
+then end it exactly once after its final active call. Detach before
+calling end. At shutdown end all remaining callbacks, including after
+errors. Registration and removal can fail. Reading an existing slot
+and taking a snapshot are total on the owning loop.
+
+Use [the two runtime hooks](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md)
+on the first loop. Before normal termination deliver pending warnings
+then beforeExit. Exit receives the resulting code, including a failure
+status. A failing exit listener does not prevent later listeners.
+An unhandled task invokes rejection listeners when present, otherwise
+uncaught listeners. All other uncaught errors invoke only uncaught
+listeners. The hook reports whether anyone received the error. An
+error from the listener itself fails the program. A missing listener
+for an error without another receiver goes through this same runtime
+path. Keep the response of an HTTP request handler and ordinary
+failures observed by a caller with their existing receiver.
+
+`src/events/signals.mojo` owns one Linux nonblocking close-on-exec pipe.
+Only the program loop starts and consumes it. The first subscription
+saves the old disposition and installs the handler with SA_RESTART.
+The handler saves errno, writes a signal number and restores errno.
+The reader dispatches in arrival order. Only repetitions may coalesce
+when the pipe fills. On final detach restore the saved disposition,
+retaining the program's protection against SIGPIPE. Never run the
+callbacks in a signal context. Report installation and reading errors
+with their saved system code. A child receives default dispositions
+before executing its program.
+
 ## Checks
 
 Check dispatch order, recursive emit, once removal, listener errors,
@@ -89,6 +128,10 @@ callback ownership at its own platform edge.
 ### Files of events
 
 - `src/events/__init__.mojo`
+- `src/events/registry.mojo`
+- `src/events/registry.rules.json`
+- `src/events/registry.ts`
+- `src/events/signals.mojo`
 - `src/events/transport.mojo`
 - `src/events/transport.rules.json`
 - `src/events/transport.ts`

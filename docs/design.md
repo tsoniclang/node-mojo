@@ -38,7 +38,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | delivery | stream | Byte streams and transforms | events, string_decoder, system | `src`, `src/stream`, `src/stream/transform` | `src/stream/consumers.ts`, `src/stream/promises.ts`, `src/stream.ts` | `docs/io/stream.md` | `contract/cases/stream` |
 | services | zlib | Compression, decompression and CRC-32 | events, stream, streams, text | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | fs | Files, watches and descriptors | buffer, path, stream, string_decoder, system, text | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
-| services | process | Program resources and standard streams | fs, os, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
+| services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | console | Lines, groups, counters and timings | — | `src/console` | — | `docs/host/console.md` | `contract/cases/console` |
 | services | crypto | OpenSSL operations | system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
@@ -104,13 +104,16 @@ the pool owns all input and output. A source passing a callback to
 native code transfers ownership. It never supplies a borrowed closure.
 
 Use [the loop](io/tasks.md) for all waits. The native signature
-receives primitive values, text and native handles. Only a retained
-`() => void` timer needs to cross into native code. A timer has a
+receives primitive values, text and native handles. A retained
+timer takes `() => void`. A process registration takes one typed
+notification callback, with scalar and text inputs. A timer has a
 `Handler` implementing a callback trait derived from `Callback`.
 Invoke it outside any loan of a loop slot, then end it once on its
 loop, including cancellation, self-cancellation and failure. Cancel
 detaches immediately. Its end runs at the next turn or at program exit.
-Listeners taking values and callbacks giving tasks run in Tsonic.
+Tsonic adapts notifications to the public listener types. Callbacks
+giving tasks run in Tsonic. The native event owner uses the loop's
+`Called` for retained synchronous functions.
 
 ## 4. Operations and failures
 
