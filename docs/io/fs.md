@@ -139,6 +139,10 @@ none raises directly. Validation runs inside the task and workers report
 failures through the pending result. None retains a loan or invokes
 program code.
 
+The installed `test/platform/handle-release.ts` drops the initial close
+waiter, verifies immediate refusal of new work, waits with another close
+and verifies the final state.
+
 ## Directory and copy policies
 
 `fs/walk.ts` owns traversal state shared by the synchronous and waiting

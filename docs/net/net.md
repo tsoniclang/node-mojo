@@ -145,6 +145,9 @@ call, including self-removal. The shared socket page owns native rules.
 Exercise refusal, local port zero, local paths, alias close,
 half-open peers, pending reads and writes, short writes, caller
 cancellation and a listener which fails or closes the server.
+`test/platform/socket-release.ts` releases an outstanding read, verifies
+the next read receives the complete reply, and releases one close
+waiter without affecting the others.
 `test/platform/socket-lifetime.ts` drops a listening server without
 calling close while a handler is blocked reading from its socket. Verify
 the handler remains active after the listener is gone, reads and

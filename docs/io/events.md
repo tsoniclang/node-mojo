@@ -190,8 +190,10 @@ Check dispatch order, recursive emit, once removal, listener errors,
 release on detach before dispatch, self-removal, successful and failed
 completion, and release after a source's last event. Test coalesced
 and early wakes, simultaneous rejection of a second waiter and immediate
-reuse after cancellation. Under address checking, drop a source with
-an outstanding handler, verify cancellation and count one release.
+reuse after cancellation. In `test/platform/emitter-release.ts` release
+a pending one-shot wait and check the exact listener count before and
+after. Under address checking drop the server while a handler is active.
+The handler finishes the exchange and its capture is released once.
 Exercise two errors after explicit close in the common client. The JavaScript transport has the same
 callback ownership at its own platform edge.
 

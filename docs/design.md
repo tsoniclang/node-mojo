@@ -265,6 +265,13 @@ compiler options and host.
 
 ### Files of platform
 
+- `test/platform/emitter-release.ts`, `test/platform/emitter-release.out`
+- `test/platform/handle-release.ts`, `test/platform/handle-release.out`
+- `test/platform/socket-release.ts`, `test/platform/socket-release.out`
+- `test/platform/response-release.ts`, `test/platform/response-release.out`
+- `test/platform/handshake-release.ts`, `test/platform/handshake-release.out`
+- `test/platform/stream-release.ts`, `test/platform/stream-release.out`
+- `test/platform/writer-release.ts`, `test/platform/writer-release.out`
 - `test/platform/fs.ts`, `test/platform/fs.out`
 - `test/platform/http2.ts`, `test/platform/http2.out`
 - `test/platform/worker-limits.ts`, `test/platform/worker-limits.out`

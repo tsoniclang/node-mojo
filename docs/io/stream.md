@@ -116,6 +116,15 @@ No worker touches the slot or calls back into Tsonic.
 
 ## Checks
 
+`test/platform/stream-release.ts` drops a read and checks that the next
+reader receives the first item. Drop a queued write under backpressure
+and a completion waiter. Check the surviving byte order and EOF. A
+released active transform detaches its listener and fails completion.
+`test/platform/writer-release.ts` checks the same ownership rules for
+a blocked sink and an ordered writer. Drop the first end while it waits
+behind a write. The stream, the active operation and all other waiters
+must observe premature close on both a sink and a transform.
+
 Exercise empty chunks, busy reads, close before wake, early sequence
 exit, writes blocked on a slow sink, final flush, failed transform
 construction, completed pipelines, a sink failure and a borrowed process

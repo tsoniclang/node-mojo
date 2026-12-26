@@ -168,6 +168,11 @@ first final head.
 
 ## Native rules and proof
 
+`test/platform/response-release.ts` drops response waiters before and
+after registering the surviving waiter. Check a successful response
+and a separately aborted request. The remaining waiter must receive
+its own result without a lost wake.
+
 All parsing, policy and events stay in Tsonic. Native calls use the
 socket layer's lifetime and failure rules. Do not enter application
 code while holding a native loan. Close, cancellation, a throwing

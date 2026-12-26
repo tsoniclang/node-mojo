@@ -87,6 +87,10 @@ a live connection.
 
 ## Native rules and proof
 
+`test/platform/handshake-release.ts` releases the connect task after a
+passive TCP peer has read the first handshake bytes. The peer observes
+EOF or reset. The common client separately checks peer-initiated close.
+
 OpenSSL calls and stored session inspections follow the shared rules.
 `src/tls/handles.mojo` keeps the opaque SecureContext identity of the
 shared context. Wrapping and unwrapping it cannot fail since these
