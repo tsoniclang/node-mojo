@@ -108,7 +108,7 @@ export class Request {
 
     abort(): void {
         if (this.writer.value.exchange.value.closed.load()) return;
-        this.writer.value.exchange.value.end(false, false);
+        this.writer.value.exchange.value.reject(new Error("ECONNRESET: The request was aborted"));
         notify(this.aborted);
     }
 }

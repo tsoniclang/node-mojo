@@ -138,10 +138,10 @@ export class Exchange {
         if (this.closed.load()) return;
         {
             using guard = this.failure.lock();
-            guard.value = copy(error.message);
+            if (guard.value === null) guard.value = copy(error.message);
         }
-        // The server must still be able to send its error response.
-        this.end(false, true);
+        // Only a server still needs its wire to send an error response.
+        this.end(false, this.lease === null);
     }
 
     fail(error: Error): void {
