@@ -147,8 +147,9 @@ half-open peers, pending reads and writes, short writes, caller
 cancellation and a listener which fails or closes the server.
 `test/platform/socket-lifetime.ts` drops a listening server without
 calling close while a handler is blocked reading from its socket. Verify
-that the callback's captured owner is released once, the handler is
-cancelled and the peer sees EOF. Repeat under address checking.
+the handler remains active after the listener is gone, reads and
+echoes a byte, closes its peer and releases the captured owner exactly
+once. Repeat under address checking.
 
 Install `test/network/pressure.ts` once. End a socket with 50,000,000 bytes
 while the peer sends EOF before reading. Verify all bytes arrive and both
