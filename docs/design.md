@@ -25,7 +25,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | values | package | Compilation target and ABI check | — | `src` | — | `docs/design.md` | `test/support` |
 | values | text | Shared bytes, C strings, encoding, ordering and UTC clock | — | `src/text` | — | `docs/design.md` | `test/native` |
-| values | intl | Lazy ICU symbol lookup | — | `src/intl` | — | `docs/design.md` | `test/native` |
+| values | intl | Lazy ICU symbol lookup | system | `src/intl` | — | `docs/design.md` | `test/native` |
 | values | system | Library names, OpenSSL loader, descriptors, signals and errors | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | assert | Assertions and failure checks | — | `src`, `src/assert` | `src/assert/strict.ts`, `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
 | values | path | Lexical path operations | system | `src`, `src/path` | `src/path/posix.ts`, `src/path/win32.ts`, `src/path.ts` | `docs/host/path.md` | `contract/cases/path` |
@@ -34,9 +34,9 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | values | string_decoder | Incomplete character sequences | buffer, text | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
 | delivery | timers | Scheduled calls and ticks | — | `src`, `src/timers` | `src/timers/promises.ts`, `src/timers.ts` | `docs/io/timers.md` | `contract/cases/timers` |
 | delivery | events | Listener ownership and waits | system, timers | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
-| delivery | streams | Shared wait queue and compression codecs | events | `src/streams` | — | `docs/design.md` | `test/network` |
+| delivery | streams | Shared wait queue and compression codecs | events, system | `src/streams` | — | `docs/design.md` | `test/network` |
 | delivery | stream | Byte streams and transforms | events, string_decoder, system | `src`, `src/stream`, `src/stream/transform` | `src/stream/consumers.ts`, `src/stream/promises.ts`, `src/stream.ts` | `docs/io/stream.md` | `contract/cases/stream` |
-| services | zlib | Compression, decompression and CRC-32 | events, stream, streams, text | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
+| services | zlib | Compression, decompression and CRC-32 | events, stream, streams, system, text | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | fs | Files, watches and descriptors | buffer, events, path, stream, string_decoder, system, text, timers | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | child_process | Launch, signals, pipes and exit | events, os, process, stream, streams, string_decoder, system, text, timers | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
@@ -44,7 +44,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | tty | Terminal identity and process streams | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
 | services | readline | Line input, editing and output | events, stream, string_decoder, text, timers | `src`, `src/readline` | `src/readline.ts`, `src/readline/promises.ts` | `docs/io/readline.md` | `contract/cases/readline` |
 | services | util | Arguments, formatting and text decoding | intl, text | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
-| services | perf_hooks | Marks, measurements, observers and loop samples | timers | `src`, `src/perf_hooks`, `src/performance` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
+| services | perf_hooks | Marks, measurements, observers and loop samples | system, timers | `src`, `src/perf_hooks`, `src/performance` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | console | Lines, groups, counters and timings | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
 | services | crypto | OpenSSL operations | buffer, string_decoder, system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
@@ -56,7 +56,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | network | tls | Secure connections | events, net, network, stream, system, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
 | network | http | Requests and HTTP/1 servers | events, net, network, stream, streams, string_decoder, text, timers, tls, url | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
 | network | https | HTTP with TLS | crypto, events, http, net, network, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
-| network | http2 | HTTP/2 sessions and streams | events, http, net, network, stream, streams, string_decoder, timers, tls, url | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
+| network | http2 | HTTP/2 sessions and streams | events, http, net, network, stream, streams, string_decoder, system, timers, tls, url | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
 | tests | form | Copy from pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
 | tests | platform | Installed platform checks | — | `test/platform` | — | `docs/design.md` | `test/platform` |
 | tests | peers | Listener, TLS and HTTP checks | — | `test/network` | — | `docs/design.md` | `test/network` |
@@ -247,6 +247,8 @@ compiler options and host.
 - `src/system/errno.mojo`
 - `src/system/errors.mojo`
 - `src/system/libraries.mojo`
+- `src/system/linux.mojo`
+- `src/system/macos.mojo`
 - `src/system/signals.mojo`
 - `src/system/openssl.mojo`
 - `src/system/write.mojo`
