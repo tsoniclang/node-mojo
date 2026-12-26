@@ -1,4 +1,8 @@
 from std.ffi import external_call
+from std.sys.info import CompilationTarget
+
+comptime _KIND = 18 if CompilationTarget.is_linux() else 20
+comptime _NAME = _KIND + 1
 
 
 def whole() raises -> Int:
@@ -59,11 +63,10 @@ def walk(path: String, prefix: String, mut result: List[String]) raises:
             var entry = external_call["readdir", Int](stream)
             if not entry:
                 break
-            # glibc dirent on x86-64.
-            var name = copied(entry + 19)
+            var name = copied(entry + _NAME)
             if name == "." or name == "..":
                 continue
-            var kind = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=entry + 18)[]
+            var kind = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=entry + _KIND)[]
             var relative = prefix + name
             if kind == 4 or (kind == 0 and isdir(path + "/" + name)):
                 walk(path + "/" + name, relative + "/", result)

@@ -173,6 +173,9 @@ directories, libcurl for the HTTPS URL, OpenSSL for SHA-256 and HMAC,
 zlib for gzip and libevent for HTTP. These comparison dependencies
 are confined to tests. Both builds use the same optimization level.
 A listener list dispatches two callbacks and counts the deliveries.
+The independent directory walk selects the native dirent layout at
+compile time. Read the kind and name at offsets 18 and 19 on Linux
+x86-64, 20 and 21 on macOS arm64.
 
 ### Contract checks
 
