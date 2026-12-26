@@ -113,7 +113,7 @@ independent of the host.
 | `os.ts`, `os/constants.ts` and `os.mojo` | Linux identity and constants, `uname`, `getifaddrs` and `AF_PACKET` layouts, `sched_getaffinity`, `sysinfo`, `CLOCK_BOOTTIME`, `sysconf` numbers, `/proc/meminfo`, `/proc/stat` and `/proc/cpuinfo` |
 | `process.ts` and `process/__init__.mojo` | Linux identity, `gettid`, `prctl`, `RUSAGE_THREAD`, `getrusage` layout, `mallinfo2`, clock and `sysconf` numbers, `/proc/self/{stat,statm,status,exe}` |
 | `process/native.mojo`, `events/registry.mojo` | Linux termios and window-size layout, raw mode, terminal ioctls and standard descriptors |
-| `readline/edit.mojo` | glibc locale handles and terminal column widths |
+| `readline/edit.mojo` | glibc or libSystem locale handles and terminal column widths |
 | `performance/clock.mojo`, `system/clock.mojo` | Native clock and process start time from globals-mojo |
 | `events/signals.mojo` | Linux eventfd or macOS EVFILT_SIGNAL, pending mask and saved dispositions. `system/signals.mojo` supplies names and numbers |
 | `process/account.mojo` | glibc user and group records and credential calls |

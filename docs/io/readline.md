@@ -81,6 +81,7 @@ writes. Let them finish on close while reporting unrelated errors.
 For terminal input keep the scalars before and after the cursor in two
 stacks. `src/readline/edit.mojo` uses `wcwidth` in the thread-local
 C.UTF-8 locale when available and otherwise in the current locale.
+Select `LC_CTYPE_MASK` for `newlocale` (1 on Linux, 2 on macOS).
 Restore the prior locale after each switch. Count an unknown width as one.
 Store escape sequences between reads. Discard incomplete escape sequences
 at EOF. History navigation preserves the unfinished input.
