@@ -146,3 +146,19 @@ directions finish. Run the same executable in two isolated Linux services
 for a restricted descriptor limit and an unavailable IPv6 family. Exhaust
 descriptors, release them on the first EMFILE and verify a second client
 receives data. Without IPv6 require an implicit bind to 0.0.0.0.
+
+### Files of net
+
+- `src/net/__init__.mojo`
+- `src/net/addresses.ts`
+- `src/net/blocklist.ts`
+- `src/net/blocks.ts`
+- `src/net/closed.ts`
+- `src/net/handles.ts`
+- `src/net/ip.ts`
+- `src/net/options.mojo`
+- `src/net/options.rules.json`
+- `src/net/options.ts`
+- `src/net/server.ts`
+- `src/net/socket.ts`
+- `src/net.ts`

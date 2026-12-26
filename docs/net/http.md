@@ -199,3 +199,28 @@ Measure each server's user and system time separately through
 `resourceUsage()` (Linux getrusage). Sample on the same control
 connection just before and after each timed workload. Keep elapsed
 time, peak memory and main thread time as separate measurements.
+
+### Files of http
+
+- `src/http/__init__.mojo`
+- `src/http/agent.ts`
+- `src/http/client.ts`
+- `src/http/clock.mojo`
+- `src/http/clock.rules.json`
+- `src/http/clock.ts`
+- `src/http/deadline.ts`
+- `src/http/handles.ts`
+- `src/http/headers.ts`
+- `src/http/incoming.ts`
+- `src/http/listener.ts`
+- `src/http/options.ts`
+- `src/http/outgoing.ts`
+- `src/http/pool.mojo`
+- `src/http/pool.rules.json`
+- `src/http/pool.ts`
+- `src/http/request.ts`
+- `src/http/response.ts`
+- `src/http/server.ts`
+- `src/http/tables.ts`
+- `src/http/upgrade.ts`
+- `src/http.ts`

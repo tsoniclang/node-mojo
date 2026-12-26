@@ -23,3 +23,8 @@ and release a kept action on every exit.
 Use the shared clients for true and false assertions, aliases, explicit
 and default messages, action success, unexpected exceptions, mismatched
 codes, task success, rejection and failure before the first suspension.
+
+### Files of assert
+
+- `src/assert/strict.ts`
+- `src/assert.ts`

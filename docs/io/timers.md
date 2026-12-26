@@ -55,3 +55,17 @@ a loan across invocation, registration or wake. Verify normal completion,
 cancel before the first call, cancellation inside a callback, a throwing
 callback, timer refresh, large delays, interval and iterator close
 and release at the last turn of the loop.
+
+### Files of timers
+
+- `src/timers/__init__.mojo`
+- `src/timers/handles.mojo`
+- `src/timers/promises.ts`
+- `src/timers/tokens.mojo`
+- `src/timers/tokens.rules.json`
+- `src/timers/tokens.ts`
+- `src/timers/wait.mojo`
+- `src/timers/wait.rules.json`
+- `src/timers/wait.ts`
+- `src/timers.rules.json`
+- `src/timers.ts`

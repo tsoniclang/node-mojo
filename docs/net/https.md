@@ -66,3 +66,10 @@ and credential input. Exercise a rejected trust check directly after
 a request that bypassed verification. An invalid client credential or
 key pair fails before checkout. Use two distinct ports for the two
 listeners, with the same agent and a total limit of one.
+
+### Files of https
+
+- `src/https/handles.ts`
+- `src/https/options.ts`
+- `src/https/server.ts`
+- `src/https.ts`

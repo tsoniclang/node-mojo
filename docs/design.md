@@ -12,43 +12,86 @@ in Tsonic and Mojo. The [state](state.md) records outstanding work.
 
 ## 2. Module map
 
-Each row owns the public source file of the same name in `src` and
-its private folder. A subpath names a file in the same folder.
 Keep the layer order in the [HLD](HLD.md#3-layers-and-dependencies).
-A public file which declares native operations has a sibling `.rules.json`
-and a `.mojo` module. If it has a native folder, `__init__.mojo` in that
-folder owns the module. Each native package requires this initializer.
+A file declaring native operations has a sibling `.rules.json` and a
+`.mojo` implementation or a native folder with `__init__.mojo`.
 
-| Layer | File and subpaths | Responsibility |
-| --- | --- | --- |
-| Values | [path](host/path.md), posix, win32 | Lexical path operations |
-| Values | [os](host/os.md) | Host queries and constants |
-| Values | [assert](host/assert.md), strict | Assertions and failure checks |
-| Values | [buffer](io/buffer.md) | Bytes and encodings |
-| Values | [string_decoder](io/string_decoder.md) | Incomplete character sequences |
-| Values | [dns](net/dns.md), promises | Queries and DNS records |
-| Delivery | [events](io/events.md) | Listener ownership and waits |
-| Delivery | [timers](io/timers.md), promises | Scheduled calls and ticks |
-| Delivery | [stream](io/stream.md), consumers, promises | Byte streams and transforms |
-| Services | [fs](io/fs.md), promises | Files, watches and descriptors |
-| Services | [process](host/process.md) | Program resources and standard streams |
-| Services | [child_process](host/child_process.md) | Child, pipes and end status |
-| Services | [worker_threads](host/worker_threads.md) | Worker lifetime and messages |
-| Services | [tty](io/tty.md) | Terminals and terminal modes |
-| Services | [readline](io/readline.md), promises | Line input and editing |
-| Services | [util](host/util.md) | Text, options and inspection |
-| Services | [console](host/console.md) | Lines, groups, counters and timings |
-| Services | [perf_hooks](host/perf_hooks.md) | Monotonic observations |
-| Services | [crypto](host/crypto.md) | OpenSSL operations |
-| Services | [zlib](io/zlib.md) | Filters and compression |
-| Services | [url](host/url.md) | URLs and parameter entries |
-| Services | [querystring](host/querystring.md) | Legacy query syntax |
-| Network | [net](net/net.md) | Connections and listeners |
-| Network | [dgram](net/dgram.md) | Datagrams |
-| Network | [tls](net/tls.md) | Secure connections |
-| Network | [http](net/http.md) | Requests and HTTP/1 servers |
-| Network | [https](net/https.md) | HTTP with TLS |
-| Network | [http2](net/http2.md) | HTTP/2 sessions |
+Each row names one module, its allowed imports, public entry points,
+file inventory and primary tests. Shared checks use the installed
+clients under `contract/cases` in node-js. A module with a native
+folder implements its declarations in the folder's `__init__.mojo`.
+
+| Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| values | package | Linux target and ABI check | — | `src` | — | `docs/design.md` | `test/support` |
+| values | text | Shared bytes, C strings, encoding and UTC clock | — | `src/text` | — | `docs/design.md` | `test/native` |
+| values | intl | Lazy ICU symbol lookup | — | `src/intl` | — | `docs/design.md` | `test/native` |
+| values | system | Linux descriptor and error operations | text | `src/system` | — | `docs/design.md` | `test/native` |
+| values | assert | Assertions and failure checks | — | `src`, `src/assert` | `src/assert/strict.ts`, `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
+| values | path | Lexical path operations | system | `src`, `src/path` | `src/path/posix.ts`, `src/path/win32.ts`, `src/path.ts` | `docs/host/path.md` | `contract/cases/path` |
+| values | os | Host queries and constants | system, text | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
+| values | buffer | Bytes and encodings | text | `src`, `src/buffer` | `src/buffer.ts` | `docs/io/buffer.md` | `contract/cases/buffer` |
+| values | string_decoder | Incomplete character sequences | buffer, text | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
+| delivery | timers | Scheduled calls and ticks | — | `src`, `src/timers` | `src/timers/promises.ts`, `src/timers.ts` | `docs/io/timers.md` | `contract/cases/timers` |
+| delivery | events | Listener ownership and waits | system, timers | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
+| delivery | streams | Shared wait queue | events | `src/streams` | — | `docs/design.md` | `test/network` |
+| delivery | stream | Byte streams and transforms | events, string_decoder, system | `src`, `src/stream`, `src/stream/transform` | `src/stream/consumers.ts`, `src/stream/promises.ts`, `src/stream.ts` | `docs/io/stream.md` | `contract/cases/stream` |
+| services | fs | Files, watches and descriptors | buffer, path, stream, string_decoder, system, text | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
+| services | process | Program resources and standard streams | fs, os, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
+| services | console | Lines, groups, counters and timings | — | `src/console` | — | `docs/host/console.md` | `contract/cases/console` |
+| services | crypto | OpenSSL operations | system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
+| services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
+| services | querystring | Legacy query syntax | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
+| network | network | Shared TCP, TLS and HTTP transport | events, streams, system, text | `src/network` | — | `docs/design.md` | `test/network` |
+| network | net | Connections and listeners | events, network, stream, streams, string_decoder, timers | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
+| network | tls | Secure connections | events, net, network, stream, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
+| network | http | Requests and HTTP/1 servers | events, net, network, stream, streams, string_decoder, text, timers, tls, url | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
+| network | https | HTTP with TLS | crypto, events, http, net, network, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
+| tests | form | Copy from pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
+| tests | contract | Outstanding public signatures, calls and clients | — | `test/contract` | — | `docs/design.md` | `test/contract` |
+| tests | platform | Installed platform checks | — | `test/platform` | — | `docs/design.md` | `test/platform` |
+| tests | peers | Listener, TLS and HTTP checks | — | `test/network` | — | `docs/design.md` | `test/network` |
+| tests | native | Native controls | — | `test/native` | — | `docs/design.md` | `test/native` |
+| tests | support | Checks, programs and runners | form | `test/support` | — | `docs/design.md` | `test/support` |
+
+### Structure check
+
+Use the same `test/contract/structure.mjs` that checks the reference
+provider, passing the absolute installed provider root. The checker
+reads this map and each listed part, checks declarations against
+`tsonic.json` and reads each Tsonic, JavaScript and native import.
+Reject cycles, imports of a higher layer, unlisted dependencies and
+missing, repeated or obsolete paths. Enforce the [size and folder
+rules](HLD.md#4-directories) on implementation and tests. Place three
+related files with a common first word in a subject folder.
+An empty native package marker adds no unit. Public names with fixed
+input order and callbacks with a prescribed C signature are listed
+below. An unused exception fails.
+
+The module pages for the remaining groups are
+[dns](net/dns.md),
+[child_process](host/child_process.md),
+[worker_threads](host/worker_threads.md),
+[tty](io/tty.md),
+[readline](io/readline.md),
+[util](host/util.md),
+[perf_hooks](host/perf_hooks.md),
+[zlib](io/zlib.md),
+[dgram](net/dgram.md),
+[http2](net/http2.md).
+
+### Fixed inputs
+
+| File | Function | Inputs | Reason |
+| --- | --- | ---: | --- |
+| `src/fs/stats.ts` | `Dirent.constructor` | 9 | The public entry takes both names and seven kind flags. |
+| `src/fs/stats.ts` | `StatFs.constructor` | 7 | The public snapshot requires seven file system counters. |
+| `src/os/values.ts` | `CpuInfo.constructor` | 7 | The public processor record requires the model, speed and five times. |
+| `src/os/values.ts` | `NetworkAddress.constructor` | 6 | The public address record requires all six network fields. |
+| `src/process/values.ts` | `ResourceUsage.constructor` | 16 | The public snapshot preserves the order of all resource counters. |
+| `src/tls/options.ts` | `PeerCertificate.constructor` | 6 | The public certificate snapshot takes six fields. |
+| `src/url/parts.ts` | `LegacyUrl.constructor` | 12 | The public legacy parser result exposes all twelve components in order. |
+| `src/network/selection.mojo` | `_choose` | 6 | The OpenSSL protocol selection callback fixes all six inputs. |
 
 ## 3. Native rules
 
@@ -98,7 +141,7 @@ primitives, never a fallible lazy load.
 | Compression | libz.so.1 | 1.3.1 |
 | Brotli | libbrotlienc.so.1, libbrotlidec.so.1, libbrotlicommon.so.1 | 1.2.0 |
 | Zstandard | libzstd.so.1 | 1.5.7 |
-| Domain names and text | libicuuc.so.78 through .74 | 78.2 |
+| Domain names and text | libicuuc.so.99 through .74 | 78.2 |
 
 The root `recipe.yaml` declares the native packages and their version
 ranges for the conda package. It reads the package name, version, files
@@ -122,3 +165,117 @@ are independent. Native checks do not count as declaration uses.
 and nghttp2 under optimization and AddressSanitizer. Check each shared file at its exact source commit. Measure
 common operations against handwritten Mojo using the same inputs,
 compiler options and host.
+
+### Files of package
+
+- `src/__init__.mojo`
+
+### Files of text
+
+- `src/text/__init__.mojo`
+- `src/text/base64.mojo`
+- `src/text/bytes.mojo`
+- `src/text/clock.mojo`
+- `src/text/cstring.mojo`
+- `src/text/hex.ts`
+- `src/text/join.mojo`
+- `src/text/join.rules.json`
+- `src/text/join.ts`
+- `src/text/utf8.ts`
+
+### Files of intl
+
+- `src/intl/__init__.mojo`
+- `src/intl/icu.mojo`
+- `src/intl/icu.rules.json`
+- `src/intl/icu.ts`
+
+### Files of system
+
+- `src/system/__init__.mojo`
+- `src/system/context.mojo`
+- `src/system/context.rules.json`
+- `src/system/context.ts`
+- `src/system/descriptor.mojo`
+- `src/system/errno.mojo`
+- `src/system/errors.mojo`
+- `src/system/write.mojo`
+
+### Files of streams
+
+- `src/streams/wait.ts`
+
+### Files of network
+
+- `src/network/__init__.mojo`
+- `src/network/address.mojo`
+- `src/network/address.rules.json`
+- `src/network/address.ts`
+- `src/network/connection.ts`
+- `src/network/context.mojo`
+- `src/network/context.rules.json`
+- `src/network/context.ts`
+- `src/network/framing.mojo`
+- `src/network/framing.rules.json`
+- `src/network/framing.ts`
+- `src/network/headers.ts`
+- `src/network/openssl.mojo`
+- `src/network/pool.mojo`
+- `src/network/pool.rules.json`
+- `src/network/pool.ts`
+- `src/network/selection.mojo`
+- `src/network/socket.mojo`
+- `src/network/socket.rules.json`
+- `src/network/socket.ts`
+- `src/network/tls.mojo`
+- `src/network/tls.rules.json`
+- `src/network/tls.ts`
+- `src/network/token.ts`
+- `src/network/turns.ts`
+- `src/network/write.ts`
+
+### Files of form
+
+- `scripts/take-form.mjs`
+
+### Files of contract
+
+- `test/contract/missing.json`
+- `test/contract/pending.json`
+- `test/contract/uncovered.json`
+
+### Files of platform
+
+- `test/platform/numbers.out`
+- `test/platform/numbers.ts`
+- `test/platform/socket-lifetime.out`
+- `test/platform/socket-lifetime.ts`
+
+### Files of peers
+
+- `test/network/http.ts`
+- `test/network/https.ts`
+- `test/network/measure.mjs`
+- `test/network/measure.ts`
+- `test/network/pressure.mjs`
+- `test/network/pressure.ts`
+- `test/network/tls.ts`
+
+### Files of native
+
+- `test/native/callback.mojo`
+- `test/native/check.mojo`
+- `test/native/codecs.mojo`
+- `test/native/crypto.mojo`
+- `test/native/fs.mojo`
+- `test/native/fsremove.mojo`
+- `test/native/process.mojo`
+- `test/native/stream.mojo`
+
+### Files of support
+
+- `test/support/form.mjs`
+- `test/support/language.mjs`
+- `test/support/modules.mjs`
+- `test/support/modules.mojo`
+- `test/support/run.mjs`

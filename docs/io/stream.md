@@ -123,3 +123,33 @@ Verify no byte is repeated and check append redirection. Cancel a
 regular file read before delivery and resume with a second read.
 Use `test/native/stream.mojo` for direct descriptor and loop checks
 and installed clients for cancellation and borrowed files.
+
+### Files of stream
+
+- `src/stream/__init__.mojo`
+- `src/stream/completion.ts`
+- `src/stream/composition.ts`
+- `src/stream/consumers.ts`
+- `src/stream/contracts.ts`
+- `src/stream/descriptor.mojo`
+- `src/stream/duplex.ts`
+- `src/stream/endpoint.ts`
+- `src/stream/native.mojo`
+- `src/stream/native.rules.json`
+- `src/stream/native.ts`
+- `src/stream/pass-through.ts`
+- `src/stream/pipeline.ts`
+- `src/stream/platform.ts`
+- `src/stream/promises.ts`
+- `src/stream/readable-core.ts`
+- `src/stream/readable.ts`
+- `src/stream/sequence-source.ts`
+- `src/stream/state.ts`
+- `src/stream/transform/core.ts`
+- `src/stream/transform/stage.ts`
+- `src/stream/transform/state.ts`
+- `src/stream/values.ts`
+- `src/stream/writable-core.ts`
+- `src/stream/writable.ts`
+- `src/stream.rules.json`
+- `src/stream.ts`

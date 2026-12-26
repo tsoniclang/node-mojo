@@ -206,3 +206,24 @@ and OS queries. Use `src/fs/file.mojo` for whole writes and copies and
 `src/system/errors.mojo`, importing the common errno and error text
 helpers from `src/system/errno.mojo`. Use `src/system/__init__.mojo` as package
 root. Group the copy options into one typed record for both forms.
+
+### Files of fs
+
+- `src/fs/__init__.mojo`
+- `src/fs/copy.mojo`
+- `src/fs/file.mojo`
+- `src/fs/from-native.ts`
+- `src/fs/handle.mojo`
+- `src/fs/handle.rules.json`
+- `src/fs/handle.ts`
+- `src/fs/options.ts`
+- `src/fs/promises.mojo`
+- `src/fs/promises.rules.json`
+- `src/fs/promises.ts`
+- `src/fs/stats.ts`
+- `src/fs/stream-open.ts`
+- `src/fs/streams.ts`
+- `src/fs/tree.mojo`
+- `src/fs/walk.ts`
+- `src/fs.rules.json`
+- `src/fs.ts`

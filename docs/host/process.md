@@ -165,3 +165,12 @@ Credential access belongs to `src/process/account.mojo` and cgroup
 measurement belongs to `src/process/cgroup.mojo`. The native module lives in
 `src/process/__init__.mojo`. Process primitives that workers must
 never call check the thread and native worker identity first.
+
+### Files of process
+
+- `src/process/__init__.mojo`
+- `src/process/account.mojo`
+- `src/process/cgroup.mojo`
+- `src/process/values.ts`
+- `src/process.rules.json`
+- `src/process.ts`

@@ -121,79 +121,17 @@ with one stem count as one unit. Subfolders do not count. The exception
 is `src` with 28 units. Its public names are the import paths of the 28
 top-level Node modules. Private entries belong in subject folders.
 
-The system, console and intl packages have a private `__init__.mojo`.
-The tree below identifies the files supplying the initial public group.
-The module pages name additions and the paths of private files.
+The [module map](design.md#2-module-map) gives the dependencies,
+public files and owners of every source file, script and test. The
+parts named by the map list the files of each module. Keep related
+groups of three or more files with the same leading word under
+a subject folder.
 
-    tsonic.json                 node:, target mojo and private helpers
-    package.json                @tsonic/node-mojo
-    form.json
-    scripts/take-form.mjs
-    docs/
-        HLD.md, design.md, state.md, differences.md
-        host/                   path, os, process, crypto, url, console and host services
-        io/                     fs, tasks, streams and input/output services
-        net/                    sockets, DNS, TLS and HTTP
-    src/
-        __init__.mojo           package root
-        path.ts                 Linux paths
-        path/parts.ts           shared ParsedPath
-        path/lexical.ts         common lexical operations
-        path/glob.ts            pattern matching
-        path/posix.ts           POSIX surface
-        path/win32.ts           Windows surface
-        path/win32root.ts       drive and share roots
-        os.ts, os.mojo, os.rules.json
-        os/constants.ts         signal, errno and priority tables
-        os/values.ts            shared snapshots
-        process.ts, process/__init__.mojo, process.rules.json
-        process/account.mojo            process credential lookup and changes
-        process/cgroup.mojo             mounted memory controller hierarchy
-        system/context.ts, system/context.mojo, system/context.rules.json
-        process/values.ts       shared snapshots and validation
-        system/write.mojo               write protection for Linux descriptors
-        fs.ts, fs.rules.json
-        fs/__init__.mojo        native fs package
-        fs/promises.ts, fs/promises.mojo, fs/promises.rules.json
-        fs/handle.ts, fs/handle.mojo, fs/handle.rules.json    descriptor lifetime and operations
-        fs/copy.mojo            file tree copy
-        fs/walk.ts              directory traversal and glob selection
-        fs/stats.ts             shared snapshots
-        fs/options.ts           shared options and validation
-        fs/from-native.ts       conversion of Linux stat and directory fields
-        url.ts                  URL classes and conversions
-        url/parts.ts            common Node value classes
-        url/params.ts, url/params.mojo, url/params.rules.json    shared URL handles
-        url/legacy.ts           legacy URL operations
-        crypto.ts, crypto/__init__.mojo, crypto.rules.json
-        system/errno.mojo       shared errno and C error text
-        text/base64.mojo          shared Base64 byte groups
-        text/join.ts, text/join.mojo, text/join.rules.json    shared byte concatenation
-        text/cstring.mojo         bounded C buffers and external text
-        system/errors.mojo           constants and file failures
-        system/descriptor.mojo       opening, status, reads and writes
-        fs/file.mojo             whole-file operations
-        fs/tree.mojo             directory operations and tree removal
-    test/
-        contract/missing.json   exact absent public signatures
-        contract/uncovered.json declarations without a passing client
-        contract/pending.json   unfinished installed clients and dependencies
-        support/form.mjs
-        support/run.mjs         native test runner
-        support/modules.mjs     inventory and imports of every native module
-        support/modules.mojo    calls in the combined native program
-        platform/numbers.ts     installed numeric and text boundaries, with numbers.out
-        platform/socket-lifetime.ts  listener release on drop, with socket-lifetime.out
-        network/pressure.ts     installed half-close and listener checks
-        network/pressure.mjs    Linux limits and TLS identities for the listener checks
-        network/tls.ts          installed TLS half-close and context replacement
-        network/http.ts         pipelining, deadlines, limits and failure isolation
-        network/https.ts        handshake counts and agent policy separation
-        native/<module>.mojo    native clients
-        native/fsremove.mojo    isolated tree-removal test
-        native/codecs.mojo      encoding vectors and split inputs
-        native/check.mojo       shared test operations
-        support/language.mjs    invokes the reference scope and client checks
+At the root `tsonic.json` identifies the package, target and private
+modules. `package.json` names `@tsonic/node-mojo`. `recipe.yaml`
+installs the package and native dependencies. `form.json` pins the
+shared files. The design pages in `docs/host`, `docs/io` and `docs/net`
+describe host services, I/O and network protocols respectively.
 
 ## 5. Resources and errors
 

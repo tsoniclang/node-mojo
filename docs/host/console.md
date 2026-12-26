@@ -1,9 +1,9 @@
 # node:console
 
 The [node-js console form](https://github.com/tsoniclang/node-js/blob/main/docs/host/console.md)
-requires `node:stream` for both the default and custom writers. The shared
-stream group supplies that owner before this module is installed. A
-pending console client names `node:stream` as its missing dependency.
+requires `node:stream` for both default and custom writers. The
+installed clients require `node:console` itself. The timer client
+also checks the `onWarning` listener of `node:process`.
 
 Copy the portable Tsonic console logic and formatting from node-js.
 Each Console owns counters, timers and indentation. Module calls use a
@@ -23,3 +23,7 @@ The state declarations have their implementation and rules in
 The default writer and user-supplied sinks share formatting and differ
 only in delivery. Verify separate stderr, delayed completion, counters,
 group indentation, monotonic timings and a failing supplied sink.
+
+### Files of console
+
+- `src/console/__init__.mojo`

@@ -56,3 +56,13 @@ at both extremes. Leading-zero widths count ASCII bytes.
 These functions need no native declaration. Only relative resolution
 uses the same current directory query as [process](process.md). Parsing and
 matching never read a directory.
+
+### Files of path
+
+- `src/path/glob.ts`
+- `src/path/lexical.ts`
+- `src/path/parts.ts`
+- `src/path/posix.ts`
+- `src/path/win32.ts`
+- `src/path/win32root.ts`
+- `src/path.ts`

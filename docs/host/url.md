@@ -73,3 +73,27 @@ result exactly once. The library load can fail. Invalid input gives the
 empty conversion result specified by Node. No native call retains a loan
 or calls the program. Check both domain directions, invalid updates,
 live aliases, sorted entries, file paths and legacy resolution.
+
+### Files of url
+
+- `src/url/__init__.mojo`
+- `src/url/authority.ts`
+- `src/url/endpoint.ts`
+- `src/url/host.mojo`
+- `src/url/host.rules.json`
+- `src/url/host.ts`
+- `src/url/ipv4.ts`
+- `src/url/ipv6.ts`
+- `src/url/legacy.ts`
+- `src/url/list.ts`
+- `src/url/params.mojo`
+- `src/url/params.rules.json`
+- `src/url/params.ts`
+- `src/url/parser.ts`
+- `src/url/parts.ts`
+- `src/url/path.ts`
+- `src/url/percent.ts`
+- `src/url/query.ts`
+- `src/url/record.ts`
+- `src/url/setters.ts`
+- `src/url.ts`

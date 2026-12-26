@@ -23,3 +23,8 @@ search parameter sorting. Escape and unescape operate on one component.
 Use the shared clients for empty text, adjacent and custom separators,
 escaped punctuation, literal plus, invalid escapes, duplicate names,
 Unicode, and finite and unlimited entry counts.
+
+### Files of querystring
+
+- `src/querystring/options.ts`
+- `src/querystring.ts`

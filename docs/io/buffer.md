@@ -68,3 +68,10 @@ the expected results of recoverable conversions. Check each split of
 the input in the incremental decoder, including a split inside a pair.
 The platform client checks the low byte of a supplementary character
 and the complete pair for an explicit UTF-16LE encoding.
+
+### Files of buffer
+
+- `src/buffer/encoding.ts`
+- `src/buffer.mojo`
+- `src/buffer.rules.json`
+- `src/buffer.ts`

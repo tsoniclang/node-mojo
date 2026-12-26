@@ -85,3 +85,17 @@ reuse after cancellation. Under address checking, drop a source with
 an outstanding handler, verify cancellation and count one release.
 Exercise two errors after explicit close in the common client. The JavaScript transport has the same
 callback ownership at its own platform edge.
+
+### Files of events
+
+- `src/events/__init__.mojo`
+- `src/events/transport.mojo`
+- `src/events/transport.rules.json`
+- `src/events/transport.ts`
+- `src/events/wake.mojo`
+- `src/events/wake.rules.json`
+- `src/events/wake.ts`
+- `src/events/warning.mojo`
+- `src/events/warning.rules.json`
+- `src/events/warning.ts`
+- `src/events.ts`

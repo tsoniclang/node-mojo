@@ -116,3 +116,16 @@ Require delivery of every byte and both shutdown directions.
 Reject ten concurrent connections with the wrong trust root, verify
 one error per connection, then serve a valid peer on the same listener.
 Repeat while closing the service and check that all errors precede close.
+
+### Files of tls
+
+- `src/tls/__init__.mojo`
+- `src/tls/handles.mojo`
+- `src/tls/handles.rules.json`
+- `src/tls/handles.ts`
+- `src/tls/identity.ts`
+- `src/tls/options.ts`
+- `src/tls/peer.mojo`
+- `src/tls/settings.ts`
+- `src/tls.rules.json`
+- `src/tls.ts`

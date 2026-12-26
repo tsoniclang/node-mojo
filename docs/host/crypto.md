@@ -43,3 +43,9 @@ load. Library operations can fail and report the relevant code.
 Test installed round trips, digest aliases, invalid names, offset
 slices, shared handles, error after finalization, verification failure
 and native size limits. Keep the same test vectors on every platform.
+
+### Files of crypto
+
+- `src/crypto/__init__.mojo`
+- `src/crypto.rules.json`
+- `src/crypto.ts`

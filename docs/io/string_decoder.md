@@ -41,3 +41,9 @@ releases only private storage, with no calls into the program.
 Split valid multibyte text at each position, mix valid and invalid
 sequences, end in the middle of a sequence, reuse after end and
 compare all aliases. Test offset slices and base64 boundaries.
+
+### Files of string_decoder
+
+- `src/string_decoder.mojo`
+- `src/string_decoder.rules.json`
+- `src/string_decoder.ts`

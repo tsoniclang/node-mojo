@@ -43,3 +43,11 @@ records, release acquired storage before returning and read thread-local
 errno. Propagate system and range failures. Account and environment access
 use the program thread because the library may return shared storage.
 No function keeps a loan or invokes a program callback.
+
+### Files of os
+
+- `src/os/constants.ts`
+- `src/os/values.ts`
+- `src/os.mojo`
+- `src/os.rules.json`
+- `src/os.ts`
