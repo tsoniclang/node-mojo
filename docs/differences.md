@@ -23,6 +23,7 @@ numbers and the wire formats of protocols still apply.
 | Text | UTF-8 byte offsets and ordering. Use UTF-16 units only for a named encoding or format that requires them. | JavaScript strings have UTF-16 code units. |
 | Buffer Latin-1 and ASCII | One low byte per Unicode scalar. The explicit UTF-16LE encoding writes surrogate pairs. | One low byte per UTF-16 code unit. |
 | Scheduling and lifetime | Ref flags do not extend the lifetime of main. Await needed work in main. | Referenced work can keep the event loop running. |
+| Numeric fields in `util.format` | `%d`, `%i` and `%f` parse trimmed text with `float64.parse`, giving NaN if it fails, and `%i` discards the fraction. | Node uses Number, parseInt and parseFloat respectively. |
 | Numeric edge cases | Rounding, overflow and special values follow native operations. | Number operations follow JavaScript. |
 
 Common clients exercise values where the results agree. Keep platform-only

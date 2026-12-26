@@ -15,8 +15,8 @@ ties. A mark name denotes the most recently inserted mark.
 
 `src/perf_hooks.ts` supplies the public classes. Resolve and validate
 measure endpoints before recording. A reversed pair can yield a negative
-duration. An explicit negative duration, three endpoints or a missing
-mark fail. Copy detail into each returned record. Delivery runs at most
+duration. A negative duration with one endpoint, three fields or a
+missing mark fail. With no endpoint, ignore the duration. Copy detail into each returned record. Delivery runs at most
 once per queued turn. Disconnect discards queued entries and permits
 a later registration. Releasing an observer ends its callback.
 

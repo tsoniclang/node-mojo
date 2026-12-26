@@ -52,7 +52,9 @@ and the selected options. Quote and escape text, apply the length
 limits and color settings, then lay out the items within the break
 length. For partial byte views the visible range alone determines the
 displayed length. The input retains its order. `src/util/numbers.ts`
-owns numeric separators and complete or prefix parsing. No operation
+owns numeric separators. Parse all three numeric format fields with
+`float64.parse` after trimming the text. For `%i` drop the fractional
+part. A failed parse gives NaN. No operation
 inspects an arbitrary object.
 
 ## Proof
