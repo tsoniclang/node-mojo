@@ -18,11 +18,11 @@ operations use read-only input for one call and newly owned results.
 
 | Operation | Behavior |
 | --- | --- |
-| byteLengthText | Count UTF-8 bytes directly, encoded bytes for single byte and explicit UTF-16 encodings, pairs of hex digits, or base64 groups adjusted for terminal padding. An unrecognized label selects the UTF-8 byte count. |
+| byteLengthText | Count UTF-8 bytes by default, including for unknown labels. Count the requested units for single-byte and UTF-16LE encodings. Divide the input byte count by two for hex. For Base64 remove up to two terminal padding bytes, then multiply the remaining byte count by three and divide by four. Round both divisions down. |
 | encodeText | UTF-8 uses the string's bytes. UTF-16LE uses low byte first and surrogate pairs for supplementary characters. Latin-1 and ASCII use the low byte of each Unicode scalar. Decode complete hexadecimal pairs through the first invalid pair. Accept both base64 alphabets and whitespace, and stop at padding. |
-| transcodeBytes | Normalize the two character encodings. Convert through code points without a retained intermediate byte array. Apply replacement on malformed input and substitution for an unrepresentable target character as specified by the reference. Reject unsupported conversions. |
+| transcodeBytes | Return an empty result for empty input. Otherwise normalize both character encodings, reject unsupported conversions and write each converted scalar directly to the output. |
 | isAsciiBytes, isUtf8Bytes | Validate the actual span, including its offset. UTF-8 rejects overlong encodings, surrogate ranges, incomplete sequences and values above U+10FFFF. |
-| maxLengthNative, stringMaxLengthNative | Return the limits of the native count and string types. Buffer allocation also enforces the Tsonic count limit. |
+| maxLengthNative, stringMaxLengthNative | Return 4,294,967,295 as `uint64` and `uint32` respectively. The array count is limited to `uint32`. |
 
 No platform state or callbacks. These functions can run on any thread.
 Length queries, validation and constant reads give values on every input.
@@ -45,14 +45,14 @@ directly into the incremental decoder's result and returns the number
 of input bytes consumed. It adds padding only for standard Base64 at
 the end. Neither operation retains a loan or has a fallible host call.
 
-Buffer.byteLength uses the source byte count for hex and base64 and
-subtracts up to two trailing padding characters before counting base64
-groups. Actual decoding accepts whitespace and stops at padding or an
-invalid hex pair. Raw transcode labels keep their own platform errors.
-A malformed UTF-8 to UTF-16LE or UTF-16LE to UTF-8 conversion reports
-U_INVALID_CHAR_FOUND. Other conversions use replacement or a question
-mark for an unavailable target character. A Latin-1 or ASCII byte
-expands directly into UTF-16LE. Check malformed sequences and incomplete
+Malformed UTF-8 converted to UTF-16LE and unpaired UTF-16LE surrogates
+converted to UTF-8 raise `U_INVALID_CHAR_FOUND`. In other conversions use
+the replacement character for malformed text and `?` for an unavailable
+target character. Expand Latin-1 and ASCII bytes directly into UTF-16LE.
+
+A trailing odd UTF-16LE byte becomes U+FFFD in UTF-16LE output. For
+UTF-8 output it raises `U_INVALID_CHAR_FOUND` if it is the only byte.
+Otherwise discard it. Check malformed sequences and incomplete
 pairs with the Node 26.13.1 controls.
 
 ## Checks
