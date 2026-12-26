@@ -8,10 +8,8 @@ build uses Linux x86-64, Mojo 1.3.0 and the Node 26.13.1 interface.
 The signature check compares each public entry with the JavaScript
 provider. The use check counts the declarations reached by common
 clients that build and run against this package.
-[Missing signatures](../test/contract/missing.json) and
-[uncovered declarations](../test/contract/uncovered.json) are distinct.
-Every operation in [pending clients](../test/contract/pending.json) must produce
-the exact listed diagnostic. Any other failure or unexpected pass fails.
+The runner rejects any missing or extra signature, any failed client
+and any public declaration that no passing client reaches.
 
 | Group | Checks |
 | --- | --- |

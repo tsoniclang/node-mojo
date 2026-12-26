@@ -8,7 +8,7 @@ fixes how a program uses this library.
 [common design](https://github.com/tsoniclang/node-js/blob/main/docs/design.md)
 owns the complete signatures, options, status codes, timing of failures
 and controls. A module page here specifies how to implement that contract
-in Tsonic and Mojo. The [state](state.md) records outstanding work.
+in Tsonic and Mojo. The [state](state.md) records verification requirements.
 
 ## 2. Module map
 
@@ -58,7 +58,6 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | network | https | HTTP with TLS | crypto, events, http, net, network, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
 | network | http2 | HTTP/2 sessions and streams | events, http, net, network, stream, streams, string_decoder, timers, tls, url | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
 | tests | form | Copy from pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
-| tests | contract | Outstanding public signatures, calls and clients | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | platform | Installed platform checks | — | `test/platform` | — | `docs/design.md` | `test/platform` |
 | tests | peers | Listener, TLS and HTTP checks | — | `test/network` | — | `docs/design.md` | `test/network` |
 | tests | native | Native controls | — | `test/native` | — | `docs/design.md` | `test/native` |
@@ -256,12 +255,6 @@ compiler options and host.
 ### Files of form
 
 - `scripts/take-form.mjs`
-
-### Files of contract
-
-- `test/contract/missing.json`
-- `test/contract/pending.json`
-- `test/contract/uncovered.json`
 
 ### Files of platform
 

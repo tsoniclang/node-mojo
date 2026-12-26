@@ -180,8 +180,8 @@ describe host services, I/O and network protocols respectively.
 
 [Common exclusions](https://github.com/tsoniclang/node-js/blob/main/docs/HLD.md#excluded-node-modules)
 apply on every target. No further exclusion is approved for this provider.
-The module map names the expected modules. Completion requires every signature
-and every client with empty lists of unfinished operations and uses.
+The module map names the expected modules. Every signature must match,
+every common client must pass and every public declaration must be used.
 
 ## 7. Tests
 
@@ -189,15 +189,12 @@ The [reference runner](https://github.com/tsoniclang/node-js/blob/main/docs/desi
 owns the clients, fixtures, output and Node controls. Select this package
 through `TSONIC_PROVIDER` and `tsonic-mojo/test/support/client.mjs`
 through `TSONIC_DRIVER`. Build and run each unchanged client with the
-installed library. `test/contract/pending.json` records each pending client and
-the missing module. Each client runs. Unknown or duplicate paths, a listed
-pass and an unlisted failure all fail the check. Report pending clients
-separately. `test/support/language.mjs` calls the pinned JavaScript
+installed library. `test/support/language.mjs` calls the pinned JavaScript
 structure checker, `test/contract/scope.mjs` and
 `test/support/run.mjs` from node-js. Its providers and generated sources
-stay in `contract/cases` and the reference support modules. Compare the
-precise sorted missing signatures and uncovered declarations as specified
-in the reference design. Only clients which pass all checks count.
+stay in `contract/cases` and the reference support modules. Check all
+client names against that inventory. Only clients which pass all checks
+count towards declaration coverage.
 Repeat the abort and terminal clients against the built executable.
 
 Check both scopes against the same public inventory in both directions,
@@ -225,5 +222,5 @@ and the installed [HTTP](net/http.md#native-rules-and-proof) and
 [HTTPS](net/https.md#native-rules-and-proof) clients.
 The two restricted processes use systemd's per-service descriptor and
 address family limits. No settings change outside the test processes. No provider-only case contributes to
-common declaration coverage or appears in the pending list.
+common declaration coverage.
 Use bounded memory, swap, tasks, output and time for every build and run.
