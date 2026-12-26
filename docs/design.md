@@ -62,6 +62,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | tests | peers | Listener, TLS and HTTP checks | — | `test/network` | — | `docs/design.md` | `test/network` |
 | tests | native | Native controls | — | `test/native` | — | `docs/design.md` | `test/native` |
 | tests | support | Checks, programs and runners | form | `test/support` | — | `docs/design.md` | `test/support` |
+| tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
 
 ### Structure check
 
@@ -159,6 +160,21 @@ The release check installs both providers with npm and compiles one
 program that uses both.
 
 ## 6. Tests
+
+### Paired measurements
+
+Run the [paired measurements](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#paired-measurements)
+on one core. Require identical results before comparing times. Keep
+measurements separate from declaration coverage and ordinary tests.
+
+The shared Node and HTTP clients live in node-js. The handwritten
+Mojo code uses standard library strings and lists, libc files and
+directories, libcurl for the HTTPS URL, OpenSSL for SHA-256 and HMAC,
+zlib for gzip and libevent for HTTP. These comparison dependencies
+are confined to tests. Both builds use the same optimization level.
+A listener list dispatches two callbacks and counts the deliveries.
+
+### Contract checks
 
 Keep all public clients and their expected results with node-js.
 The [runner](HLD.md#7-tests) compares this provider's exports and
@@ -323,3 +339,9 @@ compiler options and host.
 - `test/support/modules.mjs`
 - `test/support/modules.mojo`
 - `test/support/run.mjs`
+
+### Files of cost
+
+- `test/cost/node.mojo`
+- `test/cost/files.mojo`
+- `test/cost/http.mojo`
