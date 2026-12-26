@@ -23,7 +23,7 @@ requirements:
     - libzlib >=1.3,<2
     - libbrotlidec >=1.2,<2
     - c-ares >=1.34,<2
-    - libnghttp2 >=1.68,<2
+    - libnghttp2 >=1.69,<2
     - libbrotlienc >=1.2,<2
     - zstd >=1.5,<2
 

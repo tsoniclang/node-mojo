@@ -36,7 +36,16 @@ stream's error. Close prevents new requests, drains live streams and
 ends the transport. End of data and protocol close are distinct, since
 data can remain readable after both ends have finished sending.
 
-`engine.ts` is the sole boundary to libnghttp2.so.14, tested with 1.68.0.
+`engine.ts` is the sole boundary to libnghttp2.so.14, version 1.69 or later.
+[1.68](https://github.com/nghttp2/nghttp2/blob/v1.68.0/lib/nghttp2_session.c#L3620-L3640)
+ends the connection on a request with an empty path or a status field.
+[1.69](https://github.com/nghttp2/nghttp2/blob/v1.69.0/lib/nghttp2_session.c)
+resets the stream and leaves other requests usable, as Node requires.
+Check the version on session creation and report an older library by name.
+A local or remote reset with an error other than CANCEL reports
+`ERR_HTTP2_STREAM_ERROR` to the stream. Cancel and normal close before
+the response finishes report premature close to the waiting reader.
+
 `engine.mojo` loads it on first session creation. `frames.mojo` contains
 the C records and nonraising callbacks. nghttp2 owns HPACK, frame
 validation, continuation, flow control, reset and GOAWAY. Use the

@@ -143,7 +143,7 @@ primitives, never a fallible lazy load.
 | --- | --- | --- |
 | Digests and TLS | libcrypto.so.3, libssl.so.3 | 3.5.5 |
 | Raw DNS | libcares.so.2 | 1.34.6 |
-| HTTP/2 | libnghttp2.so.14 | 1.68.0 |
+| HTTP/2 | libnghttp2.so.14 | 1.72.0 |
 | Compression | libz.so.1 | 1.3.1 |
 | Brotli | libbrotlienc.so.1, libbrotlidec.so.1, libbrotlicommon.so.1 | 1.2.0 |
 | Zstandard | libzstd.so.1 | 1.5.7 |
