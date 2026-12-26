@@ -1,10 +1,10 @@
 # node:path
 
-The public forms are those of node-js `docs/host/path.md`. The Linux and
-POSIX forms use slash rules. Windows paths use both separators on every
+The public forms are those of node-js `docs/host/path.md`. POSIX paths on
+Linux and macOS use slash rules. Windows paths use both separators on every
 host. The functions are lexical. Resolution can ask `system/context.ts` for the
 working directory and the current directory of a specific drive. `./path/parts` owns the
-single copied `ParsedPath`. `path/posix.ts` forwards the Linux operations
+single copied `ParsedPath`. `path/posix.ts` forwards the POSIX operations
 and type. `join` and `resolve` each take one `...parts: Slice<string>`.
 They read the supplied arguments in place and accept zero or more.
 
@@ -29,15 +29,17 @@ The following rows describe POSIX paths.
 | `basename` | the last part, without trailing `/`; with a suffix, without the suffix unless the part is the suffix. The whole path as suffix gives an empty text. |
 | `extname` | from the last `.` of the last part, unless it is the first character or the part is `..` |
 
-Reduce slash-separated components once. The prefix of the split list
-is the stack of retained names. Lend each component for comparison,
-then exchange it with a discarded slot if it moves. Pop only a normal component for `..`,
-keep unresolved parents on relative paths and join the retained slice.
-The same operation serves POSIX and Windows paths after separating
-the root. Check repeated slashes, parents above the root, Unicode
-names and trailing separators.
+`reduced` in `path/lexical.ts` compacts complete components in one
+UTF-8 byte buffer. Only ASCII slash and dot have special meaning.
+The write cursor never passes the read cursor. Skip empty components
+and `.`. For `..`, remove the last ordinary component if present.
+Protect the root and any leading parents retained on a relative path.
+Keep a trailing separator when the caller requests it. Windows paths
+use the same reduction after separating the root and converting
+separators to slashes. Check repeated slashes, parents above the root,
+Unicode names and trailing separators.
 
-Walk each path with `Position`. Retain the original bounds of the last
+For `basename`, walk the path with `Position`. Retain the original bounds of the last
 component while comparing a suffix. If the suffix equals the full path
 the result is empty. An empty suffix or one longer than the full path in
 UTF-8 bytes uses ordinary basename. For a longer suffix ending in the
