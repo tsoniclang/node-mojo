@@ -19,6 +19,15 @@ function rejectLimits(): void {
     } catch (error) {
         if (!error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) throw move(error);
     }
+    let flags = new WorkerOptions();
+    flags.execArgv = ["--no-warnings"];
+    flags.argv = ["grandchild"];
+    try {
+        const worker = new Worker(argv()[1], flags);
+        throw new Error("accepted VM flag");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) throw move(error);
+    }
     stdout().write("worker limits\n");
 }
 

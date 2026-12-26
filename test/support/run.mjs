@@ -43,10 +43,10 @@ function expected(output) {
     return [...output.matchAll(/^== (.*)$/gm)].map(([line, name]) => name === "own" ? line + "\n" : line + "\n" + readFileSync(join(cases, name + ".out"), "utf8")).join("");
 }
 
-async function check(name, sanitize = false) {
+async function check(name, sanitizer) {
     const binary = join(work, name + ".bin");
     const [program, ...args] = limits;
-    const flags = sanitize ? ["-O1", "--sanitize", "address"] : ["-O3"];
+    const flags = sanitizer ? ["-O1", "--sanitize", sanitizer] : ["-O3"];
     const source = name === "modules" ? combined(work, root, runtime) : join(root, "test/native", name + ".mojo");
     const built = await run(program, [...args, "300",
         mojo, "build", ...flags, "-I", join(work, "modules"), "-I", join(root, "test/native"), source, "-o", binary], {});
@@ -55,18 +55,29 @@ async function check(name, sanitize = false) {
     const { ok, output, errors } = await run(program, [...args, "45", binary, "one two", "é"], { cwd: work, env, timeout: 60000 });
     if (!ok) return output + errors.slice(0, 4000);
     if (name === "process" && errors !== "0123456789".repeat(20000)) return "Incomplete stderr write";
-    if (sanitize && errors) return errors.slice(0, 4000);
+    if (sanitizer && errors) return errors.slice(0, 4000);
     const want = expected(output);
     if (output !== want || !output) return `wanted:\n${want}\nis:\n${output}`;
-    return name === "callback" && !sanitize ? check(name, true) : null;
+    return null;
+}
+
+function builds(name) {
+    if (name === "stream") return ["", "address", "thread"];
+    if (name === "callback") return ["", "address"];
+    return [""];
 }
 
 const failed = [];
 let next = 0;
 await Promise.all(Array.from({ length: 2 }, async () => {
     while (next < programs.length) {
-        const name = programs[next++], reason = await check(name);
-        if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
+        const name = programs[next++];
+        const errors = [];
+        for (const mode of builds(name)) {
+            const reason = await check(name, mode);
+            if (reason !== null) errors.push(`${mode || "-O3"}\n${reason}`);
+        }
+        if (errors.length) failed.push(`FAIL ${name}\n${errors.join("\n")}`);
     }
 }));
 for (const text of failed) console.log(text);

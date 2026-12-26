@@ -10,9 +10,9 @@ const env = { ...process.env, TSONIC_PROVIDER: root,
 const filters = process.argv.slice(2);
 const tasks = [["contract/scope", ...filters], ["support/run", ...filters]];
 if (!filters.length) tasks.unshift(["contract/structure", root]);
-if (!filters.length) tasks.push(["support/run", "--platform"], ["network/pressure"]);
+if (!filters.length) tasks.push(["support/run", "--platform"], ["network/pressure"], ["support/lifetimes"]);
 for (const [script, ...args] of tasks) {
-    const owner = script === "network/pressure" ? root : source;
+    const owner = script === "network/pressure" || script === "support/lifetimes" ? root : source;
     const result = spawnSync(process.execPath, [join(owner, "test", script + ".mjs"), ...args],
         { env, timeout: 3600000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" });
     if (result.error) throw result.error;
