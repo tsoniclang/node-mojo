@@ -34,6 +34,12 @@ on every path including a failed finalization. A repeated HMAC digest
 returns no bytes. The context keeps the provider alive until its last
 call. The key owner frees an EVP key or wipes secret material once.
 
+The native file keeps one lazy digest table per loop from the shared
+system loader. Hash, HMAC and signature contexts retain the table until
+their own last call. A copied hash owns an independent EVP context and
+shares the table. Context creation, updates and release use the saved
+typed addresses. Workers load the functions they need themselves.
+
 A synchronous operation borrows its byte spans. Asynchronous calls
 move their inputs to one pool job. Parameter values are captured
 before the first wait. Cancellation leaves the job responsible for
@@ -44,7 +50,10 @@ OpenSSL performs digest, cipher, signature, key derivation, agreement
 and equal-length comparison. Refuse unequal lengths before comparison.
 Use the kernel random source for random buffers and UUIDs. Retry a
 short read or interruption. Sample an integer range without modulo bias.
-The UUID has version four and the standard variant.
+The UUID has version four and the standard variant. The loop refills a
+block of 128 identifiers on demand. It consumes each set of 16 random
+bytes only once and advances the cursor only after a successful refill.
+This does not change the source or behavior of the other random calls.
 
 Return false for a signature mismatch. Keep configuration errors and
 authentication failures distinct. Reject a provider refusal for an
