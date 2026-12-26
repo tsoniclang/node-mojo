@@ -200,6 +200,29 @@ Measure each server's user and system time separately through
 connection just before and after each timed workload. Keep elapsed
 time, peak memory and main thread time as separate measurements.
 
+### Loopback measurements
+
+On 2026-12-26 the two servers run on an AMD Ryzen 9 5900X, Linux
+7.0.0-44-generic on Ubuntu 26.04.1 x86-64. Node 26.13.1 runs the
+JavaScript server and both clients. Mojo 1.3.0 builds the installed
+Tsonic program with node-mojo 0.1.0 (`4015bfc`) and the shared
+network files of globals-mojo `637581a`. Pin the server to CPU 0
+and the client to CPU 1, separate physical cores. The short run uses
+100 persistent connections, 10 warm-up and 500 measured requests each.
+The large run transfers one 100,000,000-byte body. A separate test of
+delayed requests runs on the same CPU set.
+
+Each column gives the median of five paired runs. CPU totals and their
+components have independent medians. Memory is the server process peak.
+These figures cover only the measured local workload.
+
+| Server | Reply size | Elapsed s | User s | System s | Total CPU s | Peak KiB | Replies/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Node | 12 bytes | 0.8485 | 0.3760 | 0.4330 | 0.8196 | 84,580 | 58,928 |
+| Mojo | 12 bytes | 0.8042 | 0.3740 | 0.4205 | 0.7813 | 12,764 | 62,171 |
+| Node | 100 MB | 0.1220 | 0.0174 | 0.0474 | 0.0661 | 161,620 | 8.20 |
+| Mojo | 100 MB | 0.0977 | 0.0061 | 0.0525 | 0.0578 | 108,980 | 10.24 |
+
 ### Files of http
 
 - `src/http/__init__.mojo`
