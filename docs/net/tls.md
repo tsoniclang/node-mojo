@@ -48,9 +48,9 @@ reimplement ticket protection in the library. HTTPS uses the same
 context operations. The shared `test/network/tls.mojo` in globals-mojo
 checks transfer, resumption and wrong lengths. A TLS or HTTPS listener
 supplies the two client verification flags and ordered authorities to
-the [shared server context](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/tls.md#provider-and-context).
-That context owns the session id for both the default listener and
-the server selected by name.
+the [shared server context](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/tls.md#context-lifetime).
+OpenSSL uses the resulting session ID context for the default listener
+and for a server selected by name.
 
 ## Implementation
 

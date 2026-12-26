@@ -222,7 +222,7 @@ time, peak memory and main thread time as separate measurements.
 
 ### Loopback measurements
 
-On 2026-12-26 the two servers run on an AMD Ryzen 9 5900X, Linux
+The two servers run on an AMD Ryzen 9 5900X, Linux
 7.0.0-44-generic on Ubuntu 26.04.1 x86-64. Node 26.13.1 runs the
 JavaScript server and both clients. Mojo 1.3.0 builds the installed
 Tsonic program with node-mojo 0.1.0 (`4015bfc`) and the shared
