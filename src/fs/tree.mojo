@@ -78,6 +78,10 @@ def byte_at(address: Int) -> UInt8:
 
 
 # A `struct dirent` has its kind at 18 and its name at 19.
+def _filename(entry: Int) -> Pointer[UInt8, ImmUnsafeAnyOrigin]:
+    return Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=entry + 19)
+
+
 def is_dots(entry: Int) -> Bool:
     var name = entry + 19
     var dot = UInt8(ord("."))
@@ -131,8 +135,7 @@ def scan_folder(path: String, collect_kinds: Bool, mut kinds: List[UInt8]) raise
                 var kind = byte_at(entry + 18)
                 if kind == 0:
                     var info = StatBuffer(fill=0)
-                    var filename = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=entry + 19)
-                    if external_call["fstatat", Int32](folder, filename, info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
+                    if external_call["fstatat", Int32](folder, _filename(entry), info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
                         var code = errno()
                         raise path_failure("fstatat", path, code)
                     kind = kind_of_mode(mode_of(info))
@@ -150,7 +153,7 @@ def names_in(path: String) raises -> List[String]:
 
 
 def unlink_at(folder: Int32, entry: Int, flags: Int32, path: String, force: Bool) raises:
-    if external_call["unlinkat", Int32](folder, entry + 19, flags) != 0:
+    if external_call["unlinkat", Int32](folder, _filename(entry), flags) != 0:
         var code = errno()
         if not (force and code == ENOENT):
             raise path_failure("unlink", path + "/" + copied(entry + 19), code)
@@ -162,7 +165,7 @@ def remove_at(folder: Int32, entry: Int, path: String, force: Bool) raises:
     # 4 is a folder, and 0 means that the file system does not say.
     if kind == 4 or kind == 0:
         var flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
-        var child = external_call["openat", Int32, num_fixed_args=3](folder, entry + 19, flags)
+        var child = external_call["openat", Int32, num_fixed_args=3](folder, _filename(entry), flags)
         if child >= 0:
             empty_folder(child, path + "/" + copied(entry + 19), force)
             unlink_at(folder, entry, AT_REMOVEDIR, path, force)
