@@ -9,8 +9,8 @@ are in `contract/cases/https` of node-js.
 `src/https.ts` owns overloads and the secure agent.
 `src/https/options.ts` owns settings. `src/https/handles.ts` supplies
 a TLS connection to the existing HTTP client and `src/https/server.ts`
-uses that same composition for a server. Retain the
-[shared TLS listener](tls.md#implementation) in both wrappers. Hand
+uses HTTP’s server path. The HTTP and HTTPS server wrappers retain the
+[shared TLS listener](tls.md#implementation). Hand
 the closed endpoint associated with a failed handshake to
 `onClientError`, as well as reporting the error to `onError`. A
 successful connection starts TLS listeners before HTTP on the same
