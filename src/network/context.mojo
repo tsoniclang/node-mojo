@@ -1,6 +1,6 @@
 from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
-from .openssl import OpenSSL, clear_errors, symbol, take_error
+from ..system.openssl import OpenSSL, clear_errors, symbol, take_error
 from .selection import Hooks, install
 from ..text.cstring import copied
 

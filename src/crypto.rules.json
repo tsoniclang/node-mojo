@@ -1,6 +1,0 @@
-{
-    "digestText": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] },
-    "digestBytes": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
-    "randomList": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}] },
-    "uuidText": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] }
-}

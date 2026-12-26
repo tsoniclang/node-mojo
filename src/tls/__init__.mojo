@@ -1,5 +1,5 @@
 from ..network.context import NativeContext, tlsContext, Get, configure_suites
-from ..network.openssl import symbol
+from ..system.openssl import symbol
 from ..network.tls import NativeSession
 from ..text.cstring import copied
 from .peer import certificate

@@ -1,5 +1,6 @@
 # The imports come from the actual file lists. Use both providers even for shared files.
 from std.ffi import ErrNo
+from std.memory import ArcPointer
 
 
 @fieldwise_init
@@ -18,6 +19,7 @@ def runtime() raises rt_fault.Failure:
     var shared = rt_shared.Shared[Int, False](1)
     rt_count.addowner[False](shared.counts())
     _ = rt_count.leaveowner[False](shared.counts())
+    _ = rt_events.Events()
     _ = rt_fault.divisor("check")
     _ = rt_frame.closed()
     _ = rt_inbox.Lock()
@@ -69,7 +71,7 @@ def check_web(mut loop: rt_loop.Loop) raises:
     if web_network_framing.asciiRun(Span(header), 58) != 1:
         raise Error("Header marker")
     var context = web_network_context.tlsContext(False, False, True, 0x303, 0x304)
-    _ = web_network_openssl.OpenSSL()
+    _ = web_system_openssl.OpenSSL()
     _ = web_network_selection.Hello(False, [])
     var sock = web_network_socket.socketOpen(4, False)
     web_network_socket.socketClose(loop, sock)
@@ -113,7 +115,7 @@ def check_node_network(mut loop: rt_loop.Loop) raises:
     if node_network_framing.asciiRun(Span(header), 58) != 1:
         raise Error("Header marker")
     var context = node_network_context.tlsContext(False, False, True, 0x303, 0x304)
-    _ = node_network_openssl.OpenSSL()
+    _ = node_system_openssl.OpenSSL()
     _ = node_network_selection.Hello(False, [])
     var sock = node_network_socket.socketOpen(4, False)
     node_network_socket.socketClose(loop, sock)
@@ -132,7 +134,11 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node._linux()
     _ = node_buffer.maxLengthNative()
     _ = node_system_write.write_all(1, "".as_bytes())
-    _ = node_crypto.randomList(1)
+    var callback = rt_callback.Called[Int](Callback(), 0)
+    try:
+        callback.finish(callback.at, loop)
+    except error:
+        raise Error(error.text)
     var registration = node_events_transport.nativeTurn(loop, Callback())
     node_events_transport.nativeRefresh(loop, registration)
     node_events_transport.nativeCancel(loop, registration)
@@ -175,6 +181,30 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node_url_params.URLHandle()
 
 
+def node_crypto_checks() raises:
+    var library = node_system_openssl.OpenSSL()
+    var bytes: List[UInt8] = [1, 2, 3]
+    if len(node_crypto_functions.digest(library.crypto(), "SHA256", Span(bytes))) != 32:
+        raise Error("Digest width")
+    var derived = List[UInt8](length=16, fill=0)
+    var kdf = node_crypto_derivation.Derivation(node_crypto_algorithms.digest_type(library.crypto(), "sha256"))
+    var salt: List[UInt8] = [4, 5, 6]
+    kdf.pbkdf(library.crypto(), Span(bytes), Span(salt), 2, derived)
+    _ = node_crypto_kdf.Settings.pbkdf(2, 16, "sha256")
+    var details = node_crypto_material.Details("RSA", None, None, None)
+    if node_crypto_pkey.family(details) != "RSA":
+        raise Error("Key family")
+    var key = node_crypto_keys.secret_key(Span(bytes))
+    if not (node_crypto_handles.NativeCryptoKey(key.key) is key):
+        raise Error("Key identity")
+    var hash = node_crypto_state.HashHandle(ArcPointer(node_crypto_hash.Hash("sha256")))
+    if not (node_crypto_state.HashHandle(hash.state) is hash):
+        raise Error("Hash identity")
+    _ = node_crypto_signing.Signing("sha256")
+    var data = node_crypto_native.randomList(32)
+    _ = node_crypto_transform.Transform("aes-256-cbc", Span(data), Span(derived), True)
+
+
 def crypto(mut loop: rt_loop.Loop) raises:
     var subtle = web_crypto_bytes.nativeSubtle()
     if not (web_crypto_handles.NativeSubtleCrypto(subtle.token) is subtle):
@@ -188,7 +218,7 @@ def crypto(mut loop: rt_loop.Loop) raises:
     var details = web_crypto_material.Details("RSA-OAEP", hash, None, None)
     if web_crypto_pkey.family(details) != "RSA":
         raise Error("key family")
-    var library = web_network_openssl.OpenSSL()
+    var library = web_system_openssl.OpenSSL()
     var secret = web_crypto_keys.nativeSpec("HMAC", hash, None, Int32(256))
     var key: web_crypto_handles.NativeCryptoKey
     try:
@@ -262,6 +292,7 @@ def main() raises:
         intl()
         check_node(loop)
         crypto(loop)
+        node_crypto_checks()
         compression()
     finally:
         try:

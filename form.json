@@ -1,11 +1,14 @@
 {
   "node-js": {
-    "commit": "db9531f776c9e2f250cc910f95bee2e0c726c6f5",
+    "commit": "74d6bd6f1e70d65e68e88d9fdeb95ca8cf3fa1f2",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
       "src/buffer.ts",
       "src/buffer/encoding.ts",
+      "src/crypto.ts",
+      "src/crypto/state.rules.json",
+      "src/crypto/state.ts",
       "src/events.ts",
       "src/events/wake.rules.json",
       "src/events/wake.ts",
@@ -56,8 +59,13 @@
     ]
   },
   "globals-mojo": {
-    "commit": "8d13cb66c975846fe4c2a6ea61a37cb45588b06e",
+    "commit": "dbfd38e2fe024d9c6d7a46eec84243049cd80909",
     "files": [
+      "src/crypto/derivation.mojo",
+      "src/crypto/functions.mojo",
+      "src/crypto/handles.mojo",
+      "src/crypto/material.mojo",
+      "src/crypto/pkey.mojo",
       "src/events/wake.mojo",
       "src/intl/icu.mojo",
       "src/intl/icu.rules.json",
@@ -74,7 +82,6 @@
       "src/network/framing.rules.json",
       "src/network/framing.ts",
       "src/network/headers.ts",
-      "src/network/openssl.mojo",
       "src/network/pool.mojo",
       "src/network/pool.rules.json",
       "src/network/pool.ts",
@@ -94,6 +101,7 @@
       "src/streams/input.mojo",
       "src/streams/wait.ts",
       "src/system/errno.mojo",
+      "src/system/openssl.mojo",
       "src/system/write.mojo",
       "src/text/base64.mojo",
       "src/text/clock.mojo",

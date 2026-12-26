@@ -1,5 +1,5 @@
 from std.ffi import OwnedDLHandle
-from ..network.openssl import clear_errors
+from ..system.openssl import clear_errors
 from ..text.cstring import copied
 
 

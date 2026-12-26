@@ -62,6 +62,22 @@ cancelled derivation or key generation has one release path.
 
 ### Files of crypto
 
-- `src/crypto/__init__.mojo`
-- `src/crypto.rules.json`
 - `src/crypto.ts`
+- `src/crypto/__init__.mojo`
+- `src/crypto/algorithms.mojo`
+- `src/crypto/derivation.mojo`
+- `src/crypto/functions.mojo`
+- `src/crypto/handles.mojo`
+- `src/crypto/hash.mojo`
+- `src/crypto/kdf.mojo`
+- `src/crypto/keys.mojo`
+- `src/crypto/material.mojo`
+- `src/crypto/native.mojo`
+- `src/crypto/native.rules.json`
+- `src/crypto/native.ts`
+- `src/crypto/pkey.mojo`
+- `src/crypto/signing.mojo`
+- `src/crypto/state.mojo`
+- `src/crypto/state.rules.json`
+- `src/crypto/state.ts`
+- `src/crypto/transform.mojo`

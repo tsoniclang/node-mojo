@@ -1,6 +1,6 @@
 from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
-from .openssl import symbol
+from ..system.openssl import symbol
 
 comptime _Out = Pointer[Int, MutUnsafeAnyOrigin]
 comptime _Ext = def(Int, UInt32, _Out, _Out) thin abi(.c) -> Int32

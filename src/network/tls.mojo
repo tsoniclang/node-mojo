@@ -1,6 +1,6 @@
 from std.memory import ArcPointer
 from .context import Control, Get, NativeContext, Release, _OPTIONS, validate_alpn
-from .openssl import OpenSSL, clear_errors, symbol, take_error
+from ..system.openssl import OpenSSL, clear_errors, symbol, take_error
 from .selection import Hello
 from .socket import received
 

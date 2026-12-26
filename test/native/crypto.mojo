@@ -1,6 +1,6 @@
 # The cases of node:crypto, through the native functions that crypto.ts calls.
 from check import check, section
-from tsonic_native.node_mojo.crypto import digestBytes, digestText, randomList, uuidText
+from tsonic_native.node_mojo.crypto.native import digestBytes, digestText, randomList, uuidText
 
 
 def main() raises:

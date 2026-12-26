@@ -5,6 +5,8 @@
     ],
     "internal": [
         "buffer/encoding",
+        "crypto/native",
+        "crypto/state",
         "events/transport",
         "events/wake",
         "events/warning",
