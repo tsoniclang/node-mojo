@@ -1,48 +1,65 @@
 # node:crypto
 
-| Export | Where | Way |
-| --- | --- | --- |
-| `hash` | `crypto.ts`, `crypto/__init__.mojo` | resolve the algorithm through OpenSSL. Refuse an embedded NUL before lookup. `EVP_Digest` of `libcrypto.so.3`, hex in small letters. A text is hashed as its UTF-8 bytes without a copy. |
-| `randomBytes` | `crypto/__init__.mojo` | `getrandom`, repeated until the count is filled. The count is uint32. Chunk only for a system call limit. |
-| `randomUUID` | `crypto/__init__.mojo` | 16 bytes of `getrandom` with version 4 and the variant, as 8-4-4-4-12 |
+The [common contract](https://github.com/tsoniclang/node-js/blob/main/docs/host/crypto.md)
+defines the operations, options and errors. The provider is OpenSSL 3
+on Linux. Load only libcrypto and only when needed.
 
-`libcrypto` is loaded with `dlopen` at the call, with `RTLD_NODELETE`, so it stays loaded and a later call finds it at once. The build of the program needs no option and no library to link. An unknown digest or one the installed library refuses, such as MD5 under FIPS, reports `ERR_CRYPTO_INVALID_DIGEST`. A missing library or symbol reports the specific dependency. `getrandom` is the random source of the kernel; no library is needed for it.
+## Owners
 
-The shared hexadecimal writer of `src/text/bytes.mojo` supplies
-digest and UUID output without an intermediate text conversion.
+| Source | Responsibility |
+| --- | --- |
+| `src/crypto.ts` and `src/crypto/state.ts` | Common public classes, native handle declarations, typed options, lengths and state access. Pin both files from node-js. |
+| `src/crypto/native.ts` | Supply widths and ownership for the private calls, convert the PEM string or byte input, and expose a generated key pair. |
+| `src/crypto/native.mojo` and `native.rules.json` | Bind the native functions and submit jobs to the pool. |
+| `src/crypto/state.mojo` and `state.rules.json` | Define the identity and lifetime of each context. |
+| `src/crypto/__init__.mojo` | Digest, entropy, integer range and UUID operations. |
+| `src/crypto/algorithms.mojo` | Digest and cipher names accepted by the provider. |
+| `src/crypto/hash.mojo` | Hash, HMAC and copies of hash state. |
+| `src/crypto/transform.mojo` | Cipher and decipher state, padding, additional data and authentication tags. |
+| `src/crypto/keys.mojo` | PEM keys, secret inputs, key metadata, generation and agreement. |
+| `src/crypto/signing.mojo` | Signing and verification against a key, once or with incremental data. |
+| `src/crypto/kdf.mojo` | Key derivation inputs, scrypt options and result lengths. |
 
-## Native rules
+Use the shared [provider operations](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/crypto.md)
+in `material.mojo`, `handles.mojo`, `pkey.mojo`, `functions.mojo` and
+`derivation.mojo`. Pin each from globals-mojo. The network loader
+opens libcrypto. The buffer helpers convert the named encodings.
+Reject a NUL in an algorithm name before calling a C routine.
 
-`digestText` and `digestBytes` use the thread-safe loader and digest
-library with a local result buffer. `randomList` and `uuidText` fill their
-own result from the kernel. Each can therefore run on any thread. Loading,
-digest and entropy operations can fail and propagate their error. No call
-retains a loan or calls the program.
+## Ownership and failure
 
-## Contexts and keys
+Each mutable stream has a private context on the program thread.
+Aliased handles refer to that context. A hash copy duplicates its
+context. Finish once, invalidate as the contract requires and release
+on every path including a failed finalization. A repeated HMAC digest
+returns no bytes. The context keeps the provider alive until its last
+call. The key owner frees an EVP key or wipes secret material once.
 
-Only OpenSSL 3 supplies the cryptographic algorithms. The shared
-`network/openssl.mojo` loader owns the symbol lookup. `src/crypto/handles.ts`
-declares private handles. `src/crypto/handles.mojo` and its rules file
-manage EVP contexts, key references and their finalizers.
-`src/crypto/__init__.mojo` supplies the platform functions called by
-`src/crypto.ts` under `src/crypto.rules.json`. Incremental operations
-use one native context per live object. Finish, invalidate and release
-the context once, including a failed finalization. Enforce the key type
-and usage through the EVP API. Keep authentication failure distinct
-from a rejected configuration and a signature mismatch.
+A synchronous operation borrows its byte spans. Asynchronous calls
+move their inputs to one pool job. Parameter values are captured
+before the first wait. Cancellation leaves the job responsible for
+the context and the result. No borrowed address or callback leaves
+the initiating thread.
 
-Use the provider's native key, MAC, cipher, signing and derivation
-operations. The library handles typed options, byte movement and
-result conversion only. An asynchronous operation owns the necessary
-bytes and key references on the pool. No borrowed address or callback
-leaves the originating loop. A mutable logical context stays on its
-owner's thread. Immutable snapshots and status queries need no new
-load. Library operations can fail and report the relevant code.
+OpenSSL performs digest, cipher, signature, key derivation, agreement
+and equal-length comparison. Refuse unequal lengths before comparison.
+Use the kernel random source for random buffers and UUIDs. Retry a
+short read or interruption. Sample an integer range without modulo bias.
+The UUID has version four and the standard variant.
 
-Test installed round trips, digest aliases, invalid names, offset
-slices, shared handles, error after finalization, verification failure
-and native size limits. Keep the same test vectors on every platform.
+Return false for a signature mismatch. Keep configuration errors and
+authentication failures distinct. Reject a provider refusal for an
+unknown digest as `ERR_CRYPTO_INVALID_DIGEST`. An invalid key or
+unsupported operation fails at the call, or on the returned task for
+asynchronous operations.
+
+## Checks
+
+Run all installed clients of node-js with optimization and with the
+address checker. Check known vectors, empty input, offset slices,
+digest aliases, independent hash copies, invalid names, repeated
+finalization, key round trips and authentication failure. Verify a
+cancelled derivation or key generation has one release path.
 
 ### Files of crypto
 
