@@ -84,8 +84,8 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     localAddress(): AddressInfo | null { return this.handle.wire().value.address(false); }
     bytesRead(): int64 { return int64(this.handle.wire().value.connection.bytesRead()); }
     bytesWritten(): int64 { return int64(this.handle.wire().value.connection.bytesWritten()); }
-    ref(): void { this.handle.endpoint.value.referenced.store(true); }
-    unref(): void { this.handle.endpoint.value.referenced.store(false); }
+    ref(): void { }
+    unref(): void { }
 
     onConnect(handler: owned<() => Task<void>>): origins<EventSubscription, handler> {
         return this.handle.endpoint.value.connected.add(move(handler));

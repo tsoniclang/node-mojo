@@ -13,7 +13,6 @@ export class Endpoint {
     readonly sendSize: uint32 | null;
     readonly socket: Mutex<NativeSocket | null>;
     readonly closed: Atomic<boolean>;
-    readonly reference: Atomic<boolean>;
     readonly binding: Turns;
     readonly writing: Turns;
     readonly queued: Atomic<uint32>;
@@ -33,7 +32,6 @@ export class Endpoint {
         this.sendSize = sendSize;
         this.socket = new Mutex<NativeSocket | null>(null);
         this.closed = new Atomic<boolean>(false);
-        this.reference = new Atomic<boolean>(true);
         this.binding = new Turns();
         this.writing = new Turns();
         this.queued = new Atomic<uint32>(0);

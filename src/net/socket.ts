@@ -120,7 +120,6 @@ export class Endpoint {
     readonly drain: Listeners<Callback>;
     readonly errors: Listeners<(error: Error) => void>;
     readonly closed: Listeners<(hadError: boolean) => void>;
-    readonly referenced: Atomic<boolean>;
 
     constructor(wire: owned<Shared<Wire>>) {
         this.current = new Mutex<Shared<Wire>>(move(wire));
@@ -130,7 +129,6 @@ export class Endpoint {
         this.drain = new Listeners<Callback>();
         this.errors = new Listeners<(error: Error) => void>();
         this.closed = new Listeners<(hadError: boolean) => void>();
-        this.referenced = new Atomic<boolean>(true);
     }
 
     wire(): Shared<Wire> {

@@ -204,7 +204,7 @@ export function bufferSize(socket: Shared<Endpoint>, send: boolean): uint32 {
 
 export function queueSize(socket: Shared<Endpoint>): int64 { return socket.value.bytes.load(); }
 export function queueCount(socket: Shared<Endpoint>): uint32 { return socket.value.queued.load(); }
-export function reference(socket: Shared<Endpoint>, enabled: boolean): void { socket.value.reference.store(enabled); }
+export function reference(socket: Shared<Endpoint>, enabled: boolean): void { }
 
 export function listenMessage(socket: Shared<Endpoint>, handler: owned<Message>): origins<EventSubscription, handler> {
     return socket.value.messages.add(move(handler));
