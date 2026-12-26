@@ -205,8 +205,10 @@ a second request arriving when the response ends. Repeat the last
 case 10,000 times at 20 ms on one connection. Compare a 12-byte
 answer on 100 connections and a 100 MB transfer with Node on a single
 server thread, measuring time, CPU and peak resident memory.
-Run `node test/network/measure.mjs speed` for both servers with the
-same client. Use `race` for delayed requests against the installed server in `test/network/measure.ts`.
+`npm test` runs `node test/network/measure.mjs race` for the delayed
+requests against the installed server in `test/network/measure.ts`.
+Run `node test/network/measure.mjs speed` separately on an idle host.
+Both modes use the same connection and response checks.
 Measure each server's user and system time separately through
 `resourceUsage()` (Linux getrusage). Sample on the same control
 connection just before and after each timed workload. Keep elapsed

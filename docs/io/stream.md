@@ -106,13 +106,26 @@ A borrowed adoption leaves the descriptor open. Work on a regular file
 runs in the pool with an owned reference. Defer the actual close until
 the last such reference goes away, including after task cancellation.
 
-## Regular files
+## Positions, limits and completion
 
 Files inherited from a shell or a parent process share the open file
 position. Use read and write on that position, including append mode.
 Only an explicit starting position on an owned file selects pread or
-pwrite. An inclusive end caps the next request. A regular file job
+pwrite. The `read_at` and `write_at` calls in `system/descriptor.mojo`
+make that selection for both pool jobs and direct I/O. They return the
+byte count or negative errno. The caller handles retry and readiness.
+An inclusive end caps the next request on every descriptor, even a
+pipe. Each read advances the position and reduces the remaining count
+by the bytes returned. A regular file job
 owns its byte array. A write job completes short writes in order.
+
+Both `deliver` and `takeBytes` finish a read in `_finishRead`.
+Record EOF or retain the failure. For automatic close, interrupt a
+live owned descriptor on the loop before releasing its lease. A
+borrowed descriptor, manual close and the other half of a duplex
+socket survive EOF. A failed file write uses the same automatic
+close rule. Verify borrowed EOF and unchanged flags in
+`test/native/stream.mojo`.
 
 The Tsonic port owns one read task, separately from the native result
 slot. Only the loop updates the slot. The task takes an adoption and

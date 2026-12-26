@@ -201,6 +201,15 @@ owner releases it. Verify cancellation while opening, a waiting write
 to an absent parent, and explicit close after failure in the shared
 stream client.
 
+The inclusive end limits a named pipe just as it limits a regular file.
+With an explicit start, including zero, the system rejects a positioned
+pipe read or write with `ESPIPE`. The shared `fs/streams.ts` checks
+both directions and a one-byte range. In `test/platform/fs.ts` count
+descriptors for each named pipe in `/proc/self/fd` (Linux only) after
+EOF, a read error and explicit close with each automatic close setting.
+Node can complete close asynchronously. These immediate descriptor counts
+are specific to Mojo. Check an offset above 2^53 on a small regular file.
+
 ### File watches
 
 Pin `src/fs/watcher.ts` from node-js. Its change and error subscriptions
