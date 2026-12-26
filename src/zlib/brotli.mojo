@@ -20,7 +20,7 @@ struct BrotliEncoder(Movable):
             raise Error("ERR_OUT_OF_RANGE: Invalid Brotli chunk size")
         var owner: OwnedDLHandle
         try:
-            owner = OwnedDLHandle("libbrotlienc.so.1", RTLD.NOW)
+            owner = OwnedDLHandle("libbrotlienc.so.1", RTLD.NOW | RTLD.NODELETE)
         except:
             raise Error("Brotli compression requires libbrotlienc.so.1")
         _ = owner.get_function[Int32]("BrotliEncoderCompressStream")

@@ -16,7 +16,7 @@ struct BrotliCodec(Movable):
             raise Error("ERR_OUT_OF_RANGE: Invalid Brotli chunk size")
         var owner: OwnedDLHandle
         try:
-            owner = OwnedDLHandle("libbrotlidec.so.1", RTLD.NOW)
+            owner = OwnedDLHandle("libbrotlidec.so.1", RTLD.NOW | RTLD.NODELETE)
         except:
             raise Error("Brotli decompression requires libbrotlidec.so.1")
         _ = owner.get_function[NoneType]("BrotliDecoderDestroyInstance")

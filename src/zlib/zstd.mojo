@@ -24,7 +24,7 @@ struct ZstdCodec(Movable):
             raise Error("Invalid Zstd chunk size")
         var owner: OwnedDLHandle
         try:
-            owner = OwnedDLHandle("libzstd.so.1", RTLD.NOW)
+            owner = OwnedDLHandle("libzstd.so.1", RTLD.NOW | RTLD.NODELETE)
         except:
             raise Error("Zstd requires libzstd.so.1")
         _ = owner.get_function[Int32]("ZSTD_isError")

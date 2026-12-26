@@ -66,7 +66,7 @@ struct DeflateCodec(Movable):
     def __init__(out self, var options: DeflateOptions) raises:
         if options.members and (options.window < 16 or not options.decompress):
             raise Error("Multiple members require a gzip decoder")
-        var library = OwnedDLHandle("libz.so.1", RTLD.NOW)
+        var library = OwnedDLHandle("libz.so.1", RTLD.NOW | RTLD.NODELETE)
         var version = library.get_function[Int]("zlibVersion")
         var name = String("inflate" if options.decompress else "deflate")
         _ = library.get_function[Int32](name)
