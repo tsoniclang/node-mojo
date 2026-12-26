@@ -152,6 +152,10 @@ directions finish. Run the same executable in two isolated Linux services
 for a restricted descriptor limit and an unavailable IPv6 family. Exhaust
 descriptors, release them on the first EMFILE and verify a second client
 receives data. Without IPv6 require an implicit bind to 0.0.0.0.
+Run two more processes with a failing timer listener on a socket.
+Without an error listener the reported location must be the throw
+inside the timer listener. If an error listener throws instead, the
+replacement failure must name its own source line.
 
 ### Files of net
 
