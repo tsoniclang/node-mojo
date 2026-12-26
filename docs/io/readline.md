@@ -26,6 +26,19 @@ takes one answer. Detach its registration on answer, cancellation or
 close, including the error exits. A callback ending its own question
 remains alive until after the invocation.
 
+## Private editor
+
+Pass one settings record to the editor factory. Initialize the prompt,
+terminal and delay settings, then configure history before reading any
+input. The editor owns the incremental decoder from string_decoder, a
+line with a cursor at a scalar boundary, a history of nonempty lines,
+the pending display text and the time of the last carriage return.
+Store escape sequences between reads. Discard incomplete escape sequences
+at EOF. History navigation preserves the unfinished input.
+Use the existing timer queue for deferred answers and the events
+error route for uncaught failures. Neither the editor nor a native
+callback retains the source or sink.
+
 ## Native rules and proof
 
 The owning loop serializes endpoints and callbacks. Clock reads and
@@ -34,3 +47,15 @@ output can fail and preserve their code. Register only an owned wait
 and cancel it on close. Use the existing tty owner for mode changes.
 Test split CRLF, Unicode input, prompt text, history limits, callback
 and task questions, early close, concurrent rejection and EOF.
+
+### Files of readline
+
+- `src/readline.ts`
+- `src/readline/__init__.mojo`
+- `src/readline/core.ts`
+- `src/readline/edit.mojo`
+- `src/readline/engine.ts`
+- `src/readline/handles.ts`
+- `src/readline/platform.mojo`, `src/readline/platform.rules.json`, `src/readline/platform.ts`
+- `src/readline/promises.ts`
+- `src/readline/state.ts`

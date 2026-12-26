@@ -32,7 +32,8 @@ call. A task takes its own byte arrays before the first wait. Its
 job fails the task. Dropping the task leaves the job responsible for
 its context, input and any unclaimed result.
 
-Check `maxOutputLength` before appending each block to a complete
+Accept every nonnegative int64 value of `maxOutputLength`. A result
+must also fit the declared list type. Check both bounds before appending each block to a complete
 result. Like Node, a transform does not impose that cumulative limit
 on a stream. Its readable queue bounds the buffered output.
 

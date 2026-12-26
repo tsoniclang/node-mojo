@@ -30,3 +30,7 @@ The runner repeats the installed standard stream client first on
 pipes and then in a pseudo-terminal of 80 columns by 24 rows. Compare
 cursor movement and console clearing as bytes, window size and restored
 mode. A non-terminal never receives an implicit cursor sequence.
+
+### Files of tty
+
+- `src/tty.ts`

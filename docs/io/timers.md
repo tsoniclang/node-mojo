@@ -29,7 +29,7 @@ of invocation or end through the loop's Failure path.
 Convert uint32 milliseconds directly to uint64 nanoseconds, including
 zero and values above 2147483647. Never clamp or warn about a valid delay. Immediate
 callbacks wait for the next turn. Ref and unref set the reported flag.
-The end of main stays the end of the program.
+After main only background tasks keep the program running. A timer alone does not.
 
 ## Promise timers
 

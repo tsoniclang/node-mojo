@@ -39,7 +39,8 @@ An enabled histogram owns a timer on the loop. Its handler measures
 successive wake intervals in nanoseconds. Disable cancels the registration
 without clearing samples. Reset clears samples without changing whether
 the timer runs. Ending the owner cancels the timer. A program without a
-histogram has no timer or sample storage for it.
+histogram has no timer or sample storage for it. The sampling timer alone
+cannot keep the program running after main and all background tasks finish.
 
 Accumulate mean and variance incrementally. Keep exact extrema and count
 percentile ranks in logarithmic buckets with ten low bits of precision

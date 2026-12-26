@@ -54,6 +54,11 @@ the initiating thread.
 
 OpenSSL performs digest, cipher, signature, key derivation, agreement
 and equal-length comparison. Refuse unequal lengths before comparison.
+Pass all uint32 random buffer sizes through to the kernel. Preserve
+OpenSSL input widths. In particular, validate PBKDF2 result lengths
+before allocating the output passed to a C int parameter. HKDF takes
+an int for each input length and a size_t for its output. Its provider
+owns the limit on the information string. Scrypt uses size_t lengths.
 Use the kernel random source for random buffers and UUIDs. Retry a
 short read or interruption. Sample an integer range without modulo bias.
 The UUID has version four and the standard variant. The loop refills a
