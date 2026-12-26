@@ -48,6 +48,10 @@ loop token, including when the handler has been detached.
 
 ## Native rules and checks
 
+Dropping a pending one-shot task on Mojo cancels the wait. Exercise
+that release in `test/platform/timer-release.ts`. The shared ticks
+client consumes or explicitly closes each operation.
+
 Creation and cancellation of an in-memory loop record, boolean flag
 updates and closed checks are total. Callback errors follow
 the program's error path. A task operation fails at await. Never hold

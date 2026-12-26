@@ -26,6 +26,11 @@ takes one answer. Detach its registration on answer, cancellation or
 close, including the error exits. A callback ending its own question
 remains alive until after the invocation.
 
+The source owner in `src/readline/input.ts` holds the active pump task.
+Pause, close and destruction end that task on Mojo. The pump and its
+delivery queue are shared with JavaScript, where an in-flight read can
+finish after pause and the owner must wait for resume before delivery.
+
 ## Bounded line input
 
 Send one nonempty list of complete lines per editor operation through
@@ -46,6 +51,10 @@ In plain input search the decoded UTF-8 bytes for CR and LF. Neither
 occurs inside a multibyte character. Append intervening ranges together
 and keep only the unfinished line between reads. Terminal editing still
 uses individual scalars.
+
+For the native delimiter search keep one cursor for LF and one for
+CR. Only search again for a delimiter just passed. Keep this form only
+if it improves the plain input case without slowing mixed UTF-8.
 
 ## Private editor
 
@@ -86,6 +95,7 @@ and task questions, early close, concurrent rejection and EOF.
 - `src/readline/edit.mojo`
 - `src/readline/engine.ts`
 - `src/readline/handles.ts`
+- `src/readline/input.ts`
 - `src/readline/platform.mojo`, `src/readline/platform.rules.json`, `src/readline/platform.ts`
 - `src/readline/promises.ts`
 - `src/readline/state.ts`

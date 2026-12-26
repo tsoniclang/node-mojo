@@ -272,12 +272,16 @@ compiler options and host.
 - `test/platform/numbers.ts`
 - `test/platform/process-events.out`
 - `test/platform/process-events.ts`
+- `test/platform/monitor.out`
+- `test/platform/monitor.ts`
 - `test/platform/readline-cancel.out`
 - `test/platform/readline-cancel.ts`
 - `test/platform/readline-restart.out`
 - `test/platform/readline-restart.ts`
 - `test/platform/socket-lifetime.out`
 - `test/platform/socket-lifetime.ts`
+- `test/platform/timer-release.out`
+- `test/platform/timer-release.ts`
 
 ### Files of peers
 
