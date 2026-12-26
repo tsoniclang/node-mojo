@@ -60,8 +60,12 @@ def memory(available: Bool) raises -> Int64:
 
 
 def systemUptime() -> Float64:
-    # CLOCK_MONOTONIC_RAW includes sleep.
-    return Float64(external_call["clock_gettime_nsec_np", UInt64](Int32(4))) / 1_000_000_000.0
+    # Darwin reports the boot time as a timeval. Use whole wall seconds.
+    var boot = Array[Int64, 2](fill=0)
+    var size = 16
+    if not _query("kern.boottime\0", Int(boot.unsafe_ptr()), size) or size != 16:
+        return 0.0
+    return Float64(external_call["time", Int64](Int(0)) - boot[0])
 
 
 def loadAverages() raises -> List[Float64]:
