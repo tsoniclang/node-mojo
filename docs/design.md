@@ -39,6 +39,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | zlib | Compression, decompression and CRC-32 | events, stream, streams, text | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | fs | Files, watches and descriptors | buffer, events, path, stream, string_decoder, system, text, timers | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
+| services | child_process | Launch, signals, pipes and exit | events, os, process, stream, streams, string_decoder, system, text, timers | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
 | services | util | Arguments, formatting and text decoding | intl, text | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
 | services | perf_hooks | Marks, measurements, observers and loop samples | timers | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | console | Lines, groups, counters and timings | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
@@ -75,7 +76,6 @@ below. An unused exception fails.
 
 The module pages for the remaining groups are
 [dns](net/dns.md),
-[child_process](host/child_process.md),
 [worker_threads](host/worker_threads.md),
 [tty](io/tty.md),
 [readline](io/readline.md).
@@ -84,6 +84,7 @@ The module pages for the remaining groups are
 
 | File | Function | Inputs | Reason |
 | --- | --- | ---: | --- |
+| `src/child_process.ts` | `SpawnSyncResult.constructor` | 6 | The common spawn result takes all six public output fields. |
 | `src/fs/stats.ts` | `Dirent.constructor` | 9 | The public entry takes both names and seven kind flags. |
 | `src/fs/stats.ts` | `StatFs.constructor` | 7 | The public snapshot requires seven file system counters. |
 | `src/os/values.ts` | `CpuInfo.constructor` | 7 | The public processor record requires the model, speed and five times. |
@@ -282,6 +283,7 @@ compiler options and host.
 
 - `test/native/callback.mojo`
 - `test/native/check.mojo`
+- `test/native/children.mojo`
 - `test/native/codecs.mojo`
 - `test/native/crypto.mojo`
 - `test/native/fs.mojo`
