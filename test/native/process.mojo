@@ -48,22 +48,31 @@ def controllers() raises:
     check("over soft limit", hierarchy(group, v1, True) == 0)
 
 
+def send_signal(number: Int32) -> Int32:
+    comptime if CompilationTarget.is_linux():
+        return external_call["raise", Int32](number)
+    else:
+        # EVFILT_SIGNAL observes process delivery. Darwin raise targets just this thread.
+        var me = external_call["getpid", Int32]()
+        return external_call["kill", Int32](me, number)
+
+
 def signals() raises:
     var group = SignalSet()
-    # SIGURG and SIGWINCH are ignored by default. Raise them on this thread.
+    # SIGURG and SIGWINCH are ignored by default.
     check("first wake", group.install(SIGWINCH))
     check("one watcher", not group.install(SIGURG))
     check("one disposition", not group.install(SIGWINCH))
     set_errno(ErrNo(2))
-    receive(28)
+    receive(SIGWINCH)
     check("handler preserves errno", get_errno().value == 2)
-    check("repeat signal", external_call["raise", Int32](SIGWINCH) == 0)
-    check("different signal", external_call["raise", Int32](SIGURG) == 0)
+    check("repeat signal", send_signal(SIGWINCH) == 0)
+    check("different signal", send_signal(SIGURG) == 0)
     check("first number", group.take() == SIGURG)
     check("second number", group.take() == SIGWINCH)
     check("repeat coalesced", group.take() == 0)
     check("restore one", group.restore(SIGWINCH) == 0)
-    check("restored", external_call["raise", Int32](SIGWINCH) == 0 and group.take() == 0)
+    check("restored", send_signal(SIGWINCH) == 0 and group.take() == 0)
     check("restore last", group.restore(SIGURG) == 0)
     check("stopped", group.take() == -1)
 
