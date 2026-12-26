@@ -1,3 +1,4 @@
+from std.sys.info import CompilationTarget
 from std.ffi import external_call
 from std.memory import ArcPointer
 from ..stream.descriptor import Descriptor
@@ -41,8 +42,11 @@ def isTerminal(fd: Int32) -> Bool:
     return external_call["isatty", Int32](fd) == 1
 
 
+comptime _TIOCGWINSZ = UInt(0x5413) if CompilationTarget.is_linux() else UInt(0x40087468)
+
+
 def terminalSize(fd: Int32) -> Optional[UInt32]:
     var window = Array[UInt16, 4](fill=0)
-    if external_call["ioctl", Int32, num_fixed_args=2](fd, UInt(0x5413), Pointer(to=window)) != 0:
+    if external_call["ioctl", Int32, num_fixed_args=2](fd, _TIOCGWINSZ, Pointer(to=window)) != 0:
         return None
     return UInt32(window[0]) << 16 | UInt32(window[1])

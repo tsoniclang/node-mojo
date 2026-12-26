@@ -1,12 +1,17 @@
-# Linux x86-64 passwd and group records. The account name is first and the numeric id starts at byte 16.
+# Linux x86-64 and Darwin arm64 passwd and group records. The account name is first and the numeric id starts at byte 16.
 from std.ffi import external_call
-from ..system.errors import ENOENT, errno, failure, terminated
+from std.sys.info import CompilationTarget
+from ..system.errno import ERANGE, ENOENT
+from ..system.errors import errno, failure, terminated
 from ..text.cstring import copied
+
+
+comptime _RECORD_WORDS = 6 if CompilationTarget.is_linux() else 9
 
 
 def _lookup(by_name: Bool, user: Bool, name: String, number: UInt32) raises -> Tuple[UInt32, String]:
     var raw = terminated(name)
-    var record = Array[UInt64, 6](fill=0)
+    var record = Array[UInt64, _RECORD_WORDS](fill=0)
     var found = Int(0)
     var buffer = List[UInt8]()
     var capacity = 1024
@@ -25,7 +30,7 @@ def _lookup(by_name: Bool, user: Bool, name: String, number: UInt32) raises -> T
             code = external_call["getgrnam_r", Int32](
                 raw.unsafe_ptr(), record.unsafe_ptr(), buffer.unsafe_ptr(), capacity, Pointer(to=found)
             )
-        if code == 34:  # ERANGE
+        if code == ERANGE:
             capacity *= 2
             continue
         if code and code != ENOENT:

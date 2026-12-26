@@ -1,14 +1,18 @@
 # Folders: create with parents, list, remove with the contents.
+from std.sys.info import CompilationTarget
 from std.ffi import external_call
 
 from ..system.descriptor import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, StatBuffer
 from ..system.descriptor import close_descriptor, mode_of, open_path
 from .file import is_folder_mode
-from ..system.errors import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR, clear_errno, errno, path_failure, terminated
+from ..system.errno import EEXIST, EISDIR, ELOOP, ENOENT, ENOTDIR
+from ..system.errors import clear_errno, errno, path_failure, terminated
 from ..text.cstring import copied
 
-comptime AT_REMOVEDIR = Int32(512)
-comptime AT_SYMLINK_NOFOLLOW = Int32(256)
+comptime AT_REMOVEDIR = Int32(512) if CompilationTarget.is_linux() else Int32(128)
+comptime AT_SYMLINK_NOFOLLOW = Int32(256) if CompilationTarget.is_linux() else Int32(32)
+comptime _D_TYPE = 18 if CompilationTarget.is_linux() else 20
+comptime _D_NAME = _D_TYPE + 1
 
 
 def is_folder(path: String) raises -> Bool:
@@ -77,13 +81,13 @@ def byte_at(address: Int) -> UInt8:
     return Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=address)[]
 
 
-# A `struct dirent` has its kind at 18 and its name at 19.
-def _filename(entry: Int) -> Pointer[UInt8, ImmUnsafeAnyOrigin]:
-    return Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=entry + 19)
+# Both dirent layouts put the name immediately after the kind.
+def filename(entry: Int) -> Pointer[UInt8, ImmUnsafeAnyOrigin]:
+    return Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=entry + _D_NAME)
 
 
 def is_dots(entry: Int) -> Bool:
-    var name = entry + 19
+    var name = entry + _D_NAME
     var dot = UInt8(ord("."))
     if byte_at(name) != dot:
         return False
@@ -130,12 +134,12 @@ def scan_folder(path: String, collect_kinds: Bool, mut kinds: List[UInt8]) raise
                 break
             if is_dots(entry):
                 continue
-            result.append(copied(entry + 19))
+            result.append(copied(entry + _D_NAME))
             if collect_kinds:
-                var kind = byte_at(entry + 18)
+                var kind = byte_at(entry + _D_TYPE)
                 if kind == 0:
                     var info = StatBuffer(fill=0)
-                    if external_call["fstatat", Int32](folder, _filename(entry), info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
+                    if external_call["fstatat", Int32](folder, filename(entry), info.unsafe_ptr(), AT_SYMLINK_NOFOLLOW) != 0:
                         var code = errno()
                         raise path_failure("fstatat", path, code)
                     kind = kind_of_mode(mode_of(info))
@@ -153,28 +157,28 @@ def names_in(path: String) raises -> List[String]:
 
 
 def unlink_at(folder: Int32, entry: Int, flags: Int32, path: String, force: Bool) raises:
-    if external_call["unlinkat", Int32](folder, _filename(entry), flags) != 0:
+    if external_call["unlinkat", Int32](folder, filename(entry), flags) != 0:
         var code = errno()
         if not (force and code == ENOENT):
-            raise path_failure("unlink", path + "/" + copied(entry + 19), code)
+            raise path_failure("unlink", path + "/" + copied(entry + _D_NAME), code)
 
 
 def remove_at(folder: Int32, entry: Int, path: String, force: Bool) raises:
     """One entry of the open folder. A link is removed and never followed."""
-    var kind = byte_at(entry + 18)
+    var kind = byte_at(entry + _D_TYPE)
     # 4 is a folder, and 0 means that the file system does not say.
     if kind == 4 or kind == 0:
         var flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
-        var child = external_call["openat", Int32, num_fixed_args=3](folder, _filename(entry), flags)
+        var child = external_call["openat", Int32, num_fixed_args=3](folder, filename(entry), flags)
         if child >= 0:
-            empty_folder(child, path + "/" + copied(entry + 19), force)
+            empty_folder(child, path + "/" + copied(entry + _D_NAME), force)
             unlink_at(folder, entry, AT_REMOVEDIR, path, force)
             return
         var code = errno()
         if code != ENOTDIR and code != ELOOP:
             if force and code == ENOENT:
                 return
-            raise path_failure("open", path + "/" + copied(entry + 19), code)
+            raise path_failure("open", path + "/" + copied(entry + _D_NAME), code)
     unlink_at(folder, entry, 0, path, force)
 
 

@@ -1,17 +1,21 @@
 # The cases of node:process and node:os, through the native functions that process.ts and os.ts call.
 from check import check, section
+from std.sys.info import CompilationTarget
 from std.ffi import external_call, get_errno, set_errno, ErrNo
+from tsonic_native.node_mojo.system.signals import SIGURG, SIGWINCH
 from tsonic_native.node_mojo.events.signals import SignalSet, receive
 from tsonic_native.node_mojo.process.cgroup import hierarchy
 from tsonic_native.node_mojo.fs import makeFolder, writeText
 from tsonic_native.node_mojo.process.account import username, account_id
 from tsonic_native.node_mojo.os import accountFolder, targetArchitecture, machineName, processors
 from tsonic_native.node_mojo.system.context import variable, workingFolder
+from tsonic_native.node_mojo.system.host import errorRows, signalRows
+from tsonic_native.node_mojo.os import cpuSnapshot, totalMemory, freeMemory, systemUptime
 from tsonic_native.node_mojo.process.native import writeDescriptor
 from tsonic_native.node_mojo.process import (
     parentNumber, userNumber, groupNumber, groupNumbers, processAge, monotonicTime, resourceNumbers,
     cpuNumbers, memoryNumbers, memoryLimit, availableBytes,
-    onFirstThread, processNumber, programArguments,
+    onFirstThread, processNumber, programArguments, MaskLock, readMask, writeMask, executablePath,
 )
 
 
@@ -47,21 +51,43 @@ def controllers() raises:
 def signals() raises:
     var group = SignalSet()
     # SIGURG and SIGWINCH are ignored by default. Raise them on this thread.
-    check("first wake", group.install(28))
-    check("one watcher", not group.install(23))
-    check("one disposition", not group.install(28))
+    check("first wake", group.install(SIGWINCH))
+    check("one watcher", not group.install(SIGURG))
+    check("one disposition", not group.install(SIGWINCH))
     set_errno(ErrNo(2))
     receive(28)
     check("handler preserves errno", get_errno().value == 2)
-    check("repeat signal", external_call["raise", Int32](Int32(28)) == 0)
-    check("different signal", external_call["raise", Int32](Int32(23)) == 0)
-    check("first number", group.take() == 23)
-    check("second number", group.take() == 28)
+    check("repeat signal", external_call["raise", Int32](SIGWINCH) == 0)
+    check("different signal", external_call["raise", Int32](SIGURG) == 0)
+    check("first number", group.take() == SIGURG)
+    check("second number", group.take() == SIGWINCH)
     check("repeat coalesced", group.take() == 0)
-    check("restore one", group.restore(28) == 0)
-    check("restored", external_call["raise", Int32](Int32(28)) == 0 and group.take() == 0)
-    check("restore last", group.restore(23) == 0)
+    check("restore one", group.restore(SIGWINCH) == 0)
+    check("restored", external_call["raise", Int32](SIGWINCH) == 0 and group.take() == 0)
+    check("restore last", group.restore(SIGURG) == 0)
     check("stopped", group.take() == -1)
+
+
+def host_queries() raises:
+    var lock = MaskLock()
+    var old = readMask(lock)
+    check("query keeps mask", writeMask(lock, old) == old)
+    check("executable", executablePath().startswith("/"))
+    check("physical memory", totalMemory() > 0 and freeMemory() >= 0)
+    check("uptime", systemUptime() > 0)
+    var models = List[String]()
+    var speeds = List[UInt32]()
+    var times = List[Float64]()
+    cpuSnapshot(models, speeds, times)
+    check("cpu snapshot", len(models) > 0 and len(models) == len(speeds) and len(times) == 5 * len(models))
+    var names = List[String]()
+    var numbers = List[Int32]()
+    signalRows(names, numbers)
+    check("signal rows", len(names) == len(numbers) and "SIGURG" in names and "SIGWINCH" in names)
+    errorRows(names, numbers)
+    check("errno aliases", len(names) == len(numbers) and "ENOTSUP" in names and "EOPNOTSUPP" in names)
+    comptime if not CompilationTarget.is_linux():
+        check("no cgroups", memoryLimit() == 0)
 
 
 def main() raises:
@@ -83,6 +109,7 @@ def main() raises:
     check("rss", memoryNumbers()[0] > 0 and resourceNumbers()[2] > 0)
     check("heap", memoryNumbers()[2] <= memoryNumbers()[1])
     check("cpu", cpuNumbers(False)[0] >= 0 and cpuNumbers(True)[1] >= 0)
+    host_queries()
     controllers()
     signals()
     check("uid", account_id(username(userNumber(False)), True) == userNumber(False))

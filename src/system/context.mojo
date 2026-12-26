@@ -1,4 +1,6 @@
 from std.ffi import external_call
+from std.sys.info import CompilationTarget
+from .errno import EIO
 from .errors import errno, failure, terminated
 from ..text.cstring import copied
 from .worker import Identity
@@ -23,9 +25,13 @@ def variable(name: String) raises -> Optional[String]:
 
 
 def environment_address() raises -> Int:
-    var symbol = external_call["dlsym", Int](Int(0), "environ\0".as_bytes().unsafe_ptr())
+    var symbol: Int
+    comptime if CompilationTarget.is_linux():
+        symbol = external_call["dlsym", Int](Int(0), "environ\0".as_bytes().unsafe_ptr())
+    else:
+        symbol = external_call["_NSGetEnviron", Int]()
     if not symbol:
-        raise failure("environ", Int32(5))
+        raise failure("environ", EIO)
     return Pointer[Int, ImmUnsafeAnyOrigin](unsafe_from_address=symbol)[]
 
 

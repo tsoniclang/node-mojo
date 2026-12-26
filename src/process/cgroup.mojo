@@ -1,7 +1,9 @@
 # The hard and soft memory limits of a Linux cgroup and every visible ancestor.
 from std.ffi import external_call
+from std.sys.info import CompilationTarget
 from ..system.descriptor import O_CLOEXEC, close_descriptor, read_from, read_whole
-from ..system.errors import EINTR, ENOENT, ENOTDIR, errno, path_failure, terminated
+from ..system.errno import EIO, EINTR, ENOENT, ENOTDIR
+from ..system.errors import errno, path_failure, terminated
 
 comptime _UNLIMITED = Int64.max
 
@@ -51,7 +53,7 @@ def _number(path: String, optional: Bool) raises -> Int64:
                 return Int64(value)
         except:
             pass
-        raise path_failure("read", path, 5)
+        raise path_failure("read", path, EIO)
     finally:
         close_descriptor(file)
 
@@ -88,7 +90,7 @@ def hierarchy(groups: String, mounts: String, remaining: Bool) raises -> Int64:
             continue
         var fields = pair[0].split(" ")
         if len(fields) < 5:
-            raise path_failure("read", "/proc/self/mountinfo", 5)
+            raise path_failure("read", "/proc/self/mountinfo", EIO)
         var root = _unescape(fields[3])
         var mount = _unescape(fields[4])
         var folder = mount.copy()
@@ -108,6 +110,9 @@ def hierarchy(groups: String, mounts: String, remaining: Bool) raises -> Int64:
 
 
 def memory_bound(remaining: Bool) raises -> Int64:
-    var groups = read_whole("/proc/self/cgroup")
-    var mounts = read_whole("/proc/self/mountinfo")
-    return hierarchy(String(from_utf8_lossy=Span(groups)), String(from_utf8_lossy=Span(mounts)), remaining)
+    comptime if CompilationTarget.is_linux():
+        var groups = read_whole("/proc/self/cgroup")
+        var mounts = read_whole("/proc/self/mountinfo")
+        return hierarchy(String(from_utf8_lossy=Span(groups)), String(from_utf8_lossy=Span(mounts)), remaining)
+    else:
+        return Int64.max

@@ -3,13 +3,17 @@ from std.ffi import external_call
 from std.os import getuid
 from std.pwd import getpwuid
 
-from .system.descriptor import O_CLOEXEC, close_descriptor, read_from, read_whole
+from std.sys.info import CompilationTarget
+from .system import os_linux, os_darwin
 from .text.cstring import c_string, copied
-from .system.errors import EINTR, ENOENT, clear_errno, errno, failure, path_failure
+from .system.errors import clear_errno, errno, failure
 
+comptime _LINUX = CompilationTarget.is_linux()
+comptime _WIDTH = 65 if _LINUX else 256
+comptime _UTS_SIZE = 390 if _LINUX else 1280
 comptime AF_INET = UInt16(2)
-comptime AF_INET6 = UInt16(10)
-comptime AF_PACKET = UInt16(17)
+comptime AF_INET6 = UInt16(10) if _LINUX else UInt16(30)
+comptime AF_PACKET = UInt16(17) if _LINUX else UInt16(18)
 comptime IFF_LIVE = UInt32(0x1 | 0x40)  # IFF_UP and IFF_RUNNING
 comptime IFF_LOOPBACK = UInt32(8)
 
@@ -17,34 +21,6 @@ comptime IFF_LOOPBACK = UInt32(8)
 @fieldwise_init
 struct AddressSlot(TrivialRegisterPassable):
     var value: Int
-
-
-def begins(data: Span[UInt8, _], at: Int, end: Int, word: StaticString) -> Bool:
-    var bytes = word.as_bytes()
-    if end - at < len(bytes):
-        return False
-    for i in range(len(bytes)):
-        if data[at + i] != bytes[i]:
-            return False
-    return True
-
-
-def line_end(data: Span[UInt8, _], start: Int) -> Int:
-    var at = start
-    var size = len(data)
-    while at < size and data[at] != 10:
-        at += 1
-    return at
-
-
-def take_uint(data: Span[UInt8, _], mut pos: Int, end: Int) -> UInt64:
-    while pos < end and (data[pos] < 48 or data[pos] > 57):
-        pos += 1
-    var value = UInt64(0)
-    while pos < end and data[pos] >= 48 and data[pos] <= 57:
-        value = value * 10 + UInt64(data[pos] - 48)
-        pos += 1
-    return value
 
 
 def byte_at(address: Int) -> UInt8: return Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=address)[]
@@ -62,13 +38,29 @@ def same_c_text(left: Int, right: Int) -> Bool:
     return external_call["strcmp", Int32](a, b) == 0
 
 
+def address_family(block: Int) -> UInt16:
+    comptime if _LINUX:
+        return Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
+    else:
+        return UInt16(byte_at(block + 1))
+
+
 def mac_text(block: Int) -> String:
-    var length = Int(byte_at(block + 11))
+    var length: Int
+    var start: Int
+    comptime if _LINUX:
+        length = Int(byte_at(block + 11))
+        start = block + 12
+    else:
+        length = Int(byte_at(block + 6))
+        start = block + 8 + Int(byte_at(block + 5))
+        if start + length > block + Int(byte_at(block)):
+            length = 0
     var text = String(unsafe_uninit_length=17)
     var out = text.unsafe_ptr_mut()
     var digits = "0123456789abcdef".as_bytes()
     for i in range(6):
-        var value = Int(byte_at(block + 12 + i)) if i < length else 0
+        var value = Int(byte_at(start + i)) if i < length else 0
         if i > 0:
             out.unsafe_offset(3 * i - 1)[] = UInt8(58)
         out.unsafe_offset(3 * i)[] = digits[value >> 4]
@@ -79,12 +71,20 @@ def mac_text(block: Int) -> String:
 def address_text(block: Int, family: UInt16) raises -> String:
     var text = Array[UInt8, 46](fill=0)
     var zero = Array[UInt8, 16](fill=0)
-    var af = Int32(2) if family == AF_INET else Int32(10)
+    var af = Int32(family)
     var output: Int
     if block != 0:
         var offset = Int(4) if family == AF_INET else Int(8)
-        var source = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=block + offset)
-        output = external_call["inet_ntop", Int](af, source, text.unsafe_ptr(), UInt32(46))
+        comptime if _LINUX:
+            var source = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=block + offset)
+            output = external_call["inet_ntop", Int](af, source, text.unsafe_ptr(), UInt32(46))
+        else:
+            # A BSD network mask can omit trailing zero bytes.
+            var width = 4 if family == AF_INET else 16
+            var available = max(0, Int(byte_at(block)) - offset)
+            for i in range(min(available, width)):
+                zero[i] = byte_at(block + offset + i)
+            output = external_call["inet_ntop", Int](af, zero.unsafe_ptr(), text.unsafe_ptr(), UInt32(46))
     else:
         output = external_call["inet_ntop", Int](af, zero.unsafe_ptr(), text.unsafe_ptr(), UInt32(46))
     if output == 0:
@@ -93,24 +93,53 @@ def address_text(block: Int, family: UInt16) raises -> String:
     return c_string(Span(text))
 
 
-def targetArchitecture() -> String: return String("x64")
+def targetArchitecture() -> String: return String("x64") if _LINUX else String("arm64")
 
 
 def processors() -> UInt32:
-    """The processors that this process may use."""
-    var mask = Array[UInt64, 16](fill=0)
-    if external_call["sched_getaffinity", Int32](Int32(0), Int(128), mask.unsafe_ptr()) == 0:
-        var found = 0
-        for index in range(16):
-            var bits = mask[index]
-            while bits != 0:
-                bits &= bits - 1
-                found += 1
-        if found > 0:
-            return UInt32(found)
-    # 84 is _SC_NPROCESSORS_ONLN.
-    var online = external_call["sysconf", Int](Int32(84))
-    return UInt32(online) if online > 0 else UInt32(1)
+    comptime if _LINUX:
+        return os_linux.processors()
+    else:
+        return os_darwin.processors()
+
+
+def freeMemory() raises -> Int64:
+    comptime if _LINUX:
+        return os_linux.freeMemory()
+    else:
+        return os_darwin.freeMemory()
+
+
+def totalMemory() raises -> Int64:
+    comptime if _LINUX:
+        return os_linux.totalMemory()
+    else:
+        return os_darwin.totalMemory()
+
+
+def systemUptime() -> Float64:
+    comptime if _LINUX:
+        return os_linux.systemUptime()
+    else:
+        return os_darwin.systemUptime()
+
+
+def loadAverages() raises -> List[Float64]:
+    comptime if _LINUX:
+        return os_linux.loadAverages()
+    else:
+        return os_darwin.loadAverages()
+
+
+def cpuSnapshot(
+    mut models: List[String],
+    mut speeds: List[UInt32],
+    mut times: List[Float64]
+) raises:
+    comptime if _LINUX:
+        os_linux.cpuSnapshot(models, speeds, times)
+    else:
+        os_darwin.cpuSnapshot(models, speeds, times)
 
 
 def accountFolder() raises -> String: return getpwuid(getuid()).pw_dir
@@ -125,12 +154,12 @@ def machineName() raises -> String:
 
 
 def unameField(which: Int32) raises -> String:
-    var buffer = Array[UInt8, 390](fill=0)
+    var buffer = Array[UInt8, _UTS_SIZE](fill=0)
     if external_call["uname", Int32](buffer.unsafe_ptr()) != 0:
         var code = errno()
         raise failure("uname", code)
-    var start = Int(which) * 65
-    return c_string(Span(buffer)[start : start + 65])
+    var start = Int(which) * _WIDTH
+    return c_string(Span(buffer)[start : start + _WIDTH])
 
 
 def kernelMachine() raises -> String: return unameField(4)
@@ -143,165 +172,6 @@ def versionName() raises -> String: return unameField(3)
 
 
 def systemName() raises -> String: return unameField(0)
-
-
-comptime SystemInfo = Array[UInt64, 14]
-
-
-def systemInfo() raises -> SystemInfo:
-    var info = SystemInfo(fill=0)
-    if external_call["sysinfo", Int32](info.unsafe_ptr()) != 0:
-        var code = errno()
-        raise failure("sysinfo", code)
-    return info^
-
-
-def memoryUnit(info: SystemInfo) -> UInt64:
-    var unit = info[13] & 0xFFFFFFFF
-    return unit if unit != 0 else UInt64(1)
-
-
-def freeMemory() raises -> Int64:
-    # Node counts reclaimable memory. MemFree alone excludes it.
-    while True:
-        var descriptor = external_call["open", Int32, num_fixed_args=2](
-            "/proc/meminfo\0".as_bytes().unsafe_ptr(), O_CLOEXEC
-        )
-        if descriptor < 0:
-            var code = errno()
-            if code == EINTR:
-                continue
-            if code == ENOENT:
-                break
-            raise path_failure("open", "/proc/meminfo", code)
-        try:
-            var data = read_from(descriptor, "/proc/meminfo")
-            var bytes = Span(data)
-            var start = 0
-            while start < len(bytes):
-                var end = line_end(bytes, start)
-                if begins(bytes, start, end, "MemAvailable:"):
-                    return Int64(take_uint(bytes, start, end)) * 1024
-                start = end + 1
-            break
-        finally:
-            close_descriptor(descriptor)
-    var info = systemInfo()
-    return Int64(info[5] * memoryUnit(info))
-
-
-def totalMemory() raises -> Int64:
-    var info = systemInfo()
-    return Int64(info[4] * memoryUnit(info))
-
-
-def systemUptime() -> Float64:
-    var stamp = Array[Int64, 2](fill=0)
-    _ = external_call["clock_gettime", Int32](Int32(7), stamp.unsafe_ptr())
-    return Float64(stamp[0]) + Float64(stamp[1]) / 1_000_000_000.0
-
-
-def loadAverages() raises -> List[Float64]:
-    var info = systemInfo()
-    var result = List[Float64](capacity=3)
-    result.append(Float64(info[1]) / 65536.0)
-    result.append(Float64(info[2]) / 65536.0)
-    result.append(Float64(info[3]) / 65536.0)
-    return result^
-
-
-def cpu_times() raises -> List[Float64]:
-    var data = read_whole("/proc/stat")
-    var span = Span(data)
-    var hz_value = external_call["sysconf", Int](Int32(2))
-    var scale = 1000.0 / (Float64(hz_value) if hz_value > 0 else 100.0)
-    var result = List[Float64]()
-    var pos = 0
-    var size = len(data)
-    while pos < size:
-        var end = line_end(span, pos)
-        if end - pos > 4 and begins(span, pos, end, "cpu") and span[pos + 3] >= 48 and span[pos + 3] <= 57:
-            var at = pos + 3
-            while at < end and span[at] >= 48 and span[at] <= 57:
-                at += 1
-            var user = take_uint(span, at, end)
-            var nice = take_uint(span, at, end)
-            var system = take_uint(span, at, end)
-            var idle = take_uint(span, at, end)
-            _ = take_uint(span, at, end)
-            var irq = take_uint(span, at, end)
-            result.append(Float64(user) * scale)
-            result.append(Float64(nice) * scale)
-            result.append(Float64(system) * scale)
-            result.append(Float64(idle) * scale)
-            result.append(Float64(irq) * scale)
-        pos = end + 1
-    return result^
-
-
-def parse_cpuinfo(span: Span[UInt8, _], mut models: List[String], mut speeds: List[UInt32]) raises:
-    var model = String("")
-    var speed = UInt32(0)
-    var started = False
-    var pos = 0
-    var size = len(span)
-    while pos < size:
-        var end = line_end(span, pos)
-        if begins(span, pos, end, "processor"):
-            if started:
-                models.append(model^)
-                speeds.append(speed)
-            model = String("")
-            speed = UInt32(0)
-            started = True
-        elif started and begins(span, pos, end, "model name"):
-            var colon = pos
-            while colon < end and span[colon] != 58:
-                colon += 1
-            if colon < end:
-                var first = colon + 1
-                while first < end and span[first] <= 32:
-                    first += 1
-                var last = end
-                while last > first and span[last - 1] <= 32:
-                    last -= 1
-                model = String(from_utf8_lossy=span[first:last])
-        elif started and begins(span, pos, end, "cpu MHz"):
-            var colon = pos
-            while colon < end and span[colon] != 58:
-                colon += 1
-            if colon < end:
-                var at = colon + 1
-                var whole = take_uint(span, at, end)
-                if whole > UInt64(UInt32.max):
-                    raise Error("ERR_OUT_OF_RANGE: CPU speed in MHz is above the uint32 range")
-                speed = UInt32(whole)
-        pos = end + 1
-    if started:
-        models.append(model^)
-        speeds.append(speed)
-
-
-def cpuSnapshot(
-    mut models: List[String],
-    mut speeds: List[UInt32],
-    mut times: List[Float64]
-) raises:
-    var foundTimes = cpu_times()
-    var info = read_whole("/proc/cpuinfo")
-    var foundModels = List[String]()
-    var foundSpeeds = List[UInt32]()
-    parse_cpuinfo(Span(info), foundModels, foundSpeeds)
-    var count = len(foundTimes) // 5
-    if len(foundModels) > count:
-        foundModels.shrink(count)
-        foundSpeeds.shrink(count)
-    while len(foundModels) < count:
-        foundModels.append(String(""))
-        foundSpeeds.append(0)
-    models = foundModels^
-    speeds = foundSpeeds^
-    times = foundTimes^
 
 
 @fieldwise_init
@@ -335,7 +205,7 @@ def _macs(head: Int, mut names: List[Int], mut macs: List[String]):
     while node != 0:
         var block = word_at(node, 24)
         if block != 0 and (dword_at(node, 16) & IFF_LIVE) == IFF_LIVE:
-            var family = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
+            var family = address_family(block)
             if family == AF_PACKET:
                 var name = word_at(node, 8)
                 if _name_index(names, name) < 0:
@@ -361,7 +231,7 @@ def networkSnapshot(mut interfaceNames: List[String]) raises -> List[NetworkRow]
         while node != 0:
             var block = word_at(node, 24)
             if block != 0 and (dword_at(node, 16) & IFF_LIVE) == IFF_LIVE:
-                var family = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
+                var family = address_family(block)
                 if family == AF_INET or family == AF_INET6:
                     var name = word_at(node, 8)
                     var index = _name_index(namePointers, name)

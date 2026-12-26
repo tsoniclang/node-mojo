@@ -1,9 +1,12 @@
 # Whole-file writes and copies.
 from std.ffi import external_call
+from std.sys.info import CompilationTarget
+from . import transfer_linux, transfer_darwin
 
 from ..system.descriptor import O_APPEND, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY, StatBuffer
-from ..system.descriptor import close_descriptor, info_of, mode_of, open_path
-from ..system.errors import EINTR, EINVAL, ENOSYS, EOPNOTSUPP, EXDEV, errno, path_failure
+from ..system.descriptor import close_descriptor, info_of, mode_of, open_path, same_file
+from ..system.errno import EINTR
+from ..system.errors import errno, path_failure
 from ..system.write import write_all
 
 
@@ -36,19 +39,13 @@ def write_whole(path: String, data: Span[UInt8, _], append: Bool) raises:
     close_written(descriptor, path)
 
 
-def transfer(source: Int32, target: Int32, path: String) raises:
+def transfer(source: Int32, target: Int32, info: StatBuffer, path: String) raises:
     """From the place where `source` stands to the end of it."""
-    while True:
-        var moved = external_call["copy_file_range", Int](source, Int(0), target, Int(0), Int(1) << 30, UInt32(0))
-        if moved > 0:
-            continue
-        if moved < 0:
-            var code = errno()
-            if code == EINTR:
-                continue
-            if code != EXDEV and code != EINVAL and code != ENOSYS and code != EOPNOTSUPP:
-                raise path_failure("copy_file_range", path, code)
-        break
+    comptime if CompilationTarget.is_linux():
+        transfer_linux.transfer(source, target, path)
+    else:
+        if transfer_darwin.transfer(source, target, info, path):
+            return
     # What the call above did not take: other file systems, and files whose size is not known.
     var block = List[UInt8]()
     block.resize(unsafe_uninit_length=65536)
@@ -70,14 +67,14 @@ def copy_over(source: Int32, info: StatBuffer, path: String) raises:
     try:
         var found = info_of(target, path)
         # The same file: emptying the target would empty the source.
-        if found[0] != info[0] or found[1] != info[1]:
+        if not same_file(found, info):
             if external_call["ftruncate", Int32](target, Int(0)) != 0:
                 var code = errno()
                 raise path_failure("ftruncate", path, code)
             if external_call["fchmod", Int32](target, mode) != 0:
                 var code = errno()
                 raise path_failure("fchmod", path, code)
-            transfer(source, target, path)
+            transfer(source, target, info, path)
     except error:
         close_descriptor(target)
         raise error^

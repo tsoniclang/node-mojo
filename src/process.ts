@@ -9,7 +9,7 @@ import { variable, workingFolder, workerIdentity } from "./system/context";
 import {
     CpuUsage, MemoryUsage, ResourceUsage, WarningOptions, validateEnvironmentName, validateEnvironmentValue
 } from "./process/values";
-import { arch as architecture } from "./os";
+import { arch as architecture, platform as systemPlatform } from "./os";
 export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
 
 declare function programArguments(): string[];
@@ -92,7 +92,7 @@ export function exit(code: int32): never {
 
 export function pid(): int32 { return processNumber(); }
 
-export function platform(): string { return "linux"; }
+export function platform(): string { return systemPlatform(); }
 
 export function stderr(): WriteStream { return new WriteStream(true); }
 

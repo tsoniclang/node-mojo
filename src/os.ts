@@ -1,3 +1,4 @@
+import { linux } from "./system/host";
 import { sortedOrder } from "./text/order";
 import { variable as env } from "./system/context";
 import { errors, priorities, signals } from "./os/constants";
@@ -127,7 +128,7 @@ export function networkInterfaces(): NetworkInterface[] {
     return move(result);
 }
 
-export function platform(): string { return "linux"; }
+export function platform(): string { return linux() ? "linux" : "darwin"; }
 
 export function release(): string { return releaseName(); }
 

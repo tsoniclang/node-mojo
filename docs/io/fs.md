@@ -14,13 +14,13 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | `existsSync` | One `access(F_OK)` follows links. A path with NUL or a failed query gives false. |
 | `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Use the same encoding names as Node for both file read forms. |
 | `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](../host/process.md#writes-to-a-closed-peer) on closed peers. |
-| `copyFileSync` | the target gets the mode of the source. The same file twice does nothing. `copy_file_range`, and `read` with `write` where the file systems do not allow it. |
+| `copyFileSync` | the target gets the mode of the source. The same file twice does nothing. Use `copy_file_range` on Linux and `fcopyfile` with COPYFILE_DATA on Darwin. Use the shared read/write loop for streams and unsupported transfers. |
 | `mkdirSync` | Try `mkdir` with mode 0777 before the mask. In recursive mode, create missing parents on ENOENT and retry. Accept an existing directory and report EEXIST for an existing file. The options form gives the first directory created recursively, otherwise null. |
 | `mkdtempSync` | `mkdtemp` of the supplied path prefix with `XXXXXX`, with exclusive creation |
 | `readdirSync` | `opendir`, `readdir`, `closedir`; without `.` and `..`, in the order of the file system |
 | `realpathSync` | `realpath` resolves parent links and gives an absolute path |
 | `renameSync`, `symlinkSync`, `unlinkSync` | `rename` reports EXDEV across volumes. Use `symlink` and `unlink` directly and report a missing path at unlink. |
-| `accessSync`, `chmodSync`, `linkSync`, `readlinkSync`, `rmdirSync`, `truncateSync` | Use the corresponding Linux operation after validating any signed length. Readlink grows its buffer only on a full read. |
+| `accessSync`, `chmodSync`, `linkSync`, `readlinkSync`, `rmdirSync`, `truncateSync` | Use the corresponding host operation after validating any signed length. Readlink grows its buffer only on a full read. |
 | `chownSync`, `lchownSync`, `utimesSync`, `lutimesSync` | Preserve the follow-link choice for ownership changes and `utimensat`. Reject nonfinite times. A negative value selects the current wall clock in whole milliseconds. Read CLOCK_REALTIME once if either input is negative. |
 | `statfsSync` | One statfs call, with the exact counts in the shared StatFs snapshot. |
 | `readdirEntriesSync`, `opendirSync` | Use the same directory traversal and keep entry names and kinds. Resolve an unknown kind by a relative stat. Close the directory on failure, exhaustion and early exit. Recursive results retain their relative paths. |
@@ -29,7 +29,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | `openSync`, `readSync`, `writeSync`, `closeSync` | FileHandle owns the descriptor. An explicit position selects pread or pwrite without changing the cursor. Return the number transferred, with zero at EOF. Never retain the lent buffer. |
 | `rmSync` | below |
 
-## Additional Linux declarations
+## Additional native declarations
 
 `fs/__init__.mojo` owns the following primitives. All take a text path
 first. A failure of the named operation raises its system code. Embedded
@@ -95,7 +95,7 @@ The public `FileHandle` in `fs.ts` owns one private `FileHandleHandle`.
 `fs/handle.ts` declares its calls, `fs/handle.mojo` provides the operations
 and `fs/handle.rules.json` describes their effects. Read an optional mode
 as 0666 when absent. For open and chmod pass the full uint32
-mode to Linux mode_t. The kernel selects its permission bits.
+mode to native mode_t. The kernel selects its permission bits.
 In particular 4096 clears every execute bit and 65535 sets all three.
 The position and length checks accept every nonnegative int64.
 Kernel limits report their actual error inside an asynchronous task. The same
@@ -234,7 +234,8 @@ promises iterator opens the same source on first use, reads on demand
 and closes in `finally`. The persistent setting does not extend main.
 
 `src/fs/inotify.mojo` and the declarations and rules beside it implement
-the Linux-only watch. Allocate one close-on-exec nonblocking inotify
+the shared handle. Select watch_linux.mojo or watch_darwin.mojo at compilation.
+On Linux allocate one close-on-exec nonblocking inotify
 descriptor, a map from watch number to relative path and one buffer
 for complete kernel records. Wait only after EAGAIN and interrupt the
 loop's outstanding wait before closing the descriptor once. Linux drops
@@ -282,6 +283,7 @@ root. Group the copy options into one typed record for both forms.
 - `src/fs/copy.rules.json`
 - `src/fs/copy.ts`
 - `src/fs/file.mojo`
+- `src/fs/transfer_linux.mojo`, `src/fs/transfer_darwin.mojo`
 - `src/fs/from-native.ts`
 - `src/fs/handle.mojo`
 - `src/fs/handle.rules.json`
@@ -296,6 +298,8 @@ root. Group the copy options into one typed record for both forms.
 - `src/fs/tree.mojo`
 - `src/fs/walk.ts`
 - `src/fs/inotify.mojo`
+- `src/fs/watch_linux.mojo`
+- `src/fs/watch_darwin.mojo`
 - `src/fs/inotify.rules.json`
 - `src/fs/inotify.ts`
 - `src/fs/watch-handles.ts`
@@ -303,3 +307,29 @@ root. Group the copy options into one typed record for both forms.
 - `src/fs/watcher.ts`
 - `src/fs.rules.json`
 - `src/fs.ts`
+
+## Darwin arm64
+
+Use the 64-bit Darwin directory entry offsets and the Darwin flags for
+fstatat and unlinkat. Keep descriptor-relative removal and the same
+no-follow rule as on Linux. Use the descriptor module for file identity,
+size and timestamps. Read the native statfs record, including its two
+path buffers, and project its type, block size and five counts in the
+same order as on Linux. Keep destination permissions separate from
+data transfer. Propagate partial transfer errors.
+
+For a single file use one EVFILT_VNODE registration on a private
+kqueue. For a directory start one FSEvents stream at the resolved root
+from the current event ID with FileEvents, NoDefer and WatchRoot. Load
+CoreServices and CoreFoundation by absolute framework path. A serial
+dispatch queue copies paths and flags under a lock and rings an
+EVFILT_USER wakeup. Only the loop delivers changes. Filter to immediate
+children unless recursive. Report names relative to the resolved root.
+Creation, removal and renaming produce rename. Content and attribute
+changes produce change. Deliver both when both occur. A dropped batch
+or MustScanSubDirs ends the watch with the overflow error. Stop,
+invalidate and release the stream and drain the dispatch queue before
+releasing callback storage or closing the wake descriptor.
+
+Exercise a directory with 400 files under a 256 descriptor limit.
+Check that startup is quiet and replacing a file preserves later changes.

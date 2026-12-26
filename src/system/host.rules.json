@@ -1,0 +1,5 @@
+{
+    "linux": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "errorRows": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}]},
+    "signalRows": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "writes": ["replace", "none"]}, {"escapes": "no", "writes": ["replace", "none"]}]}
+}

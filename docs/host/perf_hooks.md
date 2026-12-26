@@ -50,8 +50,8 @@ count. Return a rank within the observed range.
 
 ## Native rules and proof
 
-The clock reads use fixed Linux clocks with valid destinations. Each thread owns its timeline.
-The origin uses the process start in `/proc/self/stat` or first use when that cannot be read.
+The clock reads use the host clocks with valid destinations. Each thread owns its timeline.
+The pinned globals-mojo clock owns the process origin and its first-use fallback.
 Recording, counting and clearing use local state on the calling loop. Observer registration,
 delivery and removal require the program loop. An invalid record index gives `ERR_OUT_OF_RANGE`.
 Changing observation mode without disconnecting gives `ERR_INVALID_ARG_VALUE` in `nativeObserve`.

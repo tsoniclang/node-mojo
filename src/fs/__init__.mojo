@@ -1,17 +1,20 @@
 # The functions that fs.ts declares. Files are in fs/file.mojo, folders in fs/tree.mojo.
 from std.ffi import external_call
+from std.sys.info import CompilationTarget
+from . import transfer_linux, transfer_darwin
 
 from .file import copy_whole, write_whole
-from ..system.descriptor import StatBuffer, mode_of, read_whole
+from ..system.descriptor import StatBuffer, mode_of, read_whole, size_of_file, MTIME_WORD
 from .tree import AT_SYMLINK_NOFOLLOW, create, create_with_parents, names_in, remove_tree
 from .tree import scan_folder
-from ..system.errors import EINTR, ENOENT, ENOTDIR, errno, failure, path_failure, terminated
+from ..system.errno import EINTR, ENOENT
+from ..system.errors import errno, failure, path_failure, terminated
 from ..text.cstring import copied
 
 from .copy import CopyPolicy
 from ..string_decoder import NativeDecoder
 
-comptime AT_FDCWD = Int32(-100)
+comptime AT_FDCWD = Int32(-100) if CompilationTarget.is_linux() else Int32(-2)
 
 
 def statNumbers(path: String, follow: Bool) raises -> Array[Int64, 4]:
@@ -46,9 +49,9 @@ def file_stat(path: String, follow: Bool, required: Bool) raises -> Optional[Sta
 def snapshot(info: StatBuffer) -> Array[Int64, 4]:
     var result = Array[Int64, 4](fill=0)
     result[0] = Int64(mode_of(info))
-    result[1] = Int64(info[6])
-    result[2] = Int64(info[11])
-    result[3] = Int64(info[12])
+    result[1] = Int64(size_of_file(info))
+    result[2] = Int64(info[MTIME_WORD])
+    result[3] = Int64(info[MTIME_WORD + 1])
     return result^
 
 
@@ -206,15 +209,10 @@ def truncateFile(path: String, length: Int64) raises:
 
 
 def fileSystemNumbers(path: String) raises -> Array[Int64, 7]:
-    var name = terminated(path)
-    var info = Array[UInt64, 15](fill=0)
-    if external_call["statfs", Int32](name.unsafe_ptr(), info.unsafe_ptr()) != 0:
-        var code = errno()
-        raise path_failure("statfs", path, code)
-    var result = Array[Int64, 7](fill=0)
-    for index in range(7):
-        result[index] = Int64(info[index])
-    return result^
+    comptime if CompilationTarget.is_linux():
+        return transfer_linux.fileSystemNumbers(path)
+    else:
+        return transfer_darwin.fileSystemNumbers(path)
 
 
 def directoryKinds(path: String, mut kinds: List[UInt8]) raises -> List[String]:

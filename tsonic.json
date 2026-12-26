@@ -135,6 +135,7 @@
         "stream/writable-core",
         "streams/wait",
         "system/context",
+        "system/host",
         "text/codecs",
         "text/hex",
         "text/join",

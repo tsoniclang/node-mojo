@@ -8,7 +8,7 @@
 | `env` | `system/context.mojo` | `getenv` returns `null` for an absent variable and empty text for an empty one. |
 | `exit` | `process.ts`, `events/registry.mojo` | Require the program's first thread and reject a worker with `ERR_WORKER_UNSUPPORTED_OPERATION`. Restore terminal settings and call the loop's immediate exit operation. |
 | `pid` | `process/__init__.mojo` | `getpid` |
-| `platform` | `process.ts` | `"linux"` |
+| `platform` | `process.ts` | `"linux"` or `"darwin"` |
 | `stdout`, `stderr` | `process.ts` | a new `WriteStream` sharing its byte and completion state with its writable view |
 
 ## Host operations
@@ -16,7 +16,9 @@
 `process/values.ts` supplies the copied snapshot types and validation.
 `process/environment.ts` takes the validated map snapshot shared with
 node-js. Both environment enumeration and child launch borrow the
-live environment through `system/context.mojo`. Neither retains it.
+live environment through `system/context.mojo`. Read the address of
+`environ` on Linux and call `_NSGetEnviron` on Darwin. Neither caller
+retains the pointer.
 `process.ts` groups the public overloads over `process/__init__.mojo` with the
 effects in `process.rules.json`. Read the live environment on each access.
 The private `system/context.ts` declares `workingFolder` and `variable`
@@ -28,7 +30,7 @@ Reject NUL before calling libc and preserve absence separately from an
 empty variable. `chdir` changes the process directory. Program arguments
 have the executable in both leading positions on a native host.
 
-Use the Linux monotonic clock for `hrtime`, the process start time for
+On Linux use the monotonic clock for `hrtime`, the process start time for
 uptime, `getrusage` for process and thread time, and process and cgroup
 records for memory use. Preserve units and native integer bounds. Subtract
 a supplied previous CPU snapshot without changing it. Derive process
@@ -68,7 +70,7 @@ same descriptor writer without allocating an intermediate byte list.
 The [terminal operations](../io/tty.md) share this owner. `isTerminal`
 queries any descriptor and is total on any thread. `terminalSize`
 returns absence on ioctl failure. Raw mode changes save the terminal
-settings once and restore them on leaving raw mode. The event registry
+settings once (60 bytes on Linux, 72 on Darwin) and restore them on leaving raw mode. The event registry
 retains the saved block for the life of the program loop. Restore the
 terminal at explicit exit, including exit inside a listener, and after
 the exit notification on either normal or failed termination. Report a termios
@@ -90,12 +92,12 @@ snapshot is taken once per call, with public conversion in Tsonic.
 | `parentNumber(): int32` | getppid, total |
 | `userNumber(effective: boolean): uint32`, `groupNumber(effective: boolean): uint32` | getuid or geteuid and getgid or getegid, total |
 | `groupNumbers(): uint32[]` | getgroups, include the effective group if absent. Preserve the system error on failure. |
-| `monotonicTime(): int64` | clock_gettime with CLOCK_MONOTONIC, nanoseconds, total on Linux |
-| `processAge(): float64` | CLOCK_BOOTTIME minus /proc/self/stat start ticks divided by sysconf(_SC_CLK_TCK), seconds |
-| `cpuNumbers(thread: boolean): int64[2]` | getrusage for the calling thread or process, user and system microseconds |
+| `monotonicTime(): int64` | Shared monotonic clock in nanoseconds |
+| `processAge(): float64` | Shared system clock in seconds from the process start |
+| `cpuNumbers(thread: boolean): int64[2]` | User and system microseconds from getrusage or Mach thread_info on Darwin for a thread |
 | `resourceNumbers(): int64[16]` | getrusage for the process in ResourceUsage constructor order |
-| `memoryNumbers(): int64[5]` | resident bytes from /proc/self/statm, allocator bytes from mallinfo2. A native heap has no separately accounted V8 external storage or ArrayBuffers. |
-| `memoryLimit(): int64`, `availableBytes(): int64` | Read effective memory constraint and usage from cgroup files and the free bytes of node:os. Resolve the mount root from /proc/self/mountinfo. Apply finite cgroup v1 or v2 limits along the visible ancestor chain and account for usage at each level. No limit gives zero for the constraint. Cap available bytes at physical free memory. |
+| `memoryNumbers(): int64[5]` | On Linux use resident bytes from /proc/self/statm and allocator bytes from mallinfo2. A native heap has no separately accounted V8 external storage or ArrayBuffers. |
+| `memoryLimit(): int64`, `availableBytes(): int64` | On Linux read effective memory constraint and usage from cgroup files and the free bytes of node:os. Resolve the mount root from /proc/self/mountinfo. Apply finite cgroup v1 or v2 limits along the visible ancestor chain and account for usage at each level. No limit gives zero for the constraint. Cap available bytes at physical free memory. |
 
 All process records and system query results use local storage. They may
 run on any thread. Except for the total operations above, propagate
@@ -117,16 +119,16 @@ query alone needs no usage reads.
 lookups with call-local scratch storage. Missing names and user ids give
 `ERR_UNKNOWN_CREDENTIAL`. Resolve every name before changing groups.
 Run process credential and mask changes only on the program thread.
-Read the mask from `/proc/self/status` so a query never changes it.
+On Linux read the mask from `/proc/self/status` so a query never changes it.
 Read signal names and numbers from the same host table as `node:os`.
 Unknown names report `ERR_UNKNOWN_SIGNAL`. Match exact case in kill
 and listener registration. Only child operations accept case variants.
 Linux lacks `SIGBREAK`.
-The Linux program query tests compare ids and groups with Node. They check
+The program query tests compare ids and groups with Node. Native checks cover the clock, CPU snapshots, physical memory, aliases and mask preservation. They check
 the process directory, a live environment, titles, memory limits, mask
 round trips, invalid signal names and account lookup failure.
 
-The executable path resolves `/proc/self/exe`. The title begins with
+On Linux the executable path resolves `/proc/self/exe`. The title begins with
 the first program argument. A title update sets the Linux thread name
 and retains the full title on the program thread because the kernel name
 holds at most 15 bytes. A lookup of the environment copies only the
@@ -139,7 +141,7 @@ to the event group.
 ## Native rules
 
 `programArguments` copies immutable startup arguments. `onFirstThread`,
-`processNumber` and the direct numeric id queries use total Linux calls.
+`processNumber` and the direct numeric id queries use total host calls.
 A valid clock id and local timespec make the monotonic clock query total.
 These operations can run on any thread. A current-directory query can
 also run on any thread using a call-local result and a thread-local error.
@@ -199,12 +201,13 @@ Credential access belongs to `src/process/account.mojo` and cgroup
 measurement belongs to `src/process/cgroup.mojo`. The native module lives in
 `src/process/__init__.mojo`. Process primitives that workers must
 never call check the thread and native worker identity first.
-The shared Linux identity check lives in `src/system/worker.mojo`.
+The shared worker identity check lives in `src/system/worker.mojo`.
 Reject an unsupported credential operation before any account lookup.
 
 ### Files of process
 
 - `src/process/__init__.mojo`
+- `src/process/linux.mojo`, `src/process/darwin.mojo`
 - `src/process/account.mojo`
 - `src/process/cgroup.mojo`
 - `src/process/events.ts`
@@ -216,3 +219,18 @@ Reject an unsupported credential operation before any account lookup.
 - `src/process/values.ts`
 - `src/process.rules.json`
 - `src/process.ts`
+
+## Darwin arm64
+
+Use pthread_main_np for main-thread identity. Use the shared system clock for
+uptime, proc_pid_rusage for resident size, proc_pidpath for the executable and pthread_setname_np
+for the bounded native thread name. Keep the full title in the common
+state. Read process usage from getrusage and thread usage from Mach
+thread_info. Normalize maximum RSS from bytes to KiB. Use the task's
+resident size and allocator zone statistics for memory. Darwin has no
+cgroup hierarchy. Its constrained memory answer is zero and available
+memory comes from the host. Account records and terminal size use the
+Darwin ABI. The program thread holds the module mask lock across
+`umask(0)` and immediate restoration, and takes the same lock for writes.
+This serializes mask calls. Independent native file creation can still
+observe the temporary mask. Keep the cgroup reader on Linux only.

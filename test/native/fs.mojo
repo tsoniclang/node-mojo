@@ -1,13 +1,16 @@
 # The cases of node:fs, through the native functions that fs.ts calls.
 from tsonic_native.node_mojo.fs.copy import CopyLinks, CopyPolicy
+from tsonic_native.node_mojo.fs import watch_linux
 from check import check, section
+from std.sys.info import CompilationTarget
+from std.ffi import external_call
 from tsonic_runtime.loop import Loop
 from tsonic_native.node_mojo.fs.inotify import (
     NativeWatch, watchOpen, watchClosed, watchNext, watchName, watchClose, watchReady,
 )
 from tsonic_native.node_mojo.fs import (
     copyContents, cpNative, fullPath, listFolder, makeFolder, makeLink, makeTemporary, pathExists, readBytes, readLink, readText,
-    removeFile, renameEntry, statNumbers, statOptional, writeBytes, writeText,
+    fileSystemNumbers, removeFile, renameEntry, statNumbers, statOptional, writeBytes, writeText,
 )
 
 
@@ -147,7 +150,11 @@ def more(root: String) raises:
     copyContents(base + "/large", base + "/large-copy")
     var copy = readBytes(base + "/large-copy")
     check("copy-large", copy == large)
-    check("read-proc", readText("/proc/self/status", "utf8").startswith("Name:"))
+    comptime if CompilationTarget.is_linux():
+        check("read-proc", readText("/proc/self/status", "utf8").startswith("Name:"))
+    var fs = fileSystemNumbers(base)
+    check("filesystem block size", fs[1] > 0 and fs[2] > 0)
+    check("filesystem counts", fs[2] >= fs[3] and fs[3] >= fs[4])
 
     _ = makeFolder(base + "/keep", False)
     check("list", len(listFolder(base)) == 4)
@@ -200,20 +207,44 @@ def trees(root: String) raises:
     check("copy-preserve", readText(root + "/resolved", "utf8") == "contents")
 
 
-def check_overflow(watch: NativeWatch):
-    # The kernel reports IN_Q_OVERFLOW with wd=-1 and no cookie or filename.
-    ref state = watch.state[]
-    state.cursor = 0
-    state.used = 4
-    state.words[0] = 0xffffffff
-    state.words[1] = 0x4000
-    state.words[2] = 0
-    state.words[3] = 0
-    try:
-        _ = watchNext(watch)
-        check("expected overflow", False)
-    except error:
-        check("watch overflow", String(error).startswith("ERR_FS_WATCHER_QUEUE_OVERFLOW:"))
+def check_overflow(root: String) raises:
+    comptime if CompilationTarget.is_linux():
+        # The kernel reports IN_Q_OVERFLOW with wd=-1 and no cookie or filename.
+        var state = watch_linux.start(root, "", False)
+        state.cursor = 0
+        state.used = 4
+        state.words[0] = 0xffffffff
+        state.words[1] = 0x4000
+        state.words[2] = 0
+        state.words[3] = 0
+        try:
+            _ = state.poll()
+            check("expected overflow", False)
+        except error:
+            check("watch overflow", String(error).startswith("ERR_FS_WATCHER_QUEUE_OVERFLOW:"))
+
+
+def wait_event(source: NativeWatch, expected: String, path: String) raises -> Bool:
+    for i in range(200):
+        var kind = watchNext(source)
+        if kind:
+            if kind.value() == expected and watchName(source) == path:
+                return True
+        else:
+            _ = external_call["usleep", Int32](UInt32(10000))
+    return False
+
+
+def check_many(mut loop: Loop, root: String) raises:
+    var folder = root + "/many"
+    _ = makeFolder(folder, False)
+    for i in range(400):
+        write(folder + "/" + String(i), "a")
+    var source = watchOpen(folder, "many", True)
+    check("quiet large folder", not watchNext(source))
+    write(folder + "/399", "new")
+    check("large folder", wait_event(source, "change", "399"))
+    watchClose(loop, source)
 
 
 def check_tree(mut loop: Loop, root: String) raises:
@@ -224,19 +255,30 @@ def check_tree(mut loop: Loop, root: String) raises:
     write(other + "/child/file", "payload")
     makeLink(other, folder + "/link")
     var source = watchOpen(folder, "watch", True)
-    check("no descent through links", len(source.state[].paths) == 2)
+    var probe: Optional[watch_linux.State] = None
+    comptime if CompilationTarget.is_linux():
+        probe = watch_linux.start(folder, "watch", True)
+        check("no descent through links", len(probe.value().paths) == 2)
     check("quiet initial walk", not watchNext(source))
     renameEntry(other, folder + "/in")
-    var discoveries: List[String] = ["in", "in/child", "in/child/file"]
-    for part in discoveries:
-        var kind = watchNext(source)
-        check("new tree", kind and kind.value() == "rename" and watchName(source) == part)
-    check("new descendants watched", len(source.state[].paths) == 4)
+    comptime if CompilationTarget.is_linux():
+        var discoveries: List[String] = ["in", "in/child", "in/child/file"]
+        for part in discoveries:
+            _ = probe.value().poll()
+            var kind = watchNext(source)
+            check("new tree", kind and kind.value() == "rename" and watchName(source) == part)
+        check("new descendants watched", len(probe.value().paths) == 4)
+    else:
+        check("move in", wait_event(source, "rename", "in"))
+        write(folder + "/in/child/file", "changed")
+        check("new descendant", wait_event(source, "change", "in/child/file"))
     renameEntry(folder + "/in", other)
-    check("move out", watchNext(source) and watchName(source) == "in")
-    check("removed subtrees", len(source.state[].paths) == 2)
-    check("detached", not watchNext(source))
-    check_overflow(source)
+    check("move out", wait_event(source, "rename", "in"))
+    comptime if CompilationTarget.is_linux():
+        _ = probe.value().poll()
+        check("removed subtrees", len(probe.value().paths) == 2)
+        check("detached", not watchNext(source))
+    check_overflow(folder)
     var pending = watchReady(loop, source)
     watchClose(loop, source)
     watchClose(loop, source)
@@ -245,14 +287,34 @@ def check_tree(mut loop: Loop, root: String) raises:
 
 
 def check_partial(root: String) raises:
-    var before = len(listFolder("/proc/self/fd"))
+    var descriptors = String("/proc/self/fd") if CompilationTarget.is_linux() else String("/dev/fd")
+    var before = len(listFolder(descriptors))
     try:
         var source = watchOpen(root + "/watch", "watch", True)
-        source.state[].add(root + "/absent", "absent", False)
+        comptime if CompilationTarget.is_linux():
+            var probe = watch_linux.start(root + "/watch", "watch", True)
+            probe.add(root + "/absent", "absent", False)
+        else:
+            # The queue is already open when its root fails to register.
+            _ = watchOpen(root + "/absent", "absent", False)
+            check("source still open", not watchClosed(source))
         check("expected missing", False)
     except error:
         check("registration failed", String(error).startswith("ENOENT:"))
-    check("partial registration released", len(listFolder("/proc/self/fd")) == before)
+    check("partial registration released", len(listFolder(descriptors)) == before)
+
+
+def check_replacement(mut loop: Loop, root: String) raises:
+    var folder = root + "/replace"
+    _ = makeFolder(folder, False)
+    write(folder + "/file", "old")
+    write(root + "/next", "new")
+    var source = watchOpen(folder, "replace", False)
+    renameEntry(root + "/next", folder + "/file")
+    check("same name, new inode", wait_event(source, "rename", "file"))
+    write(folder + "/file", "changed")
+    check("replacement watched", wait_event(source, "change", "file"))
+    watchClose(loop, source)
 
 
 def main() raises:
@@ -267,8 +329,10 @@ def main() raises:
     section("own")
     var loop = Loop()
     try:
+        check_many(loop, root)
         check_tree(loop, root)
         check_partial(root)
+        check_replacement(loop, root)
     finally:
         try:
             loop^.end()

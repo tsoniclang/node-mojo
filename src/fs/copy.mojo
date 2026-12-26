@@ -1,14 +1,10 @@
 from std.ffi import external_call
 from std.os.path import normpath
 from .file import copy_whole, is_folder_mode
-from ..system.descriptor import StatBuffer, mode_of
+from ..system.descriptor import ATIME_WORD, MTIME_WORD, StatBuffer, mode_of, same_file
 from .tree import create_with_parents, names_in, parent_of
 from ..system.errors import errno, path_failure, terminated
 from . import AT_FDCWD, changeMode, file_stat, fullPath, makeLink, readLink, removeFile
-
-
-def _same(a: StatBuffer, b: StatBuffer) -> Bool:
-    return a[0] == b[0] and a[1] == b[1]
 
 
 def _check_parent(source: StatBuffer, parent: String) raises:
@@ -20,7 +16,7 @@ def _check_parent(source: StatBuffer, parent: String) raises:
             path = "."
     path = fullPath(path)
     while True:
-        if _same(source, file_stat(path, True, True).value()):
+        if same_file(source, file_stat(path, True, True).value()):
             raise Error("ERR_FS_CP_EINVAL: Cannot copy a directory into itself")
         if path == "/":
             return
@@ -30,8 +26,9 @@ def _check_parent(source: StatBuffer, parent: String) raises:
 def _times(target: String, info: StatBuffer) raises:
     var name = terminated(target)
     var times = Array[UInt64, 4](fill=0)
-    for i in range(4):
-        times[i] = info[9 + i]
+    for i in range(2):
+        times[i] = info[ATIME_WORD + i]
+        times[2 + i] = info[MTIME_WORD + i]
     if external_call["utimensat", Int32](AT_FDCWD, name.unsafe_ptr(), times.unsafe_ptr(), Int32(0)) != 0:
         var code = errno()
         raise path_failure("utimensat", target, code)
@@ -67,7 +64,7 @@ struct CopyPolicy(Movable):
         var folder = is_folder_mode(mode_of(info))
         var existing = file_stat(target, self.links.follow, False)
         if existing:
-            if _same(info, existing.value()):
+            if same_file(info, existing.value()):
                 raise Error("ERR_FS_CP_EINVAL: Source and destination must be different")
             var target_folder = is_folder_mode(mode_of(existing.value()))
             if folder and not target_folder:

@@ -1,18 +1,20 @@
 # The functions that process.ts declares.
 from std.ffi import external_call
 from std.sys import argv
+from std.sys.info import CompilationTarget
 
 from tsonic_runtime.loop import Loop
 
 from .account import account_id, change_groups, change_id, initialize_groups, username
-from ..fs import readLink
+from . import linux, darwin
 from .cgroup import memory_bound
 from ..os import freeMemory
+from ..system.clock import monotonic_ns, process_age
 from ..system.context import environment_address
-from ..system.descriptor import read_whole
-from ..system.errors import clear_errno, EINVAL
+from ..system.errno import EIO, EINVAL
 from ..system.errors import errno, failure, path_failure, terminated
-from ..text.cstring import copied
+
+comptime _LINUX = CompilationTarget.is_linux()
 
 
 def programArguments() -> List[String]:
@@ -27,7 +29,10 @@ def programArguments() -> List[String]:
 
 
 def onFirstThread() -> Bool:
-    return external_call["gettid", Int32]() == external_call["getpid", Int32]()
+    comptime if _LINUX:
+        return external_call["gettid", Int32]() == external_call["getpid", Int32]()
+    else:
+        return external_call["pthread_main_np", Int32]() != 0
 
 
 def processNumber() -> Int32:
@@ -42,15 +47,8 @@ def setProgramStatus(mut loop: Loop, code: Optional[Int32]):
     loop.status = code
 
 
-comptime _EIO = Int32(5)
 comptime _RUSAGE_SELF = Int32(0)
 comptime _RUSAGE_THREAD = Int32(1)
-comptime _CLOCK_MONOTONIC = Int32(1)
-comptime _CLOCK_BOOTTIME = Int32(7)
-comptime _SC_CLK_TCK = Int32(2)
-comptime _SC_PAGESIZE = Int32(30)
-comptime _MAX_UINT64 = UInt64(18446744073709551615)
-comptime _MAX_INT64 = UInt64(9223372036854775807)
 
 
 def parentNumber() -> Int32:
@@ -102,87 +100,7 @@ def groupNumbers() raises -> List[UInt32]:
 
 
 def monotonicTime() -> Int64:
-    var stamp = Array[Int64, 2](fill=0)
-    _ = external_call["clock_gettime", Int32](_CLOCK_MONOTONIC, stamp.unsafe_ptr())
-    return stamp[0] * 1_000_000_000 + stamp[1]
-
-
-def _nextCount(
-    data: Span[UInt8, _],
-    mut pos: Int,
-    end: Int,
-    call: StaticString,
-    path: String
-) raises -> UInt64:
-    while pos < end and data[pos] <= 32:
-        pos += 1
-    var start = pos
-    var value = UInt64(0)
-    while pos < end and data[pos] >= 48 and data[pos] <= 57:
-        var digit = UInt64(data[pos] - 48)
-        if value > (_MAX_UINT64 - digit) // 10:
-            raise path_failure(call, path, _EIO)
-        value = value * 10 + digit
-        pos += 1
-    if pos == start:
-        raise path_failure(call, path, _EIO)
-    if pos < end and data[pos] > 32:
-        raise path_failure(call, path, _EIO)
-    return value
-
-
-def _skipToken(
-    data: Span[UInt8, _],
-    mut pos: Int,
-    end: Int,
-    call: StaticString,
-    path: String
-) raises:
-    while pos < end and data[pos] <= 32:
-        pos += 1
-    var start = pos
-    while pos < end and data[pos] > 32:
-        pos += 1
-    if pos == start:
-        raise path_failure(call, path, _EIO)
-
-
-def _bounded(value: UInt64) raises -> Int64:
-    if value > _MAX_INT64:
-        raise Error("ERR_OUT_OF_RANGE: A system value does not fit in int64")
-    return Int64(value)
-
-
-def _startTicks(data: List[UInt8]) raises -> UInt64:
-    var span = Span(data)
-    var end = len(span)
-    var close = end - 1
-    while close >= 0 and span[close] != 41:
-        close -= 1
-    if close < 0:
-        raise path_failure("stat", "/proc/self/stat", _EIO)
-    var pos = close + 1
-    for index in range(19):
-        _skipToken(span, pos, end, "stat", "/proc/self/stat")
-    return _nextCount(span, pos, end, "stat", "/proc/self/stat")
-
-
-def processAge() raises -> Float64:
-    var stamp = Array[Int64, 2](fill=0)
-    if external_call["clock_gettime", Int32](_CLOCK_BOOTTIME, stamp.unsafe_ptr()) != 0:
-        var code = errno()
-        raise failure("clock_gettime", code)
-    var boot = stamp[0] * 1_000_000_000 + stamp[1]
-    var stat = read_whole("/proc/self/stat")
-    var ticks = _startTicks(stat)
-    clear_errno()
-    var hz = external_call["sysconf", Int](_SC_CLK_TCK)
-    if hz <= 0:
-        var code = errno()
-        if code != 0:
-            raise failure("sysconf", code)
-        raise path_failure("stat", "/proc/self/stat", _EIO)
-    return Float64(boot) / 1_000_000_000.0 - Float64(ticks) / Float64(hz)
+    return monotonic_ns()
 
 
 def _rusageRecord(who: Int32) raises -> Array[Int64, 18]:
@@ -190,18 +108,26 @@ def _rusageRecord(who: Int32) raises -> Array[Int64, 18]:
     if external_call["getrusage", Int32](who, info.unsafe_ptr()) != 0:
         var code = errno()
         raise failure("getrusage", code)
+    comptime if not _LINUX:
+        # timeval.tv_usec is 32 bits with four padding bytes on Darwin.
+        info[1] &= 0xffffffff
+        info[3] &= 0xffffffff
+        info[4] //= 1024
     return info^
 
 
 def _micros(seconds: Int64, part: Int64) raises -> Int64:
     if seconds < 0 or part < 0 or part >= 1_000_000:
-        raise failure("getrusage", _EIO)
+        raise failure("getrusage", EIO)
     if seconds > 9_223_372_036_854 or (seconds == 9_223_372_036_854 and part > 775_807):
         raise Error("ERR_OUT_OF_RANGE: The CPU time does not fit in int64")
     return seconds * 1_000_000 + part
 
 
 def cpuNumbers(thread: Bool) raises -> Array[Int64, 2]:
+    comptime if not _LINUX:
+        if thread:
+            return darwin.threadTimes()
     var who = _RUSAGE_THREAD if thread else _RUSAGE_SELF
     var info = _rusageRecord(who)
     var result = Array[Int64, 2](fill=0)
@@ -218,51 +144,8 @@ def resourceNumbers() raises -> Array[Int64, 16]:
     for index in range(2, 16):
         var value = info[index + 2]
         if value < 0:
-            raise failure("getrusage", _EIO)
+            raise failure("getrusage", EIO)
         result[index] = value
-    return result^
-
-
-def _statmResidentPages(data: List[UInt8]) raises -> UInt64:
-    var span = Span(data)
-    var pos = 0
-    var end = len(span)
-    _ = _nextCount(span, pos, end, "statm", "/proc/self/statm")
-    var pages = _nextCount(span, pos, end, "statm", "/proc/self/statm")
-    for index in range(5):
-        _ = _nextCount(span, pos, end, "statm", "/proc/self/statm")
-    while pos < end and span[pos] <= 32:
-        pos += 1
-    if pos != end:
-        raise path_failure("statm", "/proc/self/statm", _EIO)
-    return pages
-
-
-def memoryNumbers() raises -> Array[Int64, 5]:
-    var statm = read_whole("/proc/self/statm")
-    var pages = _statmResidentPages(statm)
-    clear_errno()
-    var rawPageSize = external_call["sysconf", Int](_SC_PAGESIZE)
-    if rawPageSize <= 0:
-        var code = errno()
-        if code != 0:
-            raise failure("sysconf", code)
-        raise path_failure("statm", "/proc/self/statm", _EIO)
-    var pageSize = UInt64(rawPageSize)
-    if pages > _MAX_INT64 // pageSize:
-        raise Error("ERR_OUT_OF_RANGE: The resident set size is out of range")
-    var rss = Int64(pages * pageSize)
-    var info = Array[UInt64, 10](fill=0)
-    # Linux x86-64 returns this 80-byte aggregate in a caller-supplied buffer.
-    external_call["mallinfo2", NoneType](info.unsafe_ptr())
-    if info[4] > _MAX_INT64 or info[0] > _MAX_UINT64 - info[4] or info[7] > _MAX_UINT64 - info[4]:
-        raise Error("ERR_OUT_OF_RANGE: The heap size is out of range")
-    var heapTotal = _bounded(info[0] + info[4])
-    var heapUsed = _bounded(info[7] + info[4])
-    var result = Array[Int64, 5](fill=0)
-    result[0] = rss
-    result[1] = heapTotal
-    result[2] = heapUsed
     return result^
 
 
@@ -273,10 +156,6 @@ def memoryLimit() raises -> Int64:
 
 def availableBytes() raises -> Int64:
     return min(memory_bound(True), freeMemory())
-
-
-def executablePath() raises -> String:
-    return readLink("/proc/self/exe")
 
 
 def changeDirectory(path: String) raises:
@@ -329,10 +208,10 @@ def currentTitle(mut title: Title) -> String:
 
 
 def updateTitle(mut title: Title, text: String) raises:
-    var bytes = terminated(text)
-    if external_call["prctl", Int32, num_fixed_args=1](Int32(15), bytes.unsafe_ptr(), Int(0), Int(0), Int(0)):
-        var code = errno()
-        raise failure("prctl", code)
+    comptime if _LINUX:
+        linux.setName(text)
+    else:
+        darwin.setName(text)
     title.value = text
 
 
@@ -347,26 +226,18 @@ def signalProcess(pid: Int32, number: Int32) raises -> Bool:
     return True
 
 
-def readMask() raises -> UInt32:
-    var data = read_whole("/proc/self/status")
-    var text = String(from_utf8_lossy=Span(data))
-    for line in text.split("\n"):
-        if line.startswith("Umask:"):
-            var mask = UInt32(0)
-            var letters = line.as_bytes()
-            for index in range(6, len(letters)):
-                var digit = letters[index]
-                if digit == 9 or digit == 32:
-                    continue
-                if digit < 48 or digit > 55:
-                    raise failure("umask", _EIO)
-                mask = mask * 8 + UInt32(digit - 48)
-            return mask
-    raise failure("umask", _EIO)
+struct MaskLock(Defaultable, Movable):
+    var word: UInt32
+
+    def __init__(out self):
+        self.word = 0
 
 
-def writeMask(mask: UInt32) -> UInt32:
-    return external_call["umask", UInt32](mask)
+def writeMask(mut lock: MaskLock, mask: UInt32) -> UInt32:
+    comptime if _LINUX:
+        return external_call["umask", UInt32](mask)
+    else:
+        return darwin.setMask(lock.word, mask, False)
 
 
 def accountNumber(name: String, user: Bool) raises -> UInt32:
@@ -387,3 +258,28 @@ def setSupplementary(groups: List[UInt32]) raises:
 
 def initializeGroups(user: String, group: UInt32) raises:
     initialize_groups(user, group)
+
+
+def processAge() raises -> Float64:
+    return process_age()
+
+
+def executablePath() raises -> String:
+    comptime if _LINUX:
+        return linux.executablePath()
+    else:
+        return darwin.executablePath()
+
+
+def memoryNumbers() raises -> Array[Int64, 5]:
+    comptime if _LINUX:
+        return linux.memoryNumbers()
+    else:
+        return darwin.memoryNumbers()
+
+
+def readMask(mut lock: MaskLock) raises -> UInt32:
+    comptime if _LINUX:
+        return linux.readMask()
+    else:
+        return darwin.setMask(lock.word, 0, True)

@@ -1,8 +1,10 @@
+from std.sys.info import CompilationTarget
 from std.ffi import external_call
 from std.collections import Deque
 from std.memory import ArcPointer
 from tsonic_runtime.task import Pending
 from .signals import SignalSet
+from ..system.errno import EINTR
 from ..system.errors import errno, failure as system_failure
 from tsonic_runtime.block import Address
 from tsonic_runtime.callback import Callback, Called
@@ -180,7 +182,7 @@ struct ProgramEnd(Ending, not Deinitable):
             var slot = self.state[].slots.pop()
             if slot[].channel > 0:
                 var number = Int32(slot[].channel)
-                if number in self.state[].signals.saved:
+                if self.state[].signals.has(number):
                     var code = self.state[].signals.restore(number)
                     if code:
                         last = Failure(String(system_failure("sigaction", code)), "node:process")
@@ -273,8 +275,8 @@ def detach(mut loop: Loop, ticket: Ticket) raises Failure:
                 break
         if not more:
             code = ticket.source[].signals.restore(Int32(ticket.slot[].channel))
-            if not ticket.source[].signals.saved:
-                loop.interrupt(ticket.source[].signals.descriptor)
+            if ticket.source[].signals.empty():
+                loop.interrupt(ticket.source[].signals.fd())
     _release(ticket.slot, loop)
     if code:
         raise Failure(String(system_failure("sigaction", code)), "node:process")
@@ -305,7 +307,7 @@ def nextSignal(ticket: Ticket) raises -> Int32:
 
 
 def waitSignal(mut loop: Loop, ticket: Ticket) raises -> Pending[NoneType]:
-    return loop.readable(ticket.source[].signals.descriptor)
+    return loop.readable(ticket.source[].signals.fd())
 
 
 def dispatchSignal(mut loop: Loop, ticket: Ticket, number: Int32) raises Failure:
@@ -326,8 +328,9 @@ def reportStream(mut loop: Loop, mut source: Source, fd: Int32, drain: Bool, mes
         unhandled(loop, cause^, task=False)
 
 
-# Linux x86-64 termios. Retain the original block including control characters and speeds.
-comptime Termios = Array[UInt32, 15]
+# Native termios. Retain the original block including control characters and speeds.
+comptime _Flag = DType.uint32 if CompilationTarget.is_linux() else DType.uint64
+comptime Termios = Array[Scalar[_Flag], 15 if CompilationTarget.is_linux() else 9]
 
 
 struct Terminal(Defaultable, Movable):
@@ -340,7 +343,7 @@ struct Terminal(Defaultable, Movable):
         if self.saved:
             var previous = self.saved.take()
             while external_call["tcsetattr", Int32](Int32(0), Int32(0), Pointer(to=previous)) != 0:
-                if errno() != 4:
+                if errno() != EINTR:
                     self.saved = previous^
                     return
 
