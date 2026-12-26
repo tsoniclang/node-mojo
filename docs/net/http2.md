@@ -69,7 +69,11 @@ Mojo 1.3.0 on Linux x64 with -O3 and independently with -O1 and address
 checking emits 33 bytes of client preface and settings to a context
 pointer. A thrown Mojo error caught by the send callback returns
 NGHTTP2_ERR_CALLBACK_FAILURE (-902) to the session. No exception
-crosses the C boundary. Keep this check with the c-ares callback test.
+crosses the C boundary. Keep this check with the c-ares callback test. The same program
+rejects a peer with an invalid preface and verifies that a request
+and reply larger than the initial windows stop and resume when
+the corresponding application consumes bytes. The package check
+creates a session and exercises its callback context.
 Use installed clients for clear and secure sessions, streaming data,
 trailers, settings, peer limits, stream reset, premature close, session
 errors, timeout, cancellation and final listener release.
