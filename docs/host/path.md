@@ -3,7 +3,7 @@
 The public forms are those of node-js `docs/host/path.md`. The Linux and
 POSIX forms use slash rules. Windows paths use both separators on every
 host. The functions are lexical. Resolution can ask `system/context.ts` for the
-working directory. `./path/parts` owns the
+working directory and the current directory of a specific drive. `./path/parts` owns the
 single copied `ParsedPath`. `path/posix.ts` forwards the Linux operations
 and type. `join` and `resolve` each take one `...parts: Slice<string>`.
 They read the supplied arguments in place and accept zero or more.
@@ -15,12 +15,17 @@ They read the supplied arguments in place and accept zero or more.
 | `format` | Prefer dir over root and base over name plus ext. Insert the dot when missing. Avoid inserting a separator after the root. |
 | `toNamespacedPath` | Return POSIX input unchanged. Convert absolute Windows drives and UNC shares to their Windows namespace, preserving device paths. |
 | `matchesGlob` | `path/glob.ts` matches by the chosen path syntax. Respect component separators, leading dots, wildcards, bracket classes, alternatives and recursive components. Test against the corresponding Node path module. |
-| `isAbsolute` | begins with `/` |
+
+The following rows describe POSIX paths.
+
+| Export | Way |
+| --- | --- |
+| `isAbsolute` | Begins with `/`. |
 | `normalize` | split at `/`; drop empty parts and `.`; `..` removes the part before it, and stays at the front of a relative path. A trailing `/` stays. An empty relative result is `.`. |
 | `join(...parts)` | join nonempty parts with `/` and normalize. A later absolute part stays a segment. Zero parts gives `.` |
 | `resolve(...parts)` | from the right until an input begins with `/`, else `cwd()` in front; then normalized, without a trailing `/` |
 | `relative` | both resolved; the common parts in front are dropped; `..` for each part left in `from`, then the parts left in `to` |
-| `dirname` | without trailing `/`, up to the last `/` before the name; a name alone gives `.` |
+| `dirname` | Ignore trailing slashes and remove the last component and its separator. A name alone gives `.`. Preserve `/` at the root and `//` for `//name`. |
 | `basename` | the last part, without trailing `/`; with a suffix, without the suffix unless the part is the suffix. The whole path as suffix gives an empty text. |
 | `extname` | from the last `.` of the last part, unless it is the first character or the part is `..` |
 
@@ -59,9 +64,10 @@ valid expression.
 | `path/win32.ts` | the functions |
 
 
-These functions need no native declaration. Only relative resolution
-uses the same current directory query as [process](process.md). Parsing and
-matching never read a directory.
+These functions declare no native operations. Resolution shares the
+working directory query with [process](process.md). On Windows paths,
+`driveFolder` first checks the variable named `=` plus the drive, such as
+`=C:`. Parsing and matching never read a directory.
 
 ### Files of path
 
