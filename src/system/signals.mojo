@@ -1,4 +1,5 @@
 # Signal names follow the public order. Keep distinct names for aliases.
+from std.builtin.globals import global_constant
 from std.sys.info import CompilationTarget
 
 comptime _linux = CompilationTarget.is_linux()
@@ -44,8 +45,9 @@ comptime _rows: Array[_Row, 34] = [
 def _indices() -> Array[Int, 33 if _linux else 31]:
     var ids = Array[Int, 33 if _linux else 31](fill=0)
     var index = 0
-    for i in range(len(_rows)):
-        if _rows[i][1]:
+    comptime for i in range(len(_rows)):
+        comptime value = _rows[i][1]
+        if value:
             ids[index] = i
             index += 1
     return ids^
@@ -55,18 +57,22 @@ comptime _active = _indices()
 
 
 def signal_count() -> Int:
-    return len(_active)
+    comptime count = len(_active)
+    return count
 
 
 def signal_row(index: Int) -> Tuple[String, Int32]:
-    var row = _rows[_active[index]]
+    ref ids = global_constant[_active]()
+    ref row = global_constant[_rows]()[ids[index]]
     return (String(row[0]), row[1])
 
 
 def _number(name: StaticString) -> Int32:
-    for i in range(len(_rows)):
-        if _rows[i][0] == name:
-            return _rows[i][1]
+    comptime for i in range(len(_rows)):
+        comptime key = _rows[i][0]
+        comptime value = _rows[i][1]
+        if key == name:
+            return value
     return 0
 
 

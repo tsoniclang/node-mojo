@@ -1,3 +1,4 @@
+from .signals import Signals
 from std.atomic import Atomic
 from std.ffi import external_call, get_errno, set_errno
 from std.sys import inlined_assembly
@@ -51,7 +52,7 @@ struct Disposition(Movable):
     var restorer: Int
 
 
-struct SignalSet(Movable):
+struct SignalSet(Signals):
     var descriptor: Int32
     var saved: Dict[Int32, Disposition]
     var batch: UInt64
@@ -62,6 +63,15 @@ struct SignalSet(Movable):
         self.saved = {}
         self.batch = 0
         self.watching = False
+
+    def has(self, number: Int32) -> Bool:
+        return number in self.saved
+
+    def empty(self) -> Bool:
+        return not self.saved
+
+    def fd(self) -> Int32:
+        return self.descriptor
 
     def install(mut self, number: Int32) raises -> Bool:
         if number < 1 or number > 64:

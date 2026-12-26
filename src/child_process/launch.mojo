@@ -8,9 +8,47 @@ from ..system.errno import code_name
 from .linux import Linux
 from .macos import MacOS
 
-comptime Platform = Linux if CompilationTarget.is_linux() else MacOS
-comptime _Actions = Platform.Actions
-comptime _Attributes = Platform.Attributes
+comptime Actions = Array[UInt64, 10 if CompilationTarget.is_linux() else 1]
+comptime _Attributes = Array[UInt64, 42 if CompilationTarget.is_linux() else 1]
+# Darwin sigset_t takes the low 32 bits of the one aligned word.
+comptime SignalSet = Array[UInt64, 16 if CompilationTarget.is_linux() else 1]
+
+
+trait Spawn:
+    @staticmethod
+    def defaults() -> SignalSet:
+        ...
+
+    @staticmethod
+    def pipe() raises -> Array[Int32, 2]:
+        ...
+
+    @staticmethod
+    def inherit(mut setup: Actions, fd: Int32) -> Int32:
+        ...
+
+    @staticmethod
+    def standard(mut setup: Actions, fd: Int32) -> Int32:
+        ...
+
+    @staticmethod
+    def flags(detached: Bool) -> Int16:
+        ...
+
+    @staticmethod
+    def monitor(pid: Int32, mut status: Optional[Int32]) raises -> Int32:
+        ...
+
+    @staticmethod
+    def wait(pid: Int32, fd: Int32) raises -> Int32:
+        ...
+
+    @staticmethod
+    def send(pid: Int32, fd: Int32, signal: Int32) raises -> Bool:
+        ...
+
+
+comptime Platform: Spawn = Linux if CompilationTarget.is_linux() else MacOS
 
 
 def _checked(code: Int32) raises:
@@ -85,7 +123,7 @@ struct Plan(Movable):
         self.channel = -1
 
     def actions(
-        self, mut setup: _Actions, mut parent: Pipes, mut child: Pipes
+        self, mut setup: Actions, mut parent: Pipes, mut child: Pipes
     ) raises:
         if self.channel >= 0:
             _checked(Platform.inherit(setup, self.channel))
@@ -109,7 +147,7 @@ struct Plan(Movable):
 
 
 def _settings(mut attrs: _Attributes, detached: Bool) raises:
-    var empty = Platform.SignalSet(fill=0)
+    var empty = SignalSet(fill=0)
     var defaults = Platform.defaults()
     _checked(external_call["posix_spawnattr_setsigdefault", Int32](attrs.unsafe_ptr(), defaults.unsafe_ptr()))
     _checked(external_call["posix_spawnattr_setsigmask", Int32](attrs.unsafe_ptr(), empty.unsafe_ptr()))
@@ -127,7 +165,7 @@ def _pointers(values: List[List[UInt8]]) -> List[Int]:
 
 @fieldwise_init
 struct _Invocation(Movable):
-    var setup: _Actions
+    var setup: Actions
     var attrs: _Attributes
     var arguments: List[Int]
     var env: List[Int]
@@ -158,7 +196,7 @@ struct _Invocation(Movable):
 def launch(plan: Plan, path: String, mut parent: Pipes, mut pid: Int32) raises -> Int32:
     var env = _pointers(plan.environment.value()) if plan.environment else List[Int]()
     # Each dup2 action needs its source descriptor right through posix_spawn.
-    var run = _Invocation(_Actions(fill=0), _Attributes(fill=0), _pointers(plan.arguments), env^, Pipes())
+    var run = _Invocation(Actions(fill=0), _Attributes(fill=0), _pointers(plan.arguments), env^, Pipes())
     _checked(external_call["posix_spawn_file_actions_init", Int32](run.setup.unsafe_ptr()))
     try:
         plan.actions(run.setup, parent, run.child)

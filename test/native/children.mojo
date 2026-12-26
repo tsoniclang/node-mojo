@@ -32,7 +32,7 @@ def unread() raises:
 
 
 def interrupted() raises:
-    var child = launch("dd", ["if=/dev/zero", "bs=4096", "count=256", "status=none"])
+    var child = launch("dd", ["if=/dev/zero", "bs=4096", "count=256"])
     system.expired(child)
     system.waitStatus(child)
     check("killed", system.killed(child))

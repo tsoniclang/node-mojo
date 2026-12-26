@@ -1,4 +1,6 @@
+from .signals import Signals
 from std.ffi import external_call
+from tsonic_runtime.poller import keep
 from tsonic_runtime.kqueue import Event, queue, change, events, add, delete
 from ..system.descriptor import close_descriptor
 from ..system.errors import EINTR, EINVAL, errno, failure
@@ -23,7 +25,7 @@ def _bit(number: Int32) -> UInt64:
     return UInt64(1) << UInt64(number - 1)
 
 
-struct SignalSet(Movable):
+struct SignalSet(Signals):
     var descriptor: Int32
     var saved: Dict[Int32, Disposition]
     var batch: UInt64
@@ -38,6 +40,15 @@ struct SignalSet(Movable):
     def __deinit__(deinit self):
         if self.descriptor >= 0:
             close_descriptor(self.descriptor)
+
+    def has(self, number: Int32) -> Bool:
+        return number in self.saved
+
+    def empty(self) -> Bool:
+        return not self.saved
+
+    def fd(self) -> Int32:
+        return self.descriptor
 
     def install(mut self, number: Int32) raises -> Bool:
         if number < 1 or number > 31:
@@ -90,9 +101,10 @@ struct SignalSet(Movable):
 
     def _ready(self) raises -> UInt64:
         var rows = Array[Event, 31](fill=Event(0, 0, 0))
-        var timeout = Array[Int, 2](fill=0)
+        var timeout = Array[Int64, 2](fill=0)
         while True:
             var count = events(self.descriptor, rows.unsafe_ptr(), 31, Int(timeout.unsafe_ptr()))
+            keep(timeout)
             if count >= 0:
                 var mask = UInt64(0)
                 for i in range(Int(count)):

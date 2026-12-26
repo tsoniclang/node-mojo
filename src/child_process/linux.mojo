@@ -1,3 +1,4 @@
+from .launch import Spawn, Actions, SignalSet
 from std.ffi import external_call
 from ..system.descriptor import O_CLOEXEC
 from ..system.errors import EINTR, errno, failure
@@ -13,14 +14,10 @@ def _wait(kind: Int32, number: Int32) raises -> Int32:
     return info[6] if info[2] == 1 else -info[6]
 
 
-struct Linux:
-    comptime Actions = Array[UInt64, 10]
-    comptime Attributes = Array[UInt64, 42]
-    comptime SignalSet = Array[UInt64, 16]
-
+struct Linux(Spawn):
     @staticmethod
-    def defaults() -> Self.SignalSet:
-        var mask = Self.SignalSet(fill=0)
+    def defaults() -> SignalSet:
+        var mask = SignalSet(fill=0)
         _ = external_call["sigfillset", Int32](mask.unsafe_ptr())
         return mask^
 
@@ -33,11 +30,11 @@ struct Linux:
         return pair^
 
     @staticmethod
-    def inherit(mut setup: Self.Actions, fd: Int32) -> Int32:
+    def inherit(mut setup: Actions, fd: Int32) -> Int32:
         return external_call["posix_spawn_file_actions_adddup2", Int32](setup.unsafe_ptr(), fd, fd)
 
     @staticmethod
-    def standard(mut setup: Self.Actions, fd: Int32) -> Int32:
+    def standard(mut setup: Actions, fd: Int32) -> Int32:
         return 0
 
     @staticmethod

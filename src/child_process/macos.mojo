@@ -1,3 +1,4 @@
+from .launch import Spawn, Actions, SignalSet
 from std.ffi import external_call
 from tsonic_runtime.kqueue import Event, add, change, once, queue
 from ..system.descriptor import close_descriptor, set_cloexec
@@ -19,15 +20,10 @@ def _reap(pid: Int32) raises -> Int32:
     return (status >> 8) & 255
 
 
-struct MacOS:
-    # Both POSIX spawn objects hold an opaque pointer. sigset_t is one word.
-    comptime Actions = Array[UInt64, 1]
-    comptime Attributes = Array[UInt64, 1]
-    comptime SignalSet = Array[UInt32, 1]
-
+struct MacOS(Spawn):
     @staticmethod
-    def defaults() -> Self.SignalSet:
-        return Self.SignalSet(fill=UInt32(0xffffffff))
+    def defaults() -> SignalSet:
+        return SignalSet(fill=UInt64(0xffffffff))
 
     @staticmethod
     def pipe() raises -> Array[Int32, 2]:
@@ -45,11 +41,11 @@ struct MacOS:
         return pair^
 
     @staticmethod
-    def inherit(mut setup: Self.Actions, fd: Int32) -> Int32:
+    def inherit(mut setup: Actions, fd: Int32) -> Int32:
         return external_call["posix_spawn_file_actions_addinherit_np", Int32](setup.unsafe_ptr(), fd)
 
     @staticmethod
-    def standard(mut setup: Self.Actions, fd: Int32) -> Int32:
+    def standard(mut setup: Actions, fd: Int32) -> Int32:
         # Leave a standard descriptor closed if the parent did so.
         if external_call["fcntl", Int32, num_fixed_args=2](fd, Int32(1)) < 0:
             var code = errno()
