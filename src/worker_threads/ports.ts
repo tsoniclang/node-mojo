@@ -4,7 +4,7 @@ import { setImmediate } from "../timers/promises";
 import { workerIdentity, takeWorkerChannel } from "../system/context";
 import {
     MessagePortHandle, BroadcastChannelHandle, PortPair, parentHandle, dataKind, dataText, dataBytes,
-    pair, partner, keyOf, portIsClosed, peerEnded, beginReading, finishPort, receive, readReady, nextFrame,
+    pair, partner, keyOf, portIsClosed, beginReading, finishPort, receive, readReady, nextFrame,
     byteMessage, readText, readBytes, readPort, postBytes, postText, postEmpty, writeReady, flush,
     joinRoom, roomReader, roomCount, roomTarget, leaveRoom
 } from "./native";
@@ -81,14 +81,10 @@ async function writeMessages(handle: MessagePortHandle): Task<void> {
     do {
         await writeReady(handle);
     } while (!flush(handle));
-    if (peerEnded(handle)) endReader(handle);
 }
 
 function sending(handle: MessagePortHandle, started: boolean): void {
-    if (!started) {
-        if (peerEnded(handle)) endReader(handle);
-        return;
-    }
+    if (!started) return;
     dispatch(writeMessages(handle), move((error: Error): void => { portFailure(handle, error); }));
 }
 

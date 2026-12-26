@@ -191,7 +191,6 @@ struct Endpoint(Movable):
     var writing: Bool
     var closing: Bool
     var peer_ended: Bool
-    var delivering: Bool
     var header: Incoming
     var sending: Optional[Outgoing]
     var queued: Deque[Outgoing]
@@ -203,7 +202,6 @@ struct Endpoint(Movable):
         self.writing = False
         self.closing = False
         self.peer_ended = False
-        self.delivering = False
         self.header = Incoming()
         self.sending = None
         self.queued = Deque[Outgoing]()
@@ -211,6 +209,8 @@ struct Endpoint(Movable):
     def enqueue(mut self, var data: Outgoing) raises -> Bool:
         if self.descriptor.fd < 0 or self.closing:
             raise Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed")
+        if self.peer_ended:
+            return False
         if self.writing:
             self.queued.append(data^)
             return False

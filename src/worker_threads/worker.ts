@@ -55,11 +55,12 @@ async function monitor(child: NativeChild, port: MessagePortHandle, key: int64, 
         if (problem(child) === null) {
             dispatchPrivate(key, 1);
             await childReady(child);
-            waitStatus(child);
+            try { endReader(port); }
+            finally { waitStatus(child); }
         } else {
             dispatchPrivate(key, 2);
+            portClose(port);
         }
-        endReader(port);
         dispatchPrivate(key, 3);
     } finally {
         shutdown.close();

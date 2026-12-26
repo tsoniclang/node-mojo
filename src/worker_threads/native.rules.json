@@ -14,7 +14,6 @@
     "endWorker": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "keyOf": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "portIsClosed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "peerEnded": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "beginReading": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "finishPort": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "receive": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
