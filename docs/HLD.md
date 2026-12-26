@@ -76,7 +76,10 @@ that layer without a dependency back into process.
 
 The [shared network layer](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/design.md)
 owns addresses, sockets, TLS and HTTP/1. Take its implementation files
-by commit from globals-mojo. Only this provider needs raw DNS and HTTP/2.
+by commit from globals-mojo. The shared TLS context binds session
+resumption to the selected client certificate policy. Node options
+supply that policy for TLS and HTTPS. Only this provider needs raw DNS
+and HTTP/2.
 
 - Tsonic owns exports, classes, validation, ordinary algorithms and the
   contracts for resources and asynchronous operations.

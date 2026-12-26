@@ -46,7 +46,11 @@ result of SSL_CTX_ctrl with SSL_CTRL_GET_TLSEXT_TICKET_KEYS and a null
 destination. Use the corresponding get and set operations. Never
 reimplement ticket protection in the library. HTTPS uses the same
 context operations. The shared `test/network/tls.mojo` in globals-mojo
-checks transfer, resumption and wrong lengths.
+checks transfer, resumption and wrong lengths. A TLS or HTTPS listener
+supplies the two client verification flags and ordered authorities to
+the [shared server context](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/tls.md#provider-and-context).
+That context owns the session id for both the default listener and
+the server selected by name.
 
 ## Implementation
 
