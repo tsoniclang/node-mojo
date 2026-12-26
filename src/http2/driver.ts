@@ -56,13 +56,15 @@ async function send(owner: owned<SessionPlatform>): Task<void> {
                 owner.value.deadline.touch();
                 drain(owner);
             } else {
+                // A close listener inside drain may submit another stream.
+                const wait = owner.value.output.next();
                 drain(owner);
                 if (owner.value.sent.load() && owner.value.idle()) {
                     await owner.value.socket.send(null, true);
                     destroySession(owner);
                     return;
                 }
-                if (!owner.value.closed.load()) await owner.value.output.next();
+                if (!owner.value.closed.load()) await move(wait);
             }
         }
     } catch (error) { fail(owner, error); }

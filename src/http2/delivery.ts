@@ -1,7 +1,7 @@
 import { emitError, Listeners } from "../events/transport";
 import { HeaderSnapshot } from "../http/headers";
 import {
-    NativeEvent, nativeNext, eventFields, eventBytes, eventCode, eventKind, eventStream, nativeConsume
+    NativeEvent, nativeNext, eventFields, eventBytes, eventCode, eventKind, eventStream
 } from "./engine";
 import {
     SessionPlatform, StreamPlatform, Fields, Registry, destroySession, openStream, reset
@@ -113,10 +113,7 @@ function closed(owner: SessionPlatform, id: uint32, code: uint32): void {
 
 function receiveData(owner: SessionPlatform, id: uint32, bytes: owned<uint8[]>): void {
     const stream = owner.value.find(id);
-    if (stream === null || stream.value.closed.load()) {
-        nativeConsume(owner.value.engine, id, bytes.count);
-        return;
-    }
+    if (stream === null || stream.value.closed.load()) return;
     stream.value.deadline.touch();
     {
         using guard = stream.value.input.lock();

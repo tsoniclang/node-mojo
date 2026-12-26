@@ -204,7 +204,7 @@ export class Stream {
 
     credit(count: uint32): void {
         const live = this.session.upgrade();
-        if (live !== null && !live.value.closed.load() && count > 0) {
+        if (live !== null && !live.value.closed.load() && !this.closed.load() && count > 0) {
             nativeConsume(live.value.engine, this.id, count);
             live.value.output.wake();
         }
@@ -233,14 +233,6 @@ export class Stream {
         }
         this.changed.wake();
         notify(this.close);
-    }
-
-    @drop
-    release(this: mut<Stream>): void {
-        try {
-            using guard = this.input.lock();
-            this.credit(uint32(guard.value.byteCount()));
-        } catch {}
     }
 }
 

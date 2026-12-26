@@ -116,6 +116,11 @@ def nativeFeed(session: NativeSession, bytes: Span[UInt8, _]) raises:
         if accepted <= 0:
             raise Error(String("ERR_HTTP2_SESSION_ERROR: Invalid HTTP/2 input (", accepted, ")"))
         offset += accepted
+    ref ctx = engine.ctx[]
+    if ctx.received:
+        var credit = engine.lib.get_function[Int32]("nghttp2_session_consume_connection")
+        _check(credit(engine.session, ctx.received))
+        ctx.received = 0
 
 
 def nativeOutput(session: NativeSession) raises -> List[UInt8]:
@@ -196,9 +201,12 @@ def nativeHeaders(
             len(name.as_bytes()), len(value.as_bytes()), 0
         ))
     var submit = engine.lib.get_function[Int32]("nghttp2_submit_headers")
-    var priority = _Priority(0, 16, 1)
-    var spec = Int(Pointer(to=priority)) if exclusive else 0
-    var status = submit(engine.session, UInt8(ending), stream, spec, headers.unsafe_ptr(), len(headers), Int(0))
+    var status: Int32
+    if exclusive:
+        var priority = _Priority(0, 16, 1)
+        status = submit(engine.session, UInt8(ending), stream, Pointer(to=priority), headers.unsafe_ptr(), len(headers), Int(0))
+    else:
+        status = submit(engine.session, UInt8(ending), stream, Int(0), headers.unsafe_ptr(), len(headers), Int(0))
     _check(status)
     return UInt32(status)
 
@@ -217,7 +225,7 @@ def nativeData(session: NativeSession, stream: UInt32, var bytes: List[UInt8], e
 
 def nativeConsume(session: NativeSession, stream: UInt32, count: UInt32) raises:
     ref engine = session.refcounted[]
-    var consume = engine.lib.get_function[Int32]("nghttp2_session_consume")
+    var consume = engine.lib.get_function[Int32]("nghttp2_session_consume_stream")
     _check(consume(engine.session, Int32(stream), Int(count)))
 
 

@@ -48,6 +48,7 @@ struct Body(Movable):
 struct Context(Movable):
     var events: Deque[Event]
     var fields: List[String]
+    var received: Int
     var weight: Int
     var limit: Int
     var bodies: Dict[Int32, ArcPointer[Body]]
@@ -55,6 +56,7 @@ struct Context(Movable):
     def __init__(out self, limit: UInt32):
         self.events = Deque[Event]()
         self.fields = {}
+        self.received = 0
         self.weight = 0
         self.limit = Int(limit)
         self.bodies = {}
@@ -96,6 +98,7 @@ def _data(
     session: Int, flags: UInt8, stream: Int32, data: _Buffer, length: Int, ctx: _Ctx
 ) abi(.c) -> Int32:
     if length:
+        ctx[].received += length
         var event = Event(0, stream)
         event.data.extend(Span[UInt8, ImmUnsafeAnyOrigin](unsafe_ptr=data, length=length))
         ctx[].events.append(event^)
