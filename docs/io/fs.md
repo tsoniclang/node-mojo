@@ -231,9 +231,10 @@ traversal cursor across calls. A removed or moved-out directory releases
 its subtree with `inotify_rm_watch`. A failed registration such as ENOSPC
 aborts the whole watch and closes the descriptor even partway through
 a tree. Do not rely on a particular number of notifications.
-When Linux returns an entry with unknown kind, pass the pointer to
-the name in the live dirent to fstatat. Its C signature must agree
-with the socket file checks in the same program.
+Pass the pointer to the name in a live dirent to fstatat, openat
+and unlinkat. Their C signatures must agree with the socket file
+checks and cleanup in the same program. The combined native program
+watches and removes a temporary directory alongside those operations.
 
 All operations run on the initiating loop. Registration, the event read
 and the readiness wait may fail. Their inputs do not cross a wait by
