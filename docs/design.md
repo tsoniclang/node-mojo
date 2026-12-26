@@ -256,6 +256,8 @@ compiler options and host.
 
 - `test/platform/numbers.out`
 - `test/platform/numbers.ts`
+- `test/platform/process-events.out`
+- `test/platform/process-events.ts`
 - `test/platform/socket-lifetime.out`
 - `test/platform/socket-lifetime.ts`
 

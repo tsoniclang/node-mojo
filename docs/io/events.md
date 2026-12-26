@@ -143,6 +143,12 @@ before executing its program.
 
 ## Checks
 
+The installed process event case checks an uncaught failure handled
+once, warnings before beforeExit, code changes by a listener, and
+addition and removal during delivery. The native process check raises
+two different signals before consuming either, repeats one and checks
+the coalesced order, errno preservation and disposition restoration.
+
 Check dispatch order, recursive emit, once removal, listener errors,
 release on detach before dispatch, self-removal, successful and failed
 completion, and release after a source's last event. Test coalesced
