@@ -26,4 +26,9 @@ group indentation, monotonic timings and a failing supplied sink.
 
 ### Files of console
 
+- `src/console.ts`
 - `src/console/__init__.mojo`
+- `src/console/format.ts`
+- `src/console/state.mojo`
+- `src/console/state.rules.json`
+- `src/console/state.ts`

@@ -17,6 +17,7 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 | --- | --- |
 | Paths | Compare POSIX and Windows path syntax, namespaced paths, rest inputs and glob matching with Node. |
 | Process and OS | Compare system queries, interfaces, memory, credentials, process status, stdout and stderr. Native tests check cgroup limits, signal coalescing, saved errno and restoration of signal dispositions. Installed clients check stream subscriptions, nested warning listeners, unhandled failures and exit order. |
+| Utilities and console | Check argument parsing, text and array inspection, environment files, encodings, separate diagnostic streams, timers, counters and groups. |
 | Files | Check synchronous and task operations, cursor and positioned I/O, concurrent close, directory traversal, links, copy and removal. Native removal uses a fresh tree under `.temp/` and verifies that an external link target survives. |
 | URLs | Check shared parameter handles, parsing, domains, files, HTTP options, setters and legacy operations. |
 | Crypto | The native client checks one-shot digests and random operations. |

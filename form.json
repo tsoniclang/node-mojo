@@ -1,11 +1,14 @@
 {
   "node-js": {
-    "commit": "15994a726c4863b68aaf980b38c1717d353d6c6c",
+    "commit": "6498693bdc0969ac7ff7670db3381db9a65e95ad",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
       "src/buffer.ts",
       "src/buffer/encoding.ts",
+      "src/console.ts",
+      "src/console/format.ts",
+      "src/console/state.ts",
       "src/crypto.ts",
       "src/crypto/state.rules.json",
       "src/crypto/state.ts",
@@ -59,6 +62,10 @@
       "src/timers/tokens.ts",
       "src/tls/options.ts",
       "src/url/parts.ts",
+      "src/util.ts",
+      "src/util/args.ts",
+      "src/util/format.ts",
+      "src/util/options.ts",
       "src/zlib.ts",
       "src/zlib/options.ts"
     ]
@@ -108,6 +115,7 @@
       "src/system/errno.mojo",
       "src/system/openssl.mojo",
       "src/system/write.mojo",
+      "src/text.ts",
       "src/text/base64.mojo",
       "src/text/clock.mojo",
       "src/text/cstring.mojo",
@@ -115,6 +123,9 @@
       "src/text/join.mojo",
       "src/text/join.rules.json",
       "src/text/join.ts",
+      "src/text/label.ts",
+      "src/text/singlebyte.ts",
+      "src/text/utf16.ts",
       "src/text/utf8.ts",
       "src/timers/handles.mojo",
       "src/url/__init__.mojo",

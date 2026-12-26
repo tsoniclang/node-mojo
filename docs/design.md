@@ -24,7 +24,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | values | package | Linux target and ABI check | — | `src` | — | `docs/design.md` | `test/support` |
-| values | text | Shared bytes, C strings, encoding and UTC clock | — | `src/text` | — | `docs/design.md` | `test/native` |
+| values | text | Shared bytes, C strings, encoding, ordering and UTC clock | — | `src`, `src/text` | — | `docs/design.md` | `test/native` |
 | values | intl | Lazy ICU symbol lookup | — | `src/intl` | — | `docs/design.md` | `test/native` |
 | values | system | OpenSSL loader, Linux descriptors and errors | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | assert | Assertions and failure checks | — | `src`, `src/assert` | `src/assert/strict.ts`, `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
@@ -39,7 +39,8 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | zlib | Compression, decompression and CRC-32 | events, stream, streams, text | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | fs | Files, watches and descriptors | buffer, events, path, stream, string_decoder, system, text, timers | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
-| services | console | Lines, groups, counters and timings | — | `src/console` | — | `docs/host/console.md` | `contract/cases/console` |
+| services | util | Arguments, formatting and text decoding | intl, text | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
+| services | console | Lines, groups, counters and timings | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
 | services | crypto | OpenSSL operations | buffer, string_decoder, system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
 | services | querystring | Legacy query syntax | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
@@ -77,7 +78,6 @@ The module pages for the remaining groups are
 [worker_threads](host/worker_threads.md),
 [tty](io/tty.md),
 [readline](io/readline.md),
-[util](host/util.md),
 [perf_hooks](host/perf_hooks.md).
 
 ### Fixed inputs
@@ -178,6 +178,7 @@ compiler options and host.
 
 ### Files of text
 
+- `src/text.ts`
 - `src/text/__init__.mojo`
 - `src/text/base64.mojo`
 - `src/text/bytes.mojo`
@@ -187,6 +188,10 @@ compiler options and host.
 - `src/text/join.mojo`
 - `src/text/join.rules.json`
 - `src/text/join.ts`
+- `src/text/label.ts`
+- `src/text/order.ts`
+- `src/text/singlebyte.ts`
+- `src/text/utf16.ts`
 - `src/text/utf8.ts`
 
 ### Files of intl

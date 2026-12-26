@@ -129,6 +129,19 @@ def check_node_network(mut loop: rt_loop.Loop) raises:
     _ = node_net_options.defaultFamily(network_defaults)
 
 
+def utilities(uc: node_intl_icu.ICU) raises:
+    var store = node_console_state.Store()
+    var shared = node_console_state.defaultState(store)
+    shared.setCount("items", 7)
+    var other = node_console_state.defaultState(store)
+    if not (shared is other) or other.count("items").value() != 7:
+        raise Error("Console state")
+    var input: List[UInt8] = [0x82, 0xA0]
+    var legacy = node_util_decoder.converter(uc, "shift_jis", True)
+    if node_util_decoder.convert(legacy, Span(input), False) != "あ":
+        raise Error("Legacy decoder")
+
+
 def check_node(mut loop: rt_loop.Loop) raises:
     check_node_network(loop)
     _ = node._linux()
@@ -157,6 +170,7 @@ def check_node(mut loop: rt_loop.Loop) raises:
     _ = node_fs_tree.parent_of("a/b")
     var services = node_intl_icu.Services()
     var common = node_intl_icu.common(services)
+    utilities(common)
     _ = node_os.totalMemory()
     _ = node_process.processNumber()
     _ = node_process_native.isTerminal(1)

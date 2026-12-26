@@ -60,3 +60,21 @@ inspects an arbitrary object.
 Check quoted and escaped environment data, unrecognized and repeated
 flags, missing values, ANSI styling, malformed text, BOM handling and
 a destination too short for the next multibyte character.
+
+### Files of util
+
+- `src/util.ts`
+- `src/util/__init__.mojo`
+- `src/util/args.ts`
+- `src/util/codec.ts`
+- `src/util/decoder.mojo`
+- `src/util/decoder.rules.json`
+- `src/util/decoder.ts`
+- `src/util/env.ts`
+- `src/util/format.ts`
+- `src/util/inspect.ts`
+- `src/util/labels.ts`
+- `src/util/numbers.ts`
+- `src/util/options.ts`
+- `src/util/platform.ts`
+- `src/util/terminal.ts`
