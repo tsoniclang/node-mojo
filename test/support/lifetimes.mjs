@@ -63,3 +63,21 @@ if (copy.error) throw copy.error;
 strictEqual(copy.status, 0, copy.stderr);
 deepStrictEqual(readFileSync(join(work, "output")), Buffer.concat([prefix, bytes]));
 console.log("Wake registration and redirected file positions passed");
+
+// Each operation uses the program thread's environment. A class that
+// invokes it cannot cross a Sendable boundary, even with no fields.
+for (const call of ['env("X")', 'environment().set("X", "y")', 'environment().unset("X")', 'environment().names()']) {
+    const client = mkdtempSync(join(root, ".temp/environment-"));
+    mkdirSync(join(client, "src"));
+    writeFileSync(join(client, "src/main.ts"), `import { env, environment } from "node:process";
+class Access { read(): void { ${call}; } }
+function send<T extends Sendable>(value: T): void {}
+export function main(): void { send(new Access()); }
+`);
+    const refused = await runClient(client, root);
+    const diagnostic = refused.output + refused.errors;
+    strictEqual(refused.code, "build", diagnostic);
+    strictEqual(refused.buildCode, 1, diagnostic);
+    deepStrictEqual(diagnostic.match(/\b[A-Z]+\d{2}\b/g), ["SEND01"], diagnostic);
+}
+console.log("Environment operations require the program thread");
