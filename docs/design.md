@@ -169,6 +169,13 @@ against the common reference. A missing class interface clause counts
 as an incomplete heading. The signature inventory and use inventory
 are independent. Native checks do not count as declaration uses.
 
+The platform suite drops outstanding key generation and derivation tasks.
+`test/support/lifetimes.mjs` installs the private Wake source, its native module
+and its rules in a test program. A second waiter must fail without disturbing
+the first. The same program releases a read on redirected standard input,
+resumes it, appends to redirected standard output and leaves the rest for cat.
+Check the combined bytes and the original output prefix.
+
 `test/native/callback.mojo` exercises the C callback ABI of c-ares
 and nghttp2 under optimization and AddressSanitizer. Check each shared file at its exact source commit. Measure
 common operations against handwritten Mojo using the same inputs,
@@ -267,6 +274,7 @@ compiler options and host.
 - `test/platform/writer-release.ts`, `test/platform/writer-release.out`
 - `test/platform/fs.ts`, `test/platform/fs.out`
 - `test/platform/http2.ts`, `test/platform/http2.out`
+- `test/platform/crypto-release.ts`, `test/platform/crypto-release.out`
 - `test/platform/worker-limits.ts`, `test/platform/worker-limits.out`
 - `test/platform/numbers.out`
 - `test/platform/numbers.ts`
@@ -311,6 +319,7 @@ compiler options and host.
 
 - `test/support/form.mjs`
 - `test/support/language.mjs`
+- `test/support/lifetimes.mjs`
 - `test/support/modules.mjs`
 - `test/support/modules.mojo`
 - `test/support/run.mjs`
