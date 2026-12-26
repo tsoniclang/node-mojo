@@ -8,7 +8,7 @@ are in `contract/cases/net` of node-js.
 
 `src/net.ts` owns TCP and local Socket and Server objects. Pin
 `src/net/{addresses,blocklist,closed,ip}.ts` for the platform-independent
-records and checks. `src/net/handles.ts` adapts the
+records and checks. `src/net/socket.ts` adapts the
 [shared socket](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/socket.md)
 to one endpoint lifetime. Numeric conversion does not trigger lookup.
 Preserve local binding, family selection, IPv6 scope and requested
@@ -19,9 +19,9 @@ options. Reject invalid addresses in the operation which accepts them.
 `src/net/handles.ts` exposes the private `BlockListHandle` and `blockRules`
 from `src/net/blocks.ts` to the common wrapper. Use the address parsers
 from `src/net/ip.ts`. Block list operations use the numeric part of IPv6
-before a zone suffix. Store addresses as four network-order words, with
-IPv4 in its mapped representation. This makes a single exact key for
-either spelling. The map keeps the latest textual rule for that key.
+before a zone suffix. Parse addresses into four network-order words, with
+IPv4 in its mapped representation. Format those words as IPv6 text for
+the exact key. The map keeps the latest textual rule for that key.
 Only convert the IPv4 prefix length to its mapped equivalent after
 validating the original value. Compare full words followed by the
 remaining high bits. Compare range endpoints in network order. A plain
@@ -54,13 +54,14 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   with the old connection, including cancellation and close errors.
   Count output when queued and input when received. Each wire uses
   the byte high-water mark of `node:stream` at creation. Once the
-  queued writes reach it, issue one drain when the queue empties.
+queued writes reach it, issue one drain when the queue empties if the
+write side is still open.
   An interrupted write cannot leave bytes counted in the queue.
   Keep one idle
   timeout on the loop until activity, close or a timeout change.
 - `src/net/server.ts` owns the listener and accept operation. Once the
   socket is listening, arm one accept. The accept loop refers to the
-  source weakly. A connection has one shared lifetime across callbacks.
+source weakly. A connection has one shared lifetime across callbacks.
   A separate count and waiter list let the server wait for the last
   close without retaining an accepted connection. Record only clients
   admitted under the limit. Transport callbacks wrap the same private
@@ -76,7 +77,7 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   listeners before releasing the count. HTTPS passes the latter the
   same, now closed, endpoint for its client error event.
   The last endpoint owner stops the transport. An accept loop ends
-  when that listener closes. Detached handlers use the common background
+when that listener closes. Detached handlers use the common background
   dispatch path and can finish after the endpoint closes.
 
 ## Connections and listeners
@@ -85,16 +86,17 @@ the Linux socket, OpenSSL and resolver operations and their effects.
 close. Only background work extends main and the public
 socket has no observable reference flag.
 
-Connect waits for the shared nonblocking operation and validates the
-reported peer and local identity before success. The provider initializes
-its default attempt limit from the shared socket default. Use the
+Connect waits for the shared nonblocking operation. On a writable wakeup,
+the socket layer checks `SO_ERROR` before success. Read the local address
+to select TCP options. Query the peer address when requested. The provider uses
+the shared attempt limit until the caller sets a new default. Use the
 per-call `autoSelectFamilyAttemptTimeout` when supplied. Reject zero,
 and raise positive values below 10 ms to 10 ms in both the option
 and the default setter as Node 26.13.1 does. The shared transport uses
 the resulting limit without imposing a second minimum. Listen delivers the
-bound address, including a port selected by the kernel. Accept only
-when a client can be given to the receiver. A failed delivery releases
-the accepted connection. Stop accepting before waiting for live clients
+bound address, including a port selected by the kernel. Admit clients only
+under the configured connection limit. Close an excess client immediately.
+A failed delivery closes the accepted connection. Stop accepting before waiting for live clients
 when the server closes. Clean up an owned filesystem entry once.
 An implicit host tries `::` first and `0.0.0.0` on EAFNOSUPPORT
 or EADDRNOTAVAIL. A named host never falls back to a wildcard. The
@@ -112,19 +114,20 @@ and stops future events. Use a loop timer for changed idle deadlines.
 
 The loop which owns the socket invokes each listener. A connection,
 read, write or bind error already has a receiver in the returned task.
-Server errors also have the server's standing observer. A failed
-handler task has its delivery observer and closes its peer. An error
-thrown directly while invoking a socket listener goes to the socket's
+Server errors also have the server's standing observer. `dispatch` observes
+each handler task and closes its peer on failure. An error
+thrown directly while invoking a connect, timeout or drain listener goes to the socket's
 error listeners. If none receives it, or an error listener itself
 throws, report it to the loop as an uncaught synchronous error.
 `Server.closed()` waits for the existing close notification under the
 [common contract](https://github.com/tsoniclang/node-js/blob/main/docs/net/net.md#waiting-for-server-close).
 Use the same private `src/net/closed.ts` wait and the existing `onClose`
-subscription in the shared `ServerHandle`. Net, TLS and HTTP delegate
+subscription in the shared `ServerHandle`. Net, TLS, HTTP and HTTP/2 delegate
 to it and HTTPS delegates to HTTP. The service distinguishes an unused
 server, an outstanding bind, a listener, a listener draining clients,
 and a completed close. Its wait covers the listening and draining
-states. Closing removes the listening socket immediately. One background drain waits until the last client
+states. Closing removes the listening socket immediately. If clients remain,
+one background drain waits until the last client
 leaves, even if the original caller drops its close task. Publish the
 closed state before invoking any close listeners. The caller's task
 owns its wake registration and detaches it on every exit. No timer or
@@ -137,8 +140,8 @@ reference, for example `const source = socket.weak()` for a
 `Shared<Socket>`. Capturing a strong reference there retains the source. No borrowed
 data crosses a wait. The transport reports errors by code. Flag reads
 are total, and operations accessing the descriptor are fallible.
-Release subscriptions after a final event, explicit detach or failed
-call, including self-removal. The shared socket page owns native rules.
+Release a registration when its owner ends or on explicit detach, including
+self-removal. A snapshot protects an active invocation through return. The shared socket page owns native rules.
 
 ## Proof
 
