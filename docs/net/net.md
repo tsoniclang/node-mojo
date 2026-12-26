@@ -105,7 +105,13 @@ alert if applicable, together with input EOF completes the socket.
 Either direction can finish first. Destroy rejects outstanding work
 and stops future events. Use a loop timer for changed idle deadlines.
 
-The loop which owns the socket invokes each listener.
+The loop which owns the socket invokes each listener. A connection,
+read, write or bind error already has a receiver in the returned task.
+Server errors also have the server's standing observer. A failed
+handler task has its delivery observer and closes its peer. An error
+thrown directly while invoking a socket listener goes to the socket's
+error listeners. If none receives it, or an error listener itself
+throws, report it to the loop as an uncaught synchronous error.
 `Server.closed()` waits for the existing close notification under the
 [common contract](https://github.com/tsoniclang/node-js/blob/main/docs/net/net.md#waiting-for-server-close).
 Use the same private `src/net/closed.ts` wait and the existing `onClose`

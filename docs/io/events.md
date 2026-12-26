@@ -23,8 +23,10 @@ retains its Tsonic snapshot as specified by the common contract.
 `on` owns its queue and detaches on return, failure and early close.
 No native event queue duplicates the payload store. The warning on a
 listener count over the configured limit uses `src/events/warning.ts`
-and its native writer through descriptor 2. The writer reports write
-errors. Its work runs on the program thread with the registration.
+to enqueue the same record as node:process. The writer runs on the
+program thread before added warning listeners. Enqueuing consumes the
+four owned fields and only schedules a turn, so it cannot fail. The
+writer can report a write error when that turn runs.
 
 ## Wake and task completion
 
@@ -89,7 +91,19 @@ further call even in that snapshot. On removal mark it closed now,
 then end it exactly once after its final active call. Detach before
 calling end. At shutdown end all remaining callbacks, including after
 errors. Registration and removal can fail. Reading an existing slot
-and taking a snapshot are total on the owning loop.
+and taking a snapshot are total on the owning loop. The five listener
+constructors retain the owned callback and allocate the entry only.
+Preparing a signal, awaiting descriptor readiness and reading the mask
+can fail. Dispatch, removal and reporting a stream event can reenter the
+program, and propagate failures of listeners or their cleanup. The
+ticket belongs to the registration, whose close operation owns a copy.
+A registered callback cannot borrow a caller's temporary.
+
+Process input and output observations use the same slots as process
+events. Read and write failures also reach the operation that observed
+them. A synchronous error listener which throws has no further receiver.
+It goes to the loop's uncaught hook. Preserve the original operation
+outcome when the hook takes that failure.
 
 Use [the two runtime hooks](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md)
 on the first loop. Before normal termination deliver pending warnings

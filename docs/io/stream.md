@@ -80,6 +80,14 @@ for socket writes and the shared pipe operation for other descriptors.
 Count bytes actually accepted, even if a later write fails. Complete
 the callback once with the outcome of the entire operation.
 
+An adoption can identify a borrowed standard descriptor from its live
+lease without failure. Report input and output errors for these ports
+to the process registry before returning the failure to the reader or
+writer. A write which has to wait for readiness sends one drain notice
+after the last byte is accepted. Ordinary writes send no drain. Socket
+and file owners use their own error paths. No callback runs with a
+borrow of the port or a lock on stream state.
+
 Close marks the adoption closed before calling loop.interrupt for a
 pending descriptor wait. The loop detaches both directions. A wake
 can indicate progress, cancellation or neither. Recheck closed before

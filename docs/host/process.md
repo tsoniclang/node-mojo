@@ -53,7 +53,7 @@ after a clear and after a throw, along with full pipe output.
 The pin of `src/process/streams.ts` supplies the ReadStream, WriteStream
 and WindowSize classes. `src/process/native.ts`, its rules and its Mojo
 companion supply the platform operations. The private ReadStreamHandle
-holds one UTF-8 decoder from string_decoder and a borrowed input stream.
+holds one UTF-8 decoder from string_decoder and opens a borrowed view of input.
 Handle copies share decoder state across waits. Decode incomplete
 suffixes only on the next chunk or at EOF. The first access inspects
 the descriptor and may report a host failure. Adopt it without ownership.
@@ -68,8 +68,8 @@ returns absence on ioctl failure. Raw mode changes save the terminal
 settings once and restore them on leaving raw mode. Report a termios
 failure by errno before changing the stored mode. These operations,
 incremental decoding and mutable stream state belong to the program
-thread. Reading the stored mode, getting a stream from a live handle
-and decoding UTF-8 with replacement cannot fail. Terminal controls use
+thread. Reading the stored mode and decoding UTF-8 with replacement
+cannot fail. Inspecting a descriptor for a new stream can fail. Terminal controls use
 ANSI sequences and propagate write failures. Depth is 1, 4, 8 or 24
 according to color overrides and terminal environment. No color count
 less than two is valid.
@@ -126,7 +126,7 @@ and retains the full title on the program thread because the kernel name
 holds at most 15 bytes. A lookup of the environment copies only the
 requested text. Names come from the live `environ` array. As on Node,
 an empty name and one containing `=` cannot store a variable. Reject
-embedded NUL first. Without a listener emit a warning on descriptor 2
+embedded NUL first. Emit a warning on descriptor 2
 with its type, code, message and optional detail. Subscriptions belong
 to the event group.
 
@@ -177,13 +177,16 @@ Return an EventSubscription for each registration. Preserve the current
 status on beforeExit and allow exit listeners to update the status.
 Immediate exit skips beforeExit. Abort skips all listeners. A warning
 carries its message, name, optional code and detail. A warning from an
-Error takes its name and code from the error. Deliver queued warnings
-before beforeExit even if main returns without another wait. Report
-the default text on descriptor 2 when no listener receives it.
+Error uses its own name and code, ignoring options including detail.
+Deliver queued warnings before beforeExit even if main returns without
+another wait. As on Node 26.13.1, the built-in reporter writes each
+warning on descriptor 2 before any added listener. Check the three
+named warnings even when a listener receives all six calls.
 
 Reader and writer error listeners track the underlying descriptor.
 A resize listens to SIGWINCH only for a terminal and compares the
-new dimensions with the last reported pair. Closing an output wrapper
+new dimensions with the last reported pair. A non-terminal keeps the
+listener until removal without installing a handler. Closing an output wrapper
 leaves the signal disposition and process streams alone. Each signal
 subscription restores the old disposition on final removal. Report
 unavailable signals and system errors at registration. JavaScript follows
