@@ -65,7 +65,10 @@ same descriptor writer without allocating an intermediate byte list.
 The [terminal operations](../io/tty.md) share this owner. `isTerminal`
 queries any descriptor and is total on any thread. `terminalSize`
 returns absence on ioctl failure. Raw mode changes save the terminal
-settings once and restore them on leaving raw mode. Report a termios
+settings once and restore them on leaving raw mode. The event registry
+retains the saved block for the life of the program loop. Restore the
+terminal at explicit exit, including exit inside a listener, and after
+the exit notification on either normal or failed termination. Report a termios
 failure by errno before changing the stored mode. These operations,
 incremental decoding and mutable stream state belong to the program
 thread. Reading the stored mode and decoding UTF-8 with replacement
@@ -181,7 +184,9 @@ Error uses its own name and code, ignoring options including detail.
 Deliver queued warnings before beforeExit even if main returns without
 another wait. As on Node 26.13.1, the built-in reporter writes each
 warning on descriptor 2 before any added listener. Check the three
-named warnings even when a listener receives all six calls.
+named warnings even when a listener receives all six calls. A failing
+warning listener must leave subsequent warnings in order when the
+uncaught listener allows execution to continue.
 
 Reader and writer error listeners track the underlying descriptor.
 A resize listens to SIGWINCH only for a terminal and compares the

@@ -145,6 +145,22 @@ callbacks in a signal context. Report installation and reading errors
 with their saved system code. A child receives default dispositions
 before executing its program.
 
+Warnings are removed for delivery in order. If a listener fails, offer
+its failure to the uncaught listener and continue with the next warning
+when handled. Keep later warnings ahead of those queued by the current
+listener. In transport delivery, lend the whole error to `uncaught`.
+The native call retains no loan and forwards the original location and
+prior handler decision. It can call user code and propagate its failure.
+
+The same program registry owns the saved terminal settings. Its terminal
+operations use Linux termios, with no callback or suspension while a
+setting is borrowed. Inspecting the saved mode cannot fail. A change
+can fail in either system call. Restore the saved block when leaving
+raw mode and on termination. `endProgram` also restores before direct
+exit because a second exit from inside an exit listener skips all
+remaining notifications and cleanup. A final restoration attempt can
+run without a live Tsonic scope.
+
 ## Checks
 
 The installed process event case checks an uncaught failure handled
