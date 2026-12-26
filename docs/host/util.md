@@ -6,9 +6,10 @@ are in `contract/cases/util` of node-js.
 
 ## Tsonic operations
 
-Pin `src/util/args.ts` and reuse the portable formatting decisions of
-`src/util/format.ts`. `src/util.ts` exposes command arguments, environment
-parsing, formatting and text codecs. Preserve token positions and repeated
+Pin `src/util.ts`, `src/util/args.ts`, `src/util/options.ts` and
+`src/util/format.ts` from node-js. They own the public interface,
+argument parsing, options and format placeholders. `src/util/platform.ts`
+exports the codec, environment and terminal operations for this target. Preserve token positions and repeated
 flags in input order. Reject a missing value at the argument responsible,
 without consulting the process unless the public default asks for it.
 `src/util/env.ts` parses environment text directly into a fresh map.
@@ -20,21 +21,31 @@ and close sequences. Wrap named styles in order, closing in reverse,
 regardless of the destination. A bad style gives ERR_INVALID_ARG_VALUE.
 Use the same module for removing terminal control sequences.
 
-## Platform text
+## Text
 
-`src/util.mojo` and `src/util.rules.json` implement the text operations.
-Use the same incremental decoder as js: for the same Encoding Standard
-labels. A decoder holds the label, fatal and BOM options and pending
-bytes. Unknown labels fail at construction. Suppress an initial BOM
-unless asked to preserve it. Honor stream continuation, reject malformed
-input only in fatal mode and flush on final input. Encode UTF-8 directly.
-For encodeInto write only complete characters to the supplied span.
-Both source and destination counts refer to UTF-8 bytes.
+Pin `src/text.ts` and its label, single-byte, UTF-8 and UTF-16 sources
+from globals-mojo. Expose its encoder and result type directly.
+`src/util/codec.ts` adapts the decoder options, final flush and Node
+errors. Suppress an initial BOM unless asked to preserve it. Reject
+ill-formed input only in fatal mode. Both counts from encodeInto are
+UTF-8 byte counts. Write only complete characters to the caller’s span.
 
-Stateless conversion uses call-local storage and can run on any thread.
-The mutable decoder belongs to its constructing thread. Reading stored
-options is total. Construction and decoding report label, missing ICU
-or conversion failures. Never retain a destination pointer.
+For the other labels accepted by Node, use their canonical names and
+the converters of the existing ICU library through `src/util/decoder.ts`
+and its Mojo companion. A converter lives with its native handle,
+preserves partial input between calls and resets after a flush or
+error. Reading the canonical label never starts a second converter.
+Unsupported labels fail at construction. Never retain a caller’s span.
+
+## Inspection
+
+`src/util/inspect.ts` receives a string, a byte slice or a number slice
+and the selected options. Quote and escape text, apply the length
+limits and color settings, then lay out the items within the break
+length. For partial byte views the visible range alone determines the
+displayed length. The input retains its order. `src/util/numbers.ts`
+owns numeric separators and complete or prefix parsing. No operation
+inspects an arbitrary object.
 
 ## Proof
 
