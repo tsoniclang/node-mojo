@@ -63,7 +63,10 @@ lookup result, an empty packet, listener failure, close during delivery,
 subscription removal, option errors and multicast membership on loopback.
 On Linux the IPv4 maximum UDP payload is 65,507 bytes. IPv6 accepts
 65,508 and reaches 65,527 bytes. Check `EMSGSIZE` one byte above each
-limit. Compare 200,000 loopback round trips of 64 bytes with Node.
+limit. On macOS the default limit is 9,216 bytes for both families.
+Both targets use the limit enforced by the host. Check a small packet
+on the same socket after the rejected send. Compare 200,000 loopback
+round trips of 64 bytes with Node.
 
 ### Files of dgram
 

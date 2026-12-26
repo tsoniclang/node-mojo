@@ -328,7 +328,9 @@ dispatch queue copies paths and flags under a lock and rings an
 EVFILT_USER wakeup. Only the loop delivers changes. Filter to immediate
 children unless recursive. Report names relative to the resolved root.
 Creation, removal and renaming produce rename. Content and attribute
-changes produce change. Deliver both when both occur. A dropped batch
+changes produce change. Deliver both when both occur. FSEvents can
+report a recent creation before the change to an existing file. Check
+the change separately from that earlier rename. A dropped batch
 or MustScanSubDirs ends the watch with the overflow error. Stop,
 invalidate and release the stream and drain the dispatch queue before
 releasing callback storage or closing the wake descriptor.
