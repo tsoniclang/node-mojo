@@ -260,7 +260,8 @@ def tlsSelect(session: NativeSession, context: NativeContext, var protocols: Lis
         raise Error("ERR_TLS_CONTEXT: SSL_set_SSL_CTX")
     state.active = context
     state.policy()
-    state.hello[].protocols = protocols^ if required else context.state[].names.copy()
+    if required:
+        state.hello[].protocols = protocols^
     state.hello[].require_match = required
 
 
