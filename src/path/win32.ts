@@ -168,7 +168,7 @@ export function toNamespacedPath(path: string): string {
 }
 
 function cleaned(path: string, above: boolean): string {
-    return reduced(path.split("\\").join("/"), above).split("/").join("\\");
+    return reduced(path.split("\\").join("/"), above, false, false).split("/").join("\\");
 }
 
 // "\\?\COM1:" keeps the reserved name as a part of its root.

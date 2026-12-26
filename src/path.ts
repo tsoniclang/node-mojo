@@ -47,13 +47,10 @@ export function matchesGlob(path: string, pattern: string): boolean {
 export function normalize(path: string): string {
     if (path.isEmpty) return ".";
     const absolute = path.startsWith("/");
-    let result = reduced(path, !absolute);
-    if (result.isEmpty) {
-        if (absolute) return "/";
-        return path.endsWith("/") ? "./" : ".";
-    }
-    if (path.endsWith("/")) result += "/";
-    return absolute ? "/" + result : result;
+    const trailing = path.endsWith("/");
+    const result = reduced(path, !absolute, absolute, trailing);
+    if (result.isEmpty) return trailing ? "./" : ".";
+    return result;
 }
 
 export function parse(path: string): ParsedPath {
@@ -135,7 +132,7 @@ function resolveAll(inputs: Slice<string>): string {
         absolute = input.startsWith("/");
     }
     if (!absolute) result = cwd() + "/" + result;
-    return "/" + reduced(result, false);
+    return reduced(result, false, true, false);
 }
 
 // The place behind the last character that is not a "/".
