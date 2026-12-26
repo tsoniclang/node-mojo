@@ -4,8 +4,9 @@ from .errno import EINTR, EIO, EOPNOTSUPP, EPIPE, clear_errno, errno, failure
 
 
 def start_since_boot() raises -> Float64:
+    var text: String
     with open("/proc/self/stat", "r") as file:
-        var text = file.read()
+        text = file.read()
     # The parenthesized comm field can itself contain closing parentheses.
     var close = text.rfind(")")
     if not close or close.value() + 2 >= text.byte_length():
