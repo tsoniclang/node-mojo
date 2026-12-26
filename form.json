@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "a2a963715a105b21ada11b87d15324c936849e18",
+    "commit": "03dabce6df2dc5956195977a45dd97d76749d8b9",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",
@@ -93,7 +93,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "603721a277d203693f79e1aa851a8390db7f014a",
+    "commit": "06a64aa4c11da1aa8929a9cbd720c5ba66abef62",
     "files": [
       "src/crypto/derivation.mojo",
       "src/crypto/functions.mojo",
