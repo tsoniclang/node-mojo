@@ -200,6 +200,18 @@ def crypto(mut loop: rt_loop.Loop) raises:
         _ = loop.finish(web_crypto_fields.exportFields(loop, key), "fields")
     except error:
         raise Error(error.text)
+    var bytes: List[UInt8] = [1, 2, 3]
+    if len(web_crypto_functions.digest(library.crypto(), "SHA256", Span(bytes))) != 32:
+        raise Error("Digest width")
+    var lookup = library.crypto().get_function[Int]("EVP_get_digestbyname")
+    var digest = String("SHA256\0")
+    var md = lookup(digest.as_bytes().unsafe_ptr())
+    if not md:
+        raise Error("Missing digest")
+    var derived = List[UInt8](length=16, fill=0)
+    var kdf = web_crypto_derivation.Derivation(md)
+    var salt: List[UInt8] = [4, 5, 6]
+    kdf.pbkdf(library.crypto(), Span(bytes), Span(salt), 2, derived)
     _ = web_crypto_oaep.oaep(library.crypto(), key, [], [42], True)
 
 
