@@ -48,6 +48,15 @@ def runtime() raises rt_fault.Failure:
     _ = rt_unknown.absentvalue()
 
 
+def native_clocks() raises:
+    comptime if CompilationTarget.is_linux():
+        _ = web_system_linux.start_since_boot()
+        _ = node_system_linux.start_since_boot()
+    else:
+        _ = web_system_macos.start_epoch_ns()
+        _ = node_system_macos.start_epoch_ns()
+
+
 def check_web(mut loop: rt_loop.Loop) raises:
     var state = web_console.ConsoleState()
     web_console.nativeAssert(state, True)
@@ -399,6 +408,7 @@ def main() raises:
             runtime()
         except error:
             raise Error(error.text)
+        native_clocks()
         check_web(loop)
         intl()
         check_node(loop)

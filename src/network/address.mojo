@@ -1,16 +1,23 @@
 from std.ffi import external_call
 from std.memory import ArcPointer
+from std.sys.info import CompilationTarget
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
 from ..text.cstring import c_string, copied
 from ..system.errno import errno, failure
 
+comptime _linux = CompilationTarget.is_linux()
+comptime _FAMILY = 0 if _linux else 1
+comptime _UNIX_PATH = 108 if _linux else 104
+comptime _ADDR = 3 if _linux else 4
+comptime _NUMERICSERV = Int32(1024 if _linux else 4096)
+comptime _NAMEREQD = Int32(8 if _linux else 4)
 comptime INET = Int32(2)
-comptime INET6 = Int32(10)
+comptime INET6 = Int32(10 if _linux else 30)
 comptime UNIX = Int32(1)
 
 
-# Linux sockaddr_storage. Expose only the active length to the kernel.
+# sockaddr_storage. Expose only the active length to the kernel.
 struct Endpoint(Movable):
     var data: Array[UInt8, 128]
     var length: UInt32
@@ -20,7 +27,13 @@ struct Endpoint(Movable):
         self.length = 128
 
     def family(self) -> Int32:
-        return Int32(self.data[0])
+        return Int32(self.data[_FAMILY])
+
+    def header(mut self, family: Int32, size: UInt32):
+        self.length = size
+        comptime if not _linux:
+            self.data[0] = UInt8(size)
+        self.data[_FAMILY] = UInt8(family)
 
     def name(self) -> String:
         var end = max(2, Int(self.length))
@@ -77,11 +90,13 @@ def unixAddress(path: String) raises -> NativeAddress:
     if not data:
         raise Error("EINVAL: Empty socket path")
     var end = len(data) + (1 if data[0] != 0 else 0)
-    if end > 108:
+    comptime if not _linux:
+        if data[0] == 0:
+            raise Error("EAFNOSUPPORT: Abstract Unix sockets require Linux")
+    if end > _UNIX_PATH:
         raise Error("ENAMETOOLONG: Unix socket path is too long")
     var endpoint = Endpoint()
-    endpoint.data[0] = UInt8(UNIX)
-    endpoint.length = UInt32(2 + end)
+    endpoint.header(UNIX, UInt32(2 + end))
     for i in range(len(data)):
         if i > 0 and data[i] == 0 and data[0] != 0:
             raise Error("ERR_INVALID_ARG_VALUE: NUL in socket path")
@@ -119,40 +134,55 @@ def numericAddress(host: String, port: UInt16, scope: UInt32) raises -> Optional
     if result < 0:
         var saved = errno()
         raise failure("inet_pton", saved)
-    endpoint.data[0] = UInt8(family)
+    endpoint.header(family, 28 if ipv6 else 16)
     endpoint.data[2] = UInt8(port >> 8)
     endpoint.data[3] = UInt8(port & 255)
-    endpoint.length = 28 if ipv6 else 16
     if scope != 0:
         for i in range(4):
             endpoint.data[24 + i] = UInt8((scope >> UInt32(i * 8)) & 255)
     return NativeAddress(ArcPointer(endpoint^))
 
 
+def _hints(flags: Int32) -> Int32:
+    comptime if _linux:
+        return flags | _NUMERICSERV
+    else:
+        # The shared lookup passes V4MAPPED, ALL and ADDRCONFIG as bits 3, 4 and 5.
+        return _NUMERICSERV | (flags & 7) | ((flags & 8) << 8) | ((flags & 16) << 4) | ((flags & 32) << 5)
+
+
 def _resolver_error(call: StaticString, result: Int32, saved: Int32) -> Error:
-    if result == -11:
+    if result == (-11 if _linux else 11):
         return failure(call, saved)
-    var names = ("EAI_BADFLAGS", "EAI_NONAME", "EAI_AGAIN", "EAI_FAIL", "EAI_NODATA",
-                 "EAI_FAMILY", "EAI_SOCKTYPE", "EAI_SERVICE", "EAI_ADDRFAMILY", "EAI_MEMORY",
-                 "EAI_SYSTEM", "EAI_OVERFLOW")
     var code = String("EAI_", result)
-    comptime for index in range(12):
-        if result == -Int32(index + 1):
-            code = names[index]
+    comptime if _linux:
+        var names = ("EAI_BADFLAGS", "EAI_NONAME", "EAI_AGAIN", "EAI_FAIL", "EAI_NODATA",
+                     "EAI_FAMILY", "EAI_SOCKTYPE", "EAI_SERVICE", "EAI_ADDRFAMILY", "EAI_MEMORY",
+                     "EAI_SYSTEM", "EAI_OVERFLOW")
+        comptime for index in range(12):
+            if result == -Int32(index + 1):
+                code = names[index]
+    else:
+        var names = ("EAI_ADDRFAMILY", "EAI_AGAIN", "EAI_BADFLAGS", "EAI_FAIL", "EAI_FAMILY",
+                     "EAI_MEMORY", "EAI_NODATA", "EAI_NONAME", "EAI_SERVICE", "EAI_SOCKTYPE",
+                     "EAI_SYSTEM", "EAI_BADHINTS", "EAI_PROTOCOL", "EAI_OVERFLOW")
+        comptime for index in range(14):
+            if result == Int32(index + 1):
+                code = names[index]
     var message = external_call["gai_strerror", Int](result)
     return Error(code + ": " + call + " " + copied(message))
 
 
-# Linux x86-64 addrinfo. Transfer only the sockaddr and length, never its pointers.
+# Darwin places the canonical name before the address pointer. Linux does the reverse.
 def _addresses(first: Int) raises -> List[NativeAddress]:
     var found = List[NativeAddress]()
     var at = first
     while at != 0:
         var words = Pointer[Int, ImmUnsafeAnyOrigin](unsafe_from_address=at)
         var length = Pointer[UInt32, ImmUnsafeAnyOrigin](unsafe_from_address=at + 16)[]
-        if length < 2 or length > 128 or words[unsafe_offset=3] == 0:
+        if length < 2 or length > 128 or words[unsafe_offset=_ADDR] == 0:
             raise Error("EAI_FAIL: Invalid address returned by getaddrinfo")
-        var data = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=words[unsafe_offset=3])
+        var data = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=words[unsafe_offset=_ADDR])
         var item = Endpoint()
         item.length = length
         for i in range(Int(length)):
@@ -175,7 +205,7 @@ struct Resolve(Work):
         var name = _terminated(self.host)
         var service = String(self.port, "\0")
         var hints = Array[Int32, 12](fill=0)
-        hints[0] = self.flags | Int32(1024)  # AI_NUMERICSERV
+        hints[0] = _hints(self.flags)
         hints[1] = INET if self.family == 4 else INET6 if self.family == 6 else 0
         hints[2] = 2 if self.datagram else 1
         var first = 0
@@ -213,7 +243,7 @@ struct Reverse(Work):
         var result = external_call["getnameinfo", Int32](
             self.data.unsafe_ptr(), self.length,
             hostname.unsafe_ptr(), UInt32(1025), service.unsafe_ptr(), UInt32(32),
-            Int32(8)  # NI_NAMEREQD
+            _NAMEREQD
         )
         if result != 0:
             var saved = errno()

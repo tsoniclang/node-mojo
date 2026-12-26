@@ -93,7 +93,7 @@
     ]
   },
   "globals-mojo": {
-    "commit": "613d83f09a6a56fdd88584042d9c8a1e95ecc69f",
+    "commit": "a2f1b598996100738803602b50f31d3133ddbc76",
     "files": [
       "src/crypto/derivation.mojo",
       "src/crypto/functions.mojo",
@@ -138,6 +138,8 @@
       "src/system/clock.mojo",
       "src/system/errno.mojo",
       "src/system/libraries.mojo",
+      "src/system/linux.mojo",
+      "src/system/macos.mojo",
       "src/system/openssl.mojo",
       "src/system/write.mojo",
       "src/text/base64.mojo",

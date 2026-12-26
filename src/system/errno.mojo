@@ -105,6 +105,7 @@ def _number(name: StaticString) -> Int32:
     return -1
 
 
+comptime EAFNOSUPPORT = _number("EAFNOSUPPORT")
 comptime EAGAIN = _number("EAGAIN")
 comptime ECONNABORTED = _number("ECONNABORTED")
 comptime ECONNRESET = _number("ECONNRESET")
