@@ -1,0 +1,7 @@
+{
+    "peerCertificate": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "cipherName": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "protocol": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "servername": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeCiphers": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}
+}

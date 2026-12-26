@@ -1,0 +1,5 @@
+{
+    "SecureContext": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "SecureContext.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true}]},
+    "prepared": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}
