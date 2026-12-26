@@ -246,11 +246,16 @@ compiler options and host.
 - `src/system/descriptor.mojo`
 - `src/system/errno.mojo`
 - `src/system/errors.mojo`
+- `src/system/host.mojo`
+- `src/system/host.rules.json`
+- `src/system/host.ts`
 - `src/system/libraries.mojo`
 - `src/system/linux.mojo`
 - `src/system/macos.mojo`
 - `src/system/signals.mojo`
 - `src/system/openssl.mojo`
+- `src/system/os_darwin.mojo`
+- `src/system/os_linux.mojo`
 - `src/system/write.mojo`
 
 ### Files of streams
