@@ -68,6 +68,12 @@ export class Wire {
         this.draining = new Atomic<boolean>(false);
     }
 
+    remember(error: Error): void {
+        if (this.destroyed.load()) return;
+        using guard = this.failure.lock();
+        if (guard.value === null) guard.value = copy(error.message);
+    }
+
     finish(): void {
         if (this.destroyed.load()) return;
         this.destroyed.store(true);
@@ -153,10 +159,7 @@ export class Endpoint {
 function fail(owner: Weak<Endpoint>, wire: Shared<Wire>, error: Error): void {
     const endpoint = owner.upgrade();
     if (endpoint === null) return;
-    if (!wire.value.destroyed.load()) {
-        using guard = wire.value.failure.lock();
-        if (guard.value === null) guard.value = copy(error.message);
-    }
+    wire.value.remember(error);
     try { emitError(endpoint.value.errors, error); }
     finally { endpoint.value.finish(wire, true); }
 }
@@ -170,14 +173,16 @@ function fire(endpoint: Shared<Endpoint>, wire: Shared<Wire>, list: Listeners<Ca
         try {
             const task = entry.value.handler();
             dispatch(move(task), move((error: Error): void => {
+                const active = affected.upgrade();
+                if (active !== null) active.value.remember(error);
                 try { emitError(errors, error); }
                 finally {
                     const live = owner.upgrade();
-                    const active = affected.upgrade();
                     if (live !== null && active !== null) live.value.finish(active, true);
                 }
             }));
         } catch (error) {
+            wire.value.remember(error);
             try { emitUncaught(endpoint.value.errors, error); }
             finally { endpoint.value.finish(wire, true); }
         }

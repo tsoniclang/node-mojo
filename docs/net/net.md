@@ -51,6 +51,8 @@ the Linux socket, OpenSSL and resolver operations and their effects.
   single-reader check, pause, decoder, timeout and completion. The
   wrapper retains the endpoint's listeners across a reconnect.
   The wire retains its first failure before calling error listeners.
+  This includes a connect, drain or timeout listener throwing directly
+  or returning a failing task. The `net/callbacks` client checks both.
   A late `finished()` waiter gets that failure. Closing before both
   directions finish without an earlier failure gives a premature close.
   A new connection gets a fresh state. Outstanding operations stay
