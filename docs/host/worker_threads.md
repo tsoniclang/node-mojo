@@ -107,10 +107,16 @@ Nonblocking operations either make progress or yield to the loop.
 A port reader and a process monitor use the source watcher. A pending
 write uses background dispatch. A reset at the start of a frame is EOF.
 Within the frame it signals an incomplete message. EPIPE and ECONNRESET
-while writing close the local port and dispose of any transfer, without
-a message error. Once the process exits, drain the started reader
-through the same operation until no bytes remain immediately available.
-Close it before dispatching exit. An inherited channel cannot delay exit.
+while writing end the send direction and dispose of any transfer,
+without a message error. Each further post consumes its transferred
+port without writing. Only the reader consumes inbound messages.
+A write cannot close the reader or start it. An unstarted message
+port keeps queued input until start, listener registration or close.
+Replies made from a listener leave the outer delivery in control.
+Once the process exits, drain the started reader until no bytes
+remain immediately available. Close the port and obtain the process
+status before dispatching exit, so a reply during delivery still
+reaches the send operation. An inherited channel cannot delay exit.
 
 The worker and its descriptors are local to that loop. Platform calls
 that read stored fields cannot fail. Launch, descriptor operations,
@@ -119,6 +125,9 @@ unexpected system errors with the saved system code.
 
 The common `worker_threads/final.ts` client checks 1,000 messages before
 exit, a child that never reads its input and a send after peer close.
+Answer 100 successive messages in order from a worker and a channel
+whose peer has closed. Include a post before the receiving port starts.
+Check both final counts at exit or close over 200 runs.
 Check V8 options separately in `test/platform/worker-limits.ts`.
 Check the frame and transfer boundary in `test/native/frames.mojo`.
 
