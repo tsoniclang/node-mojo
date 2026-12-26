@@ -184,6 +184,14 @@ The independent directory walk selects the native dirent layout at
 compile time. Read the kind and name at offsets 18 and 19 on Linux
 x86-64, 20 and 21 on macOS arm64.
 
+The Mojo `intl` pair has a limit of 1.50. The handwritten decimal
+formatter calls the fixed ICU 78 entry point and accepts ASCII only.
+The library selects the installed ICU version and builds the formatter
+from locale and number settings before timing. Each timed call resolves
+the versioned functions, formats with that configuration and handles
+arbitrary scripts and lengths. Short ASCII results use the same ICU
+formatter and skip the general UTF-16 conversion.
+
 ### Contract checks
 
 Keep all public clients and their expected results with node-js.
