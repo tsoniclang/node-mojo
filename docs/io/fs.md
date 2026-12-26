@@ -15,7 +15,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 | `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Use the same encoding names as Node for both file read forms. |
 | `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](../host/process.md#writes-to-a-closed-peer) on closed peers. |
 | `copyFileSync` | the target gets the mode of the source. The same file twice does nothing. Use `copy_file_range` on Linux and `fcopyfile` with COPYFILE_DATA on Darwin. Use the shared read/write loop for streams and unsupported transfers. |
-| `mkdirSync` | Try `mkdir` with mode 0777 before the mask. In recursive mode, create missing parents on ENOENT and retry. Accept an existing directory and report EEXIST for an existing file. The options form gives the first directory created recursively, otherwise null. |
+| `mkdirSync` | Try `mkdirat` from `AT_FDCWD` with mode 0777 before the mask. In recursive mode, create missing parents on ENOENT and retry. Accept an existing directory and report EEXIST for an existing file. The options form gives the first directory created recursively, otherwise null. |
 | `mkdtempSync` | `mkdtemp` of the supplied path prefix with `XXXXXX`, with exclusive creation |
 | `readdirSync` | `opendir`, `readdir`, `closedir`; without `.` and `..`, in the order of the file system |
 | `realpathSync` | `realpath` resolves parent links and gives an absolute path |
