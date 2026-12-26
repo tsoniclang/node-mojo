@@ -56,20 +56,20 @@ def _barrier(context: Int) abi("C"):
 
 
 def _stream(lib: OwnedDLHandle, root: String, context: Int) raises -> Int:
-    var cf = OwnedDLHandle("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD.NOW | RTLD.GLOBAL)
+    var cf = OwnedDLHandle("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD.NOW | RTLD.NODELETE)
     var release = cf.get_function[NoneType]("CFRelease")
     var string = cf.get_function[Int]("CFStringCreateWithBytes")
     var array = cf.get_function[Int]("CFArrayCreate")
     var make = lib.get_function[Int]("FSEventStreamCreate")
     var bytes = root.as_bytes()
-    var callbacks = external_call["dlsym", Int](Int(-2), "kCFTypeArrayCallBacks\0".as_bytes().unsafe_ptr())
+    var callbacks = cf.get_symbol[NoneType]("kCFTypeArrayCallBacks")
     if not callbacks:
-        raise Error("EIO: Missing CoreFoundation array callbacks")
+        raise Error("EIO: Missing CoreFoundation symbol kCFTypeArrayCallBacks")
     var path = string(Int(0), bytes.unsafe_ptr(), len(bytes), UInt32(0x08000100), UInt8(0))
     if not path:
         raise Error("EINVAL: Invalid watch path")
     try:
-        var paths = array(Int(0), Pointer(to=path), Int(1), callbacks)
+        var paths = array(Int(0), Pointer(to=path), Int(1), Int(callbacks.value()))
         if not paths:
             raise Error("ENOMEM: Cannot allocate watch paths")
         try:
@@ -96,7 +96,7 @@ struct _Folder(Movable):
     var position: Int
 
     def __init__(out self, fd: Int32, root: String, recursive: Bool) raises:
-        self.library = OwnedDLHandle("/System/Library/Frameworks/CoreServices.framework/CoreServices", RTLD.NOW)
+        self.library = OwnedDLHandle("/System/Library/Frameworks/CoreServices.framework/CoreServices", RTLD.NOW | RTLD.NODELETE)
         self.inbox = ArcPointer(_Inbox(fd))
         self.root = root
         self.recursive = recursive
