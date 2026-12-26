@@ -150,8 +150,8 @@ groups of three or more files with the same leading word under
 a subject folder.
 
 At the root `tsonic.json` identifies the package, target and private
-modules. `package.json` names `@tsonic/node-mojo`. `recipe.yaml`
-installs the package and native dependencies. `form.json` pins the
+modules. `package.json` names the npm package `@tsonic/node-mojo`.
+`pixi.toml` names native dependencies. `form.json` pins the
 shared files. The design pages in `docs/host`, `docs/io` and `docs/net`
 describe host services, I/O and network protocols respectively.
 
