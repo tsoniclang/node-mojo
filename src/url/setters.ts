@@ -99,7 +99,7 @@ export function setPathname(url: mut<UrlRecord>, value: string): void {
     const special = isSpecial(url.scheme);
     url.segments.clear();
     if (input.count === 0) {
-        if (special || url.host === null) url.segments.add("");
+        if (special || url.host === null) url.segments.add(47);
         return;
     }
     const slash = input[0] === "/".code || (special && input[0] === "\\".code);

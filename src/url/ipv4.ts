@@ -38,15 +38,20 @@ function parts(host: string): string[] {
 }
 
 // Whether the host has to be an IPv4 address, or is none.
-export function endsInNumber(host: string): boolean {
-    const text = host.endsWith(".") ? host.slice(host.start, host.findLast(".") ?? host.end) : host;
-    const dot = text.findLast(".");
-    const last = dot === null ? text : text.slice(dot.next() ?? text.end);
-    const first = last.start.code;
-    if (first === null || first < "0".code || first > "9".code) return false;
-    let digits = true;
-    for (const c of last) if (c < "0".code || c > "9".code) digits = false;
-    return digits || part(last) !== null;
+export function endsInNumber(host: Slice<uint8>): boolean {
+    let end = host.count;
+    if (end > 0 && host[end - 1] === 46) end -= 1;
+    let first = end;
+    while (first > 0 && host[first - 1] !== 46) first -= 1;
+    if (first === end) return false;
+    // Decimal digits trigger IPv4 even if the octal interpretation later
+    // fails. The only other numeric spelling starts with 0x, including 0x alone.
+    if (end - first >= 2 && host[first] === 48 && (host[first + 1] === 120 || host[first + 1] === 88)) {
+        for (let i = first + 2; i < end; i += 1) if (hexValue(uint32(host[i])) < 0) return false;
+        return true;
+    }
+    for (let i = first; i < end; i += 1) if (host[i] < 48 || host[i] > 57) return false;
+    return true;
 }
 
 // The address in its written form, or null.

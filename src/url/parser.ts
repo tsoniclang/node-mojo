@@ -2,7 +2,7 @@
 import { cleaned, parseAuthority, schemeLength, schemeText, skipSlashes } from "./authority";
 import { parseHost } from "./host";
 import {
-    isNormalizedDriveLetter, parseFragment, parseOpaquePath, parsePath, parsePathStart, parseQuery, parseSuffix,
+    hasDrive, parseFragment, parseOpaquePath, parsePath, parsePathStart, parseQuery, parseSuffix,
     shortenPath, startsWithDriveLetter
 } from "./path";
 import { isSpecial, UrlRecord } from "./record";
@@ -69,9 +69,10 @@ function parseFileSlash(url: mut<UrlRecord>, base: UrlRecord | null, input: Slic
     if (start < input.count && isSlash(input[start], true)) return parseFileHost(url, input, start + 1);
     if (base !== null && base.scheme === "file") {
         url.host = base.host;
-        if (!startsWithDriveLetter(input, start) && base.segments.count > 0
-            && isNormalizedDriveLetter(base.segments[0])) {
-            url.segments.add(base.segments[0]);
+        if (!startsWithDriveLetter(input, start) && hasDrive(base.segments)) {
+            url.segments.add(47);
+            url.segments.add(base.segments[1]);
+            url.segments.add(58);
         }
     }
     parsePath(url, input, start, false);

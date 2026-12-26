@@ -192,6 +192,12 @@ the versioned functions, formats with that configuration and handles
 arbitrary scripts and lengths. Short ASCII results use the same ICU
 formatter and skip the general UTF-16 conversion.
 
+The Mojo `url` pair has a limit of 1.50. The handwritten control passes
+one absolute HTTPS URL to libcurl and requests two strings. The library
+applies URL Standard input cleaning, host checks, path normalization
+and percent encoding. It keeps the complete mutable URL, including
+query and fragment, for subsequent setters and live parameter access.
+
 ### Contract checks
 
 Keep all public clients and their expected results with node-js.

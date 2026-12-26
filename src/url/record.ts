@@ -1,12 +1,14 @@
 // Owns the parts of a parsed URL and their text.
 
+import { textOfBytes } from "./percent";
+
 export class UrlRecord {
     scheme: string;
     username: string;
     password: string;
     host: string | null;
     port: int32 | null;
-    segments: string[];
+    segments: uint8[];
     // The path of a URL such as mailto:, which has no segments.
     opaque: string | null;
     query: string | null;
@@ -44,7 +46,7 @@ export function includesCredentials(url: UrlRecord): boolean {
 export function pathText(url: UrlRecord): string {
     const opaque = url.opaque;
     if (opaque !== null) return opaque;
-    return url.segments.count === 0 ? "" : "/" + url.segments.join("/");
+    return url.segments.count === 0 ? "" : textOfBytes(url.segments);
 }
 
 export function hostText(url: UrlRecord): string {

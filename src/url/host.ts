@@ -56,7 +56,7 @@ function encodedDomain(input: Slice<uint32>): string | null {
     const domain = toAscii(decodeText(bytes));
     if (domain === null || domain.isEmpty) return null;
     for (const c of domain) if (isForbiddenDomain(c)) return null;
-    return domain;
+    return endsInNumber(domain.toBytes()) ? parseIpv4(domain) : domain;
 }
 
 function domainName(input: Slice<uint32>): string | null {
@@ -67,7 +67,8 @@ function domainName(input: Slice<uint32>): string | null {
         if (isForbiddenDomain(c)) return null;
         bytes.add(uint8(c >= "A".code && c <= "Z".code ? c + 32 : c));
     }
-    return textOfBytes(bytes);
+    const domain = textOfBytes(bytes);
+    return endsInNumber(bytes) ? parseIpv4(domain) : domain;
 }
 
 // The host in its written form, or null if the text is no host. An opaque host is one of a scheme that is not special.
@@ -75,7 +76,5 @@ export function parseHost(input: Slice<uint32>, opaque: boolean): string | null 
     if (input.count > 0 && input[0] === "[".code) return bracketed(input);
     if (opaque) return opaqueName(input);
     if (input.count === 0) return null;
-    const domain = domainName(input);
-    if (domain !== null && endsInNumber(domain)) return parseIpv4(domain);
-    return domain;
+    return domainName(input);
 }

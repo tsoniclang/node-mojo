@@ -27,7 +27,10 @@ The second arguments to `has` and `delete` select by both name and value.
 `url/params.mojo` supplies the storage of `URLHandle` and
 `URLSearchParamsHandle` using reference-counted `ArcPointer` values.
 `url/params.rules.json` states the effects. Store the path as one text
-and a flag for a path without segments. Only parsing needs the segments.
+and a flag for a path without segments. During parsing, keep the encoded segments in one byte list.
+Each segment starts with a slash, including empty segments. A percent-encoded
+slash is data. Shortening removes the last separator and the bytes after it
+unless the only segment is a file drive. Decode the list once for storage.
 The query handle owns the entries and the change flag. An update reads
 the relevant fields, computes the replacement in Tsonic and commits
 the change in one native call. For a full replacement, pass the

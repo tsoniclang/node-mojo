@@ -95,27 +95,27 @@ function setUserinfo(url: mut<UrlRecord>, input: Slice<uint32>): void {
     url.password = textOfBytes(password);
 }
 
-function authorityEnd(input: Slice<uint32>, start: uint32, special: boolean): uint32 {
-    let end = start;
-    while (end < input.count && input[end] !== "/".code && input[end] !== "?".code && input[end] !== "#".code
-        && !(special && input[end] === "\\".code)) {
-        end += 1;
-    }
-    return end;
-}
-
 // The authority from `start`, and what follows it.
 export function parseAuthority(url: mut<UrlRecord>, input: Slice<uint32>, start: uint32): boolean {
     const special = isSpecial(url.scheme);
-    const end = authorityEnd(input, start, special);
     let hostStart = start;
-    for (let i = start; i < end; i += 1) if (input[i] === "@".code) hostStart = i + 1;
+    let end = start;
+    let colonSeen = false;
+    while (end < input.count) {
+        const c = input[end];
+        if (c === "/".code || c === "?".code || c === "#".code || (special && c === "\\".code)) break;
+        if (c === "@".code) {
+            hostStart = end + 1;
+            colonSeen = false;
+        } else if (c === ":".code) colonSeen = true;
+        end += 1;
+    }
     if (hostStart > start) {
         if (hostStart === end) return false;
         setUserinfo(url, input.slice(start, hostStart - 1));
     }
     const authority = input.slice(hostStart, end);
-    const colon = portColon(authority);
+    const colon = colonSeen ? portColon(authority) : authority.count;
     if (colon === 0 && (special || colon < authority.count)) return false;
     const host = parseHost(authority.slice(0, colon), !special);
     if (host === null && colon > 0) return false;
