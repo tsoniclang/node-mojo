@@ -73,6 +73,11 @@ struct _Idle(Movable):
         return True
 
 
+def contents(owner: Shared[_Idle, False]) -> ref[MutUnsafeAnyOrigin] _Idle:
+    # Bind the loop-local state to the lifetime of this strong owner.
+    return Pointer(to=owner.block[].value).unsafe_origin_cast[MutUnsafeAnyOrigin]()[]
+
+
 @fieldwise_init
 struct _Expiry(Handler, not Deinitable):
     var pool: Weak[_Idle, False]
@@ -81,7 +86,7 @@ struct _Expiry(Handler, not Deinitable):
         var owner = upgradeweak(self.pool)
         if not owner:
             return None
-        ref state = owner.value().block[].value
+        ref state = contents(owner.value())
         var time = now()
         state.expire(loop, time)
         if state.entries:
@@ -92,7 +97,7 @@ struct _Expiry(Handler, not Deinitable):
     def end(deinit self, mut loop: Loop) raises Failure:
         var owner = upgradeweak(self.pool)
         if owner:
-            owner.value().block[].value.clear(loop)
+            contents(owner.value()).clear(loop)
 
 
 struct NativePool(ImplicitlyCopyable, Identifiable):
@@ -109,7 +114,7 @@ struct NativePool(ImplicitlyCopyable, Identifiable):
 
 
 def takeIdle(mut loop: Loop, pool: NativePool, key: String) -> Optional[NativeIdle]:
-    ref state = pool.state.block[].value
+    ref state = contents(pool.state)
     state.expire(loop, now())
     for index in range(len(state.entries)):
         var i = len(state.entries) - 1 - index if state.limits.newest else index
@@ -120,7 +125,7 @@ def takeIdle(mut loop: Loop, pool: NativePool, key: String) -> Optional[NativeId
 
 
 def saveIdle(mut loop: Loop, pool: NativePool, key: String, socket: NativeSocket, var session: Optional[NativeSession]):
-    ref state = pool.state.block[].value
+    ref state = contents(pool.state)
     var time = now()
     state.expire(loop, time)
     if not state.admit(loop, key):
@@ -134,11 +139,11 @@ def saveIdle(mut loop: Loop, pool: NativePool, key: String, socket: NativeSocket
 
 
 def clearIdle(mut loop: Loop, pool: NativePool):
-    pool.state.block[].value.clear(loop)
+    contents(pool.state).clear(loop)
 
 
 def makeRoom(mut loop: Loop, pool: NativePool, active: UInt32):
-    ref state = pool.state.block[].value
+    ref state = contents(pool.state)
     while state.entries and len(state.entries) + Int(active) > state.limits.total:
         state.remove(loop, 0)
 
