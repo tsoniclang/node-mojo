@@ -10,10 +10,18 @@ comptime MSG_NOSIGNAL = Int32(0x4000 if CompilationTarget.is_linux() else 0x8000
 
 
 @fieldwise_init
-struct _PollRequest(TrivialRegisterPassable):
+struct Poll(TrivialRegisterPassable):
     var descriptor: Int32
     var events: Int16
-    var found: Int16
+    var ready: Int16
+
+
+def poll(requests: Span[mut=True, Poll, _], timeout: Int32) -> Int32:
+    # nfds_t is unsigned long on Linux and unsigned int on Darwin.
+    comptime if CompilationTarget.is_linux():
+        return external_call["poll", Int32](requests.unsafe_ptr(), UInt(len(requests)), timeout)
+    else:
+        return external_call["poll", Int32](requests.unsafe_ptr(), UInt32(len(requests)), timeout)
 
 
 def write_once(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
@@ -45,8 +53,8 @@ def write_all(descriptor: Int32, data: Span[UInt8, _], newline: Bool = False) ->
             continue
         if code != EAGAIN:
             return code
-        var request = _PollRequest(descriptor, 4, 0)
-        if external_call["poll", Int32](Pointer(to=request), UInt(1), Int32(-1)) < 0:
+        var requests: Array[Poll, 1] = [Poll(descriptor, 4, 0)]
+        if poll(Span(requests), -1) < 0:
             code = errno()
             if code != EINTR:
                 return code

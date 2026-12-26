@@ -1,9 +1,9 @@
 # Five bytes carry the kind and little-endian UInt32 length on both hosts.
-from std.ffi import external_call
 from std.collections import Deque
 from std.sys.info import CompilationTarget
 from ..system.errno import ECONNRESET, EPIPE
 from ..system.errors import errno, failure, EAGAIN, EINTR
+from ..system.write import Poll, poll
 from .descriptor import Descriptor
 from .linux import Linux
 from .macos import MacOS
@@ -129,13 +129,6 @@ struct Incoming(Movable):
         return 1
 
 
-@fieldwise_init
-struct _Poll(TrivialRegisterPassable):
-    var fd: Int32
-    var events: Int16
-    var ready: Int16
-
-
 def initial(source: Descriptor) raises -> Incoming:
     var packet = Incoming()
     while True:
@@ -144,8 +137,8 @@ def initial(source: Descriptor) raises -> Incoming:
             return packet^
         if result < 0:
             raise Error("ERR_WORKER_NOT_RUNNING: Worker data is missing")
-        var item = _Poll(source.fd, 1, 0)
-        if external_call["poll", Int32](Pointer(to=item), UInt(1), Int32(-1)) < 0:
+        var watches: Array[Poll, 1] = [Poll(source.fd, 1, 0)]
+        if poll(Span(watches), -1) < 0:
             var saved = errno()
             if saved != EINTR:
                 raise failure("poll", saved)

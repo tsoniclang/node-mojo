@@ -1,7 +1,7 @@
 from std.ffi import external_call
 from ..process import monotonicTime
 from ..system.errors import EAGAIN, EINTR, errno, failure
-from ..system.write import write_once
+from ..system.write import Poll, poll, write_once
 from .launch import Process
 
 
@@ -55,13 +55,6 @@ def _write_some(mut process: Process, data: Span[UInt8, _], mut offset: Int) rai
     process.pipes.close(0)
 
 
-@fieldwise_init
-struct _Watch(TrivialRegisterPassable):
-    var descriptor: Int32
-    var events: Int16
-    var ready: Int16
-
-
 def _timeout(mut child: Process, mut deadline: Int64) raises -> Int32:
     if deadline == 0 or child.fd < 0:
         return -1
@@ -81,11 +74,11 @@ def pump(mut child: Process, data: Span[UInt8, _], timeout: UInt32) raises:
     _write_some(child, data, offset)
     while child.fd >= 0 or child.pipes.ends[1] >= 0 or child.pipes.ends[2] >= 0:
         var delay = _timeout(child, deadline)
-        var watches: Array[_Watch, 4] = [
-            _Watch(child.pipes.ends[0], 4, 0), _Watch(child.pipes.ends[1], 1, 0),
-            _Watch(child.pipes.ends[2], 1, 0), _Watch(child.fd, 1, 0),
+        var watches: Array[Poll, 4] = [
+            Poll(child.pipes.ends[0], 4, 0), Poll(child.pipes.ends[1], 1, 0),
+            Poll(child.pipes.ends[2], 1, 0), Poll(child.fd, 1, 0),
         ]
-        if external_call["poll", Int32](watches.unsafe_ptr(), UInt(4), delay) < 0:
+        if poll(Span(watches), delay) < 0:
             var saved = errno()
             if saved == EINTR:
                 continue

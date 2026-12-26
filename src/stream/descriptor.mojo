@@ -1,9 +1,8 @@
-from std.ffi import external_call
-from std.sys import CompilationTarget
 from std.memory import ArcPointer
 from tsonic_runtime.task import Work
 from ..system.descriptor import _read, _write, close_descriptor, info_of, mode_of, set_nonblocking
 from ..system.errors import EINTR, errno, failure
+from ..system.write import Poll, poll
 
 
 # A wait and each admitted worker keep the same open file description alive.
@@ -26,21 +25,10 @@ struct Descriptor(Movable):
             close_descriptor(self.fd)
 
 
-@fieldwise_init
-struct _Poll(TrivialRegisterPassable):
-    var fd: Int32
-    var events: Int16
-    var found: Int16
-
-
 def readable(fd: Int32) raises -> Bool:
-    var item = _Poll(fd, 1, 0)
+    var watches: Array[Poll, 1] = [Poll(fd, 1, 0)]
     while True:
-        var result: Int32
-        comptime if CompilationTarget.is_linux():
-            result = external_call["poll", Int32](Pointer(to=item), UInt(1), Int32(0))
-        else:
-            result = external_call["poll", Int32](Pointer(to=item), UInt32(1), Int32(0))
+        var result = poll(Span(watches), 0)
         if result >= 0:
             return result != 0
         var code = errno()
