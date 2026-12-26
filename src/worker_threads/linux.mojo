@@ -1,8 +1,10 @@
+from tsonic_runtime.loop import Loop
 from .frames import Socket
 from std.ffi import external_call
 from ..system.descriptor import O_CLOEXEC, O_NONBLOCK
 from ..system.errors import errno, failure
 from ..system.write import MSG_NOSIGNAL
+from ..system.errors import errno
 from .descriptor import Descriptor, collect
 
 comptime _CMSG_CLOEXEC = Int32(0x40000000)
@@ -31,7 +33,7 @@ struct Linux(Socket):
 
     @staticmethod
     @always_inline
-    def send(fd: Int32, vector: Array[Int, 2], rights: List[Descriptor]) -> Int:
+    def send(mut loop: Loop, fd: Int32, vector: Array[Int, 2], mut rights: List[Descriptor]) raises -> Int:
         var control = Array[Int32, 258](fill=0)
         var length = 0
         if rights:
@@ -42,7 +44,8 @@ struct Linux(Socket):
                 control[4 + i] = rights[i].fd
             length = (Int(control[0]) + 7) & ~7
         var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), length, 0)
-        return external_call["sendmsg", Int](fd, Pointer(to=msg), MSG_NOSIGNAL)
+        var count = external_call["sendmsg", Int](fd, Pointer(to=msg), MSG_NOSIGNAL)
+        return count if count >= 0 else -Int(errno())
 
     @staticmethod
     @always_inline

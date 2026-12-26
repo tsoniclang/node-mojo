@@ -1,3 +1,4 @@
+from tsonic_runtime.loop import Loop
 # Each socket read stops exactly at a field boundary of the current frame.
 from std.collections import Deque
 from std.sys.info import CompilationTarget
@@ -15,7 +16,7 @@ trait Socket:
         ...
 
     @staticmethod
-    def send(fd: Int32, vector: Array[Int, 2], rights: List[Descriptor]) -> Int:
+    def send(mut loop: Loop, fd: Int32, vector: Array[Int, 2], mut rights: List[Descriptor]) raises -> Int:
         ...
 
     @staticmethod
@@ -70,17 +71,17 @@ struct Outgoing(Movable):
         self.bytes.extend(raw)
 
     # -1 peer closed, 0 wait for writability, 1 complete.
-    def flush(mut self, target: Descriptor) raises -> Int32:
+    def flush(mut self, mut loop: Loop, target: Descriptor) raises -> Int32:
         while self.sent < len(self.bytes):
             var vector: Array[Int, 2] = [
                 Int(self.bytes.unsafe_ptr().unsafe_offset(self.sent)), len(self.bytes) - self.sent
             ]
-            var count = _Socket.send(target.fd, vector, self.rights)
+            var count = _Socket.send(loop, target.fd, vector, self.rights)
             if count > 0:
                 self.sent += count
                 self.rights = []
                 continue
-            var saved = errno()
+            var saved = Int32(-count)
             if saved == EAGAIN:
                 return 0
             if saved == EPIPE or saved == ECONNRESET:
@@ -238,7 +239,7 @@ struct Endpoint(Movable):
         else:
             self.sending = data^
 
-    def enqueue(mut self, var data: Outgoing) raises -> Bool:
+    def enqueue(mut self, mut loop: Loop, var data: Outgoing) raises -> Bool:
         if self.descriptor.fd < 0 or self.closing:
             raise Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed")
         if self.peer_ended:
@@ -247,14 +248,14 @@ struct Endpoint(Movable):
         if self.writing:
             return False
         try:
-            return not self.flush()
+            return not self.flush(loop)
         except error:
             self.sending = None
             raise error^
 
-    def flush(mut self) raises -> Bool:
+    def flush(mut self, mut loop: Loop) raises -> Bool:
         while self.sending:
-            var status = self.sending.value().flush(self.descriptor)
+            var status = self.sending.value().flush(loop, self.descriptor)
             if status == 0:
                 self.writing = True
                 return False

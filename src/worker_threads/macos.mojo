@@ -1,3 +1,7 @@
+from tsonic_runtime.loop import Handler, Loop
+from tsonic_runtime.fault import Failure
+from std.memory import ArcPointer
+from ..child_process.macos import MacOS as ChildPlatform
 from .frames import Socket
 from std.ffi import external_call
 from ..system.descriptor import close_descriptor, set_cloexec, set_nonblocking
@@ -17,9 +21,21 @@ struct _Message[o: Origin, c: Origin](Movable):
     var length: UInt32
     var vector: Pointer[Array[Int, 2], Self.o]
     var count: Int32
-    var control: Pointer[Array[Int32, 256], Self.c]
+    var control: Pointer[Array[Int32, 257], Self.c]
     var auxiliary: UInt32
     var flags: Int32
+
+
+@fieldwise_init
+struct _Receipt(Handler, not Deinitable):
+    var reader: Descriptor
+    var ports: ArcPointer[List[Descriptor]]
+
+    def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
+        return None
+
+    def end(deinit self, mut loop: Loop) raises Failure:
+        pass
 
 
 struct MacOS(Socket):
@@ -41,24 +57,37 @@ struct MacOS(Socket):
 
     @staticmethod
     @always_inline
-    def send(fd: Int32, vector: Array[Int, 2], rights: List[Descriptor]) -> Int:
+    def send(mut loop: Loop, fd: Int32, vector: Array[Int, 2], mut rights: List[Descriptor]) raises -> Int:
         if not rights:
             var data = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=vector[0])
-            return external_call["send", Int](fd, data, vector[1], MSG_NOSIGNAL)
-        var control = Array[Int32, 256](fill=0)
-        control[0] = Int32(12 + 4 * len(rights))
+            var sent = external_call["send", Int](fd, data, vector[1], MSG_NOSIGNAL)
+            return sent if sent >= 0 else -Int(errno())
+        # XNU can flush a socket whose only references are in transit.
+        # Register before sending so failure never strands a delivered port.
+        var pair = ChildPlatform.pipe()
+        var writer = Descriptor(pair[1])
+        var held = ArcPointer(List[Descriptor]())
+        loop.when_readable(pair[0], _Receipt(Descriptor(pair[0]), held))
+        var control = Array[Int32, 257](fill=0)
+        control[0] = Int32(12 + 4 * (len(rights) + 1))
         control[1] = _SOCKET
         control[2] = _RIGHTS
         for i in range(len(rights)):
             control[3 + i] = rights[i].fd
+        control[3 + len(rights)] = writer.fd
         var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), UInt32(control[0]), 0)
-        return external_call["sendmsg", Int](fd, Pointer(to=msg), MSG_NOSIGNAL)
+        var count = external_call["sendmsg", Int](fd, Pointer(to=msg), MSG_NOSIGNAL)
+        var result = count if count >= 0 else -Int(errno())
+        writer.close()
+        if count > 0:
+            swap(held[], rights)
+        return result
 
     @staticmethod
     @always_inline
     def read(fd: Int32, vector: Array[Int, 2], mut rights: List[Descriptor]) raises -> Int:
-        var control = Array[Int32, 256](fill=0)
-        var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), 1024, 0)
+        var control = Array[Int32, 257](fill=0)
+        var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), 1028, 0)
         var count = external_call["recvmsg", Int](fd, Pointer(to=msg), Int32(0))
         if count >= 0:
             collect(rights, Span(control), Int(msg.auxiliary), (msg.flags & _TRUNCATED) != 0)

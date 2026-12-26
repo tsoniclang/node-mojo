@@ -103,7 +103,10 @@ of its header is sent. On Linux receive with MSG_CMSG_CLOEXEC
 and send with MSG_NOSIGNAL. On macOS use the native MSG_NOSIGNAL value, mark both ends
 nonblocking and close-on-exec and set FD_CLOEXEC on each received
 descriptor before publication. Reject truncated control records and
-more than 253 descriptors per frame. Close every delivered descriptor
+more than 253 port descriptors per frame. On macOS append a pipe writer
+after the port descriptors and close it on receipt, outside the wire table.
+Keep the sender's port references in a one-shot read handler until pipe EOF
+so the kernel cannot discard their unread data in transit. Close every delivered descriptor
 on failure. Read only the
 remaining bytes of the current header or payload. The next message
 always begins at a header boundary. `worker_threads/ports.ts` owns

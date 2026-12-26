@@ -173,11 +173,11 @@ def readPort(handle: MessagePortHandle, key: Int64) -> Optional[MessagePortHandl
     return None
 
 
-def resumeWriting(handle: MessagePortHandle) raises -> Bool:
+def resumeWriting(mut loop: Loop, handle: MessagePortHandle) raises -> Bool:
     ref wire = handle.wire[]
     if wire.closing or wire.writing or not wire.sending:
         return False
-    return not wire.flush()
+    return not wire.flush(loop)
 
 
 def _post(
@@ -192,11 +192,11 @@ def _post(
         if peer.wire[].closing:
             raise Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed")
         take_state(peer.wire[], frame)
-        var pending = handle.wire[].enqueue(frame^)
+        var pending = handle.wire[].enqueue(loop, frame^)
         loop.interrupt(peer.wire[].descriptor.fd)
         peer.wire[].retired()
         return pending
-    return handle.wire[].enqueue(frame^)
+    return handle.wire[].enqueue(loop, frame^)
 
 
 def postBytes(
@@ -211,18 +211,18 @@ def postText(
     return _post(loop, handle, Outgoing(1, data.as_bytes()), port)
 
 
-def postEmpty(handle: MessagePortHandle) raises -> Bool:
-    return handle.wire[].enqueue(Outgoing(0, "".as_bytes()))
+def postEmpty(mut loop: Loop, handle: MessagePortHandle) raises -> Bool:
+    return handle.wire[].enqueue(loop, Outgoing(0, "".as_bytes()))
 
 
 def writeReady(mut loop: Loop, handle: MessagePortHandle) raises -> Pending[NoneType]:
     return loop.writable(handle.wire[].descriptor.fd)
 
 
-def flush(handle: MessagePortHandle) raises -> Bool:
+def flush(mut loop: Loop, handle: MessagePortHandle) raises -> Bool:
     if handle.wire[].descriptor.fd < 0:
         return True
-    return handle.wire[].flush()
+    return handle.wire[].flush(loop)
 
 
 def joinRoom(mut owner: Service, name: String, first: Int64, second: Int64) raises -> BroadcastChannelHandle:
