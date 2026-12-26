@@ -226,8 +226,9 @@ export class EventEmitter<T extends Copyable> {
     emit(event: string, value: T): boolean {
         const snapshot = ordinarySnapshot<T>(this.state, event);
         if (snapshot === null) return false;
-        for (const entry of snapshot.value) {
-            const registration: borrow<Registration<T>> = entry.value;
+        const entries: borrow<Shared<Registration<T>>[]> = snapshot.value;
+        for (let i: uint32 = 0; i < entries.count; i += 1) {
+            const registration: borrow<Registration<T>> = entries[i].value;
             if (registration.once) {
                 if (!registration.claim()) continue;
                 removeOrdinary<T>(this.state, event, registration.id);
