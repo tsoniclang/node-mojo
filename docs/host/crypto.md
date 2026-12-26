@@ -10,9 +10,8 @@ on Linux. Load only libcrypto and only when needed.
 | --- | --- |
 | `src/crypto.ts` and `src/crypto/state.ts` | Common public classes, native handle declarations, typed options, lengths and state access. Pin both files from node-js. |
 | `src/crypto/native.ts` | Supply widths and ownership for the private calls, convert the PEM string or byte input, and expose a generated key pair. |
-| `src/crypto/native.mojo` and `native.rules.json` | Bind the native functions and submit jobs to the pool. |
+| `src/crypto/native.mojo` and `native.rules.json` | Bind the native functions, implement digests, entropy, bounded integers and UUIDs, and submit jobs to the pool. |
 | `src/crypto/state.mojo` and `state.rules.json` | Define the identity and lifetime of each context. |
-| `src/crypto/__init__.mojo` | Digest, entropy, integer range and UUID operations. |
 | `src/crypto/algorithms.mojo` | Digest and cipher names accepted by the provider. |
 | `src/crypto/hash.mojo` | Hash, HMAC and copies of hash state. |
 | `src/crypto/transform.mojo` | Cipher and decipher state, padding, additional data and authentication tags. |
