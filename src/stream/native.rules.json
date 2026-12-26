@@ -16,7 +16,7 @@
     "detach": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "pause": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "waitRead": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "startRead": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "startRead": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "readFileChunk": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "deliver": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}, {"keeps": true}]},
     "writeFileChunk": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}]},

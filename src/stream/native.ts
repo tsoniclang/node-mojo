@@ -22,7 +22,7 @@ declare function ended(port: Adoption): boolean;
 declare function detach(port: Adoption): void;
 declare function pause(port: Adoption, paused: boolean): void;
 declare function waitRead(port: Adoption): Task<void>;
-declare function startRead(port: Adoption): boolean;
+declare function startRead(port: Adoption, ahead: boolean): boolean;
 declare function readFileChunk(port: Adoption): Task<uint8[]>;
 declare function deliver(port: Adoption, data: owned<uint8[]>, error: owned<string | null>): void;
 declare function writeFileChunk(port: Adoption, data: owned<uint8[]>): Task<void>;
@@ -58,8 +58,11 @@ export function hostAdopt(stream: NativeStream, owns: boolean): NativePort {
 }
 
 export function hostTake(port: NativePort): uint8[] | null {
-    try { return takeBytes(port.handle); }
-    catch (error) {
+    try {
+        const bytes = takeBytes(port.handle);
+        if (bytes !== null && port.file !== null) request(port, true);
+        return move(bytes);
+    } catch (error) {
         notify(port.handle, false, error.message);
         throw move(error);
     }
@@ -89,13 +92,17 @@ async function pull(adoption: Adoption): Task<void> {
     }
 }
 
-export function hostWait(port: NativePort): Task<void> {
+function request(port: NativePort, ahead: boolean): void {
     const file = copy(port.file);
-    if (file !== null && startRead(port.handle)) {
+    if (file !== null && startRead(port.handle, ahead)) {
         const task = pull(port.handle);
         using guard = file.value.lock();
         guard.value.pending = move(task);
     }
+}
+
+export function hostWait(port: NativePort): Task<void> {
+    request(port, false);
     return waitRead(port.handle);
 }
 

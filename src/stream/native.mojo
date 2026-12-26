@@ -17,6 +17,7 @@ struct Request(Movable):
 struct Stream(Movable):
     var descriptor: Optional[ArcPointer[Descriptor]]
     var request: Optional[Request]
+    var from_path: Bool
     var opening: Bool
     var automatic: Bool
     var position: Optional[Int64]
@@ -33,7 +34,8 @@ struct Stream(Movable):
     ):
         self.descriptor = None
         self.request = None
-        self.opening = not file
+        self.from_path = not file
+        self.opening = self.from_path
         self.automatic = True
         if file:
             # Reading EOF on a duplex socket leaves the writer usable.
@@ -203,6 +205,9 @@ def takeBytes(mut loop: Loop, port: Adoption) raises -> Optional[List[UInt8]]:
         return None
     if state[].data:
         return state[].data.take()
+    if state[].remaining == 0:
+        _finishRead(loop, port, None)
+        return None
     var descriptor = state[].descriptor.value()
     if descriptor[].regular:
         return None
@@ -255,9 +260,16 @@ def waitRead(mut loop: Loop, port: Adoption) raises -> Pending[NoneType]:
     return waitOpen(loop, port)
 
 
-def startRead(port: Adoption) -> Bool:
+def startRead(port: Adoption, ahead: Bool) -> Bool:
     var state = port.port[].stream.state
-    if not regular(port) or state[].opening or port.port[].paused or state[].requested or state[].data or state[].eof:
+    if port.port[].closed or port.port[].paused or state[].opening or state[].requested:
+        return False
+    if state[].data or state[].eof or state[].error or not regular(port):
+        return False
+    if ahead and (
+        not state[].from_path or not port.port[].owns or not state[].descriptor.value()[].owns
+        or state[].remaining == 0
+    ):
         return False
     state[].requested = True
     return True
