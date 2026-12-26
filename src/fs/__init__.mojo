@@ -271,9 +271,5 @@ def removeEntry(path: String, force: Bool, recursive: Bool) raises:
     remove_tree(path, force, recursive)
 
 
-def cpNative(
-    source: String, target: String, recursive: Bool, follow: Bool, force: Bool, error_on_exist: Bool,
-    timestamps: Bool, verbatim: Bool,
-) raises:
-    var policy = CopyPolicy(recursive, follow, force, error_on_exist, timestamps, verbatim)
+def cpNative(source: String, target: String, var policy: CopyPolicy) raises:
     policy.run(source, target, sync=True)

@@ -44,6 +44,31 @@ export class CopyOptions {
     }
 }
 
+export type CopySettings = {
+    recursive: boolean,
+    dereference: boolean,
+    force: boolean,
+    errorOnExist: boolean,
+    preserveTimestamps: boolean,
+    verbatimSymlinks: boolean
+};
+
+export function copySettings(options: CopyOptions): CopySettings {
+    const dereference = options.dereference ?? false;
+    const verbatimSymlinks = options.verbatimSymlinks ?? false;
+    if (dereference && verbatimSymlinks) {
+        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
+    }
+    return {
+        recursive: options.recursive ?? false,
+        dereference: dereference,
+        force: options.force ?? true,
+        errorOnExist: options.errorOnExist ?? false,
+        preserveTimestamps: options.preserveTimestamps ?? false,
+        verbatimSymlinks: verbatimSymlinks
+    };
+}
+
 export class OpenOptions {
     flags: string;
     mode: uint32 | null;

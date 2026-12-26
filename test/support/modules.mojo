@@ -140,7 +140,7 @@ def check_node(mut loop: rt_loop.Loop) raises:
     node_events_wake.nativeWait(signal).close(loop)
     node_events_warning.reportWarning("declarations", "check")
     _ = node_fs.pathExists(".")
-    _ = node_fs_copy.CopyPolicy(False, False, False, False, False, False)
+    _ = node_fs_copy.CopyPolicy(False, True, False, False, node_fs_copy.CopyLinks(False, False))
     _ = node_fs_file.is_folder_mode(0o040000)
     node_fs_handle.FileHandleHandle.open("/dev/null", "r", False, 0).closeSync()
     node_fs_promises.statNumbersTask(loop, ".", True).close(loop)

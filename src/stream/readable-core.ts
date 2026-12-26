@@ -23,6 +23,26 @@ class ReadState {
         this.errorText = null;
         this.disturbed = false;
     }
+
+    begin(this: mut<ReadState>): boolean {
+        if (this.busy) {
+            throw new Error(busyReadMessage());
+        }
+        if (this.errorText !== null) {
+            let text = copy(this.errorText);
+            if (this.closed && isPrematureClose(text)) {
+                text = destroyedMessage();
+            }
+            throw new Error(move(text));
+        }
+        if (this.eof) {
+            this.disturbed = true;
+            return false;
+        }
+        this.busy = true;
+        this.disturbed = true;
+        return true;
+    }
 }
 
 export class ReadableCore implements ReadableSource, StreamCompletion, Copyable {
@@ -42,22 +62,7 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
         const completion = copy(this.completion);
         {
             using guard = state.value.lock();
-            if (guard.value.busy) {
-                throw new Error(busyReadMessage());
-            }
-            if (guard.value.errorText !== null) {
-                let text = copy(guard.value.errorText);
-                if (guard.value.closed && isPrematureClose(text)) {
-                    text = destroyedMessage();
-                }
-                throw new Error(move(text));
-            }
-            if (guard.value.eof) {
-                guard.value.disturbed = true;
-                return null;
-            }
-            guard.value.busy = true;
-            guard.value.disturbed = true;
+            if (!guard.value.begin()) return null;
         }
         let result: uint8[] | null = null;
         let eof = false;

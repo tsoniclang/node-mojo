@@ -20,6 +20,23 @@ import {
     waitWriteEnded
 } from "./state";
 
+function completeTurn(state: mut<TransformState>, id: uint64, settled: boolean, ending: boolean): Wake[] {
+    let wakes = state.queue.tickets.leave(id);
+    if (settled) {
+        const readers = state.outputWaiters.drain();
+        appendWakes(wakes, move(readers));
+    }
+    if (ending) {
+        const writers = state.writeWaiters.drain();
+        appendWakes(wakes, move(writers));
+        if (state.complete()) {
+            const finished = state.finishWaiters.drain();
+            appendWakes(wakes, move(finished));
+        }
+    }
+    return move(wakes);
+}
+
 export class TransformEngine implements TransformEndpoint {
     private readonly state: Shared<Mutex<TransformState>>;
     private readonly definition: Shared<TransformDefinition>;
@@ -83,19 +100,7 @@ export class TransformEngine implements TransformEndpoint {
                     failure = copy(guard.value.errorText);
                     wakes = stop(guard.value);
                 } else {
-                    wakes = guard.value.queue.tickets.leave(pending.id);
-                    if (settled) {
-                        const readers = guard.value.outputWaiters.drain();
-                        appendWakes(wakes, move(readers));
-                    }
-                    if (ending) {
-                        const writers = guard.value.writeWaiters.drain();
-                        appendWakes(wakes, move(writers));
-                        if (guard.value.complete()) {
-                            const finished = guard.value.finishWaiters.drain();
-                            appendWakes(wakes, move(finished));
-                        }
-                    }
+                    wakes = completeTurn(guard.value, pending.id, settled, ending);
                 }
             }
             wakeAll(move(wakes));

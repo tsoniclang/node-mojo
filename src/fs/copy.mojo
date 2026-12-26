@@ -37,24 +37,38 @@ def _times(target: String, info: StatBuffer) raises:
         raise path_failure("utimensat", target, code)
 
 
-@fieldwise_init
+struct CopyLinks(Movable):
+    var follow: Bool
+    var verbatim: Bool
+
+    def __init__(out self, follow: Bool, verbatim: Bool):
+        self.follow = follow
+        self.verbatim = verbatim
+
+
 struct CopyPolicy(Movable):
     var recursive: Bool
-    var follow: Bool
     var force: Bool
     var error_on_exist: Bool
     var timestamps: Bool
-    var verbatim: Bool
+    var links: CopyLinks
+
+    def __init__(out self, recursive: Bool, force: Bool, error_on_exist: Bool, timestamps: Bool, var links: CopyLinks):
+        self.recursive = recursive
+        self.force = force
+        self.error_on_exist = error_on_exist
+        self.timestamps = timestamps
+        self.links = links^
 
     def run(self, source: String, target: String, root: Bool = True, sync: Bool = False) raises:
-        var item = file_stat(source, self.follow, True)
+        var item = file_stat(source, self.links.follow, True)
         ref info = item.value()
         var kind = mode_of(info) & 0o170000
         if sync and kind == 0o120000:
             # Node checks a link supplied directly to cpSync before preserving it.
             _ = file_stat(source, True, True)
         var folder = is_folder_mode(mode_of(info))
-        var existing = file_stat(target, self.follow, False)
+        var existing = file_stat(target, self.links.follow, False)
         if existing:
             if _same(info, existing.value()):
                 raise Error("ERR_FS_CP_EINVAL: Source and destination must be different")
@@ -91,7 +105,7 @@ struct CopyPolicy(Movable):
             removeFile(target)
         if kind == 0o120000:
             var link = readLink(source)
-            if not self.verbatim and not link.startswith("/"):
+            if not self.links.verbatim and not link.startswith("/"):
                 var parent = parent_of(source)
                 if not parent.startswith("/"):
                     var absolute = fullPath(".") + "/" + parent

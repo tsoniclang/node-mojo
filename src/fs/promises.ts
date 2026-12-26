@@ -1,3 +1,4 @@
+import { CopyPolicy, copyPolicy } from "./copy";
 import { Walk } from "./walk";
 import { FileHandleHandle } from "./handle";
 import { dirent, fileEncoding, toStats, validateLength } from "./from-native";
@@ -10,16 +11,7 @@ declare function readBytesTask(path: string): Task<uint8[]>;
 declare function readTextTask(path: string, encoding: string): Task<string>;
 declare function writeBytesTask(path: string, data: owned<uint8[]>, append: boolean): Task<void>;
 declare function writeTextTask(path: string, data: string, append: boolean): Task<void>;
-declare function cpNative(
-    from: string,
-    to: string,
-    recursive: boolean,
-    dereference: boolean,
-    force: boolean,
-    errorOnExist: boolean,
-    preserveTimestamps: boolean,
-    verbatimSymlinks: boolean
-): Task<void>;
+declare function cpNative(from: string, to: string, policy: owned<CopyPolicy>): Task<void>;
 declare function copyContentsTask(source: string, target: string): Task<void>;
 declare function makeFolderTask(path: string, parents: boolean): Task<string | null>;
 declare function makeTemporaryTask(prefix: string): Task<string>;
@@ -51,25 +43,7 @@ export async function cp(from: string, to: string): Task<void> {
 }
 
 export async function cp(from: string, to: string, options: CopyOptions): Task<void> {
-    const recursive = options.recursive ?? false;
-    const dereference = options.dereference ?? false;
-    const force = options.force ?? true;
-    const errorOnExist = options.errorOnExist ?? false;
-    const preserveTimestamps = options.preserveTimestamps ?? false;
-    const verbatimSymlinks = options.verbatimSymlinks ?? false;
-    if (dereference && verbatimSymlinks) {
-        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
-    }
-    await cpNative(
-        from,
-        to,
-        recursive,
-        dereference,
-        force,
-        errorOnExist,
-        preserveTimestamps,
-        verbatimSymlinks
-    );
+    await cpNative(from, to, copyPolicy(options));
 }
 
 export function copyFile(from: string, to: string): Task<void> { return copyContentsTask(from, to); }

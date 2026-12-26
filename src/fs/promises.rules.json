@@ -5,7 +5,7 @@
     "readTextTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "writeBytesTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
     "writeTextTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
-    "cpNative": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}]},
+    "cpNative": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {"keeps": true}]},
     "copyContentsTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "makeFolderTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "makeTemporaryTask": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},

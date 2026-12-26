@@ -1,3 +1,4 @@
+import { CopyPolicy, copyPolicy } from "./fs/copy";
 import { Walk } from "./fs/walk";
 import { FileHandleHandle } from "./fs/handle";
 import { dirent, fileEncoding, toStats, validateLength, validatePosition } from "./fs/from-native";
@@ -21,16 +22,7 @@ declare function readBytes(path: string): uint8[];
 declare function readText(path: string, encoding: string): string;
 declare function writeBytes(path: string, data: Slice<uint8>, append: boolean): void;
 declare function writeText(path: string, data: string, append: boolean): void;
-declare function cpNative(
-    from: string,
-    to: string,
-    recursive: boolean,
-    dereference: boolean,
-    force: boolean,
-    errorOnExist: boolean,
-    preserveTimestamps: boolean,
-    verbatimSymlinks: boolean
-): void;
+declare function cpNative(from: string, to: string, policy: owned<CopyPolicy>): void;
 declare function copyContents(source: string, target: string): void;
 declare function makeFolder(path: string, parents: boolean): string | null;
 declare function makeTemporary(prefix: string): string;
@@ -107,25 +99,7 @@ export function appendFileSync(path: string, data: Slice<uint8>): void { writeBy
 export function cpSync(from: string, to: string): void { cpSync(from, to, new CopyOptions()); }
 
 export function cpSync(from: string, to: string, options: CopyOptions): void {
-    const recursive = options.recursive ?? false;
-    const dereference = options.dereference ?? false;
-    const force = options.force ?? true;
-    const errorOnExist = options.errorOnExist ?? false;
-    const preserveTimestamps = options.preserveTimestamps ?? false;
-    const verbatimSymlinks = options.verbatimSymlinks ?? false;
-    if (dereference && verbatimSymlinks) {
-        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
-    }
-    cpNative(
-        from,
-        to,
-        recursive,
-        dereference,
-        force,
-        errorOnExist,
-        preserveTimestamps,
-        verbatimSymlinks
-    );
+    cpNative(from, to, copyPolicy(options));
 }
 
 export function copyFileSync(from: string, to: string): void { copyContents(from, to); }

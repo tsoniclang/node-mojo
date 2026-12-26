@@ -1,4 +1,5 @@
 # The cases of node:fs, through the native functions that fs.ts calls.
+from tsonic_native.node_mojo.fs.copy import CopyLinks, CopyPolicy
 from check import check, section
 from tsonic_native.node_mojo.fs import (
     copyContents, cpNative, fullPath, listFolder, makeFolder, makeLink, makeTemporary, pathExists, readBytes, readLink, readText,
@@ -158,7 +159,7 @@ def names_after_writing(folder: String) raises -> List[String]:
 
 def rejects_copy(source: String, target: String, code: String, recursive: Bool = True) -> Bool:
     try:
-        cpNative(source, target, recursive, False, True, False, False, False)
+        cpNative(source, target, CopyPolicy(recursive, True, False, False, CopyLinks(False, False)))
     except error:
         return String(error).startswith(code + ":")
     return False
@@ -182,13 +183,13 @@ def trees(root: String) raises:
     check("copy-dir-over-file", rejects_copy(tree, file, "ERR_FS_CP_DIR_TO_NON_DIR"))
     check("copy-nonrecursive", rejects_copy(tree, root + "/other", "ERR_FS_EISDIR", False))
     check("copy-dangling-root", rejects_copy(tree + "/dangling", root + "/other", "ENOENT"))
-    cpNative(tree, root + "/tree-copy", True, False, True, False, False, False)
+    cpNative(tree, root + "/tree-copy", CopyPolicy(True, True, False, False, CopyLinks(False, False)))
     check("copy-link", readLink(root + "/tree-copy/link") == file)
     check("copy-dangling", readLink(root + "/tree-copy/dangling") == tree + "/missing")
-    cpNative(tree + "/link", root + "/resolved", False, True, True, False, False, False)
+    cpNative(tree + "/link", root + "/resolved", CopyPolicy(False, True, False, False, CopyLinks(True, False)))
     check("copy-dereference", readText(root + "/resolved", "utf8") == "contents")
     write(file, "new")
-    cpNative(file, root + "/resolved", False, False, False, False, False, False)
+    cpNative(file, root + "/resolved", CopyPolicy(False, False, False, False, CopyLinks(False, False)))
     check("copy-preserve", readText(root + "/resolved", "utf8") == "contents")
 
 

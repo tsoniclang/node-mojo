@@ -225,9 +225,5 @@ struct _CopyTree(Work):
         return self.policy.run(self.source, self.target)
 
 
-def cpNative(
-    mut loop: Loop, source: String, target: String, recursive: Bool, follow: Bool,
-    force: Bool, error_on_exist: Bool, timestamps: Bool, verbatim: Bool,
-) -> Pending[NoneType]:
-    var policy = CopyPolicy(recursive, follow, force, error_on_exist, timestamps, verbatim)
+def cpNative(mut loop: Loop, source: String, target: String, var policy: CopyPolicy) -> Pending[NoneType]:
     return loop.work(_CopyTree(source, target, policy^))
