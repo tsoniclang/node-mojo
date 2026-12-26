@@ -304,16 +304,47 @@ def cpuSnapshot(
     times = foundTimes^
 
 
-def networkSnapshot(
-    mut interfaceNames: List[String],
-    mut owners: List[UInt32],
-    mut addresses: List[String],
-    mut netmasks: List[String],
-    mut families: List[Int32],
-    mut macs: List[String],
-    mut internals: List[Bool],
-    mut scopeIds: List[Int64]
-) raises:
+@fieldwise_init
+struct NetworkRow(Movable, Copyable):
+    var _owner: UInt32
+    var _address: String
+    var _netmask: String
+    var _family: Int32
+    var _mac: String
+    var _internal: Bool
+    var _scope: Optional[UInt32]
+
+    def owner(self) -> UInt32: return self._owner
+    def address(self) -> String: return self._address
+    def netmask(self) -> String: return self._netmask
+    def family(self) -> Int32: return self._family
+    def mac(self) -> String: return self._mac
+    def internal(self) -> Bool: return self._internal
+    def scope(self) -> Optional[UInt32]: return self._scope
+
+
+def _name_index(names: List[Int], address: Int) -> Int:
+    for j in range(len(names)):
+        if same_c_text(address, names[j]):
+            return j
+    return -1
+
+
+def _macs(head: Int, mut names: List[Int], mut macs: List[String]):
+    var node = head
+    while node != 0:
+        var block = word_at(node, 24)
+        if block != 0 and (dword_at(node, 16) & IFF_LIVE) == IFF_LIVE:
+            var family = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
+            if family == AF_PACKET:
+                var name = word_at(node, 8)
+                if _name_index(names, name) < 0:
+                    names.append(name)
+                    macs.append(mac_text(block))
+        node = word_at(node, 0)
+
+
+def networkSnapshot(mut interfaceNames: List[String]) raises -> List[NetworkRow]:
     var slot = AddressSlot(0)
     if external_call["getifaddrs", Int32](Pointer(to=slot)) != 0:
         var code = errno()
@@ -321,78 +352,39 @@ def networkSnapshot(
     var head = slot.value
     var names = List[String]()
     var namePointers = List[Int]()
-    var ownerValues = List[UInt32]()
-    var addressValues = List[String]()
-    var netmaskValues = List[String]()
-    var familyValues = List[Int32]()
-    var macValues = List[String]()
-    var internalValues = List[Bool]()
-    var scopeValues = List[Int64]()
-    var macNamePointers = List[Int]()
-    var macTexts = List[String]()
+    var result = List[NetworkRow]()
+    var macNames = List[Int]()
+    var macs = List[String]()
     try:
+        _macs(head, macNames, macs)
         var node = head
         while node != 0:
             var block = word_at(node, 24)
             if block != 0 and (dword_at(node, 16) & IFF_LIVE) == IFF_LIVE:
                 var family = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
-                if family == AF_PACKET:
-                    var nameAddress = word_at(node, 8)
-                    var known = False
-                    for j in range(len(macNamePointers)):
-                        if same_c_text(nameAddress, macNamePointers[j]):
-                            known = True
-                            break
-                    if not known:
-                        macNamePointers.append(nameAddress)
-                        macTexts.append(mac_text(block))
-            node = word_at(node, 0)
-        node = head
-        while node != 0:
-            var block = word_at(node, 24)
-            if block != 0 and (dword_at(node, 16) & IFF_LIVE) == IFF_LIVE:
-                var family = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=block)[]
                 if family == AF_INET or family == AF_INET6:
-                    var nameAddress = word_at(node, 8)
-                    var index = -1
-                    for j in range(len(namePointers)):
-                        if same_c_text(nameAddress, namePointers[j]):
-                            index = j
-                            break
+                    var name = word_at(node, 8)
+                    var index = _name_index(namePointers, name)
                     if index < 0:
                         index = len(names)
-                        names.append(copied(nameAddress))
-                        namePointers.append(nameAddress)
-                    ownerValues.append(UInt32(index))
-                    addressValues.append(address_text(block, family))
-                    netmaskValues.append(address_text(word_at(node, 32), family))
-                    familyValues.append(Int32(4) if family == AF_INET else Int32(6))
-                    var macIndex = -1
-                    for j in range(len(macNamePointers)):
-                        if same_c_text(nameAddress, macNamePointers[j]):
-                            macIndex = j
-                            break
-                    if macIndex >= 0:
-                        macValues.append(String(macTexts[macIndex]))
-                    else:
-                        macValues.append(String("00:00:00:00:00:00"))
-                    internalValues.append((dword_at(node, 16) & IFF_LOOPBACK) != 0)
+                        names.append(copied(name))
+                        namePointers.append(name)
+                    var macIndex = _name_index(macNames, name)
+                    var mac = String(macs[macIndex]) if macIndex >= 0 else String("00:00:00:00:00:00")
+                    var scope: Optional[UInt32] = None
                     if family == AF_INET6:
-                        scopeValues.append(Int64(dword_at(block, 24)))
-                    else:
-                        scopeValues.append(Int64(-1))
+                        scope = dword_at(block, 24)
+                    result.append(NetworkRow(
+                        UInt32(index), address_text(block, family), address_text(word_at(node, 32), family),
+                        Int32(4) if family == AF_INET else Int32(6), mac^,
+                        (dword_at(node, 16) & IFF_LOOPBACK) != 0, scope
+                    ))
             node = word_at(node, 0)
     finally:
         if head != 0:
             external_call["freeifaddrs", NoneType](Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=head))
     interfaceNames = names^
-    owners = ownerValues^
-    addresses = addressValues^
-    netmasks = netmaskValues^
-    families = familyValues^
-    macs = macValues^
-    internals = internalValues^
-    scopeIds = scopeValues^
+    return result^
 
 
 def processId(pid: Int32) -> UInt32: return UInt32(Int64(pid) & 0xFFFFFFFF)

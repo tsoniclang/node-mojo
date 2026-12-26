@@ -3,7 +3,7 @@
 export function matchesGlobFor(path: string, pattern: string, windows: boolean): boolean {
     const target = normalizeGlobText(path, windows, false);
     const expression = normalizeGlobText(pattern, windows, true);
-    return matchFrom(target, target.start, expression, expression.start, true, true);
+    return matchFrom(target, target.start, expression, expression.start, new Starts(true, true));
 }
 
 function normalizeGlobText(text: string, windows: boolean, isPattern: boolean): string {
@@ -15,108 +15,96 @@ function normalizeGlobText(text: string, windows: boolean, isPattern: boolean): 
     return (source.startsWith("/") ? "/" : "") + parts.join("/") + (source.endsWith("/") ? "/" : "");
 }
 
-function matchFrom(
-    path: string, spIn: Position, pattern: string, ppIn: Position,
-    segStartIn: boolean, patSegStartIn: boolean
-): boolean {
+class Starts implements ImplicitlyCopyable {
+    readonly path: boolean;
+    readonly pattern: boolean;
+
+    constructor(path: boolean, pattern: boolean) {
+        this.path = path;
+        this.pattern = pattern;
+    }
+}
+
+class Group {
+    readonly alternatives: string[];
+    readonly rest: string;
+
+    constructor(alternatives: owned<string[]>, rest: string) {
+        this.alternatives = move(alternatives);
+        this.rest = rest;
+    }
+}
+
+function matchFrom(path: string, spIn: Position, pattern: string, ppIn: Position, initial: Starts): boolean {
     let sp = spIn;
     let pp = ppIn;
-    let segStart = segStartIn;
-    let patSegStart = patSegStartIn;
+    let starts = initial;
     while (pp !== pattern.end) {
-        const pcode = pp.code ?? 0;
-        if (isExtOperator(pcode) && nextCodeIs(pattern, pp, "(".code)) {
+        const code = pp.code ?? 0;
+        if (isExtOperator(code) && nextCodeIs(pattern, pp, "(".code)) {
             const open = pp.next() ?? pattern.end;
             const close = findGroupClose(pattern, open);
             if (close !== null) {
-                const bodyStart = open.next() ?? pattern.end;
-                const alts = splitTop(pattern, bodyStart, close, "|".code);
+                const alts = splitTop(pattern, open.next() ?? pattern.end, close, "|".code);
                 const rest = pattern.slice(close.next() ?? pattern.end, pattern.end);
-                return matchGroup(pcode, path, sp, alts, rest, segStart, patSegStart);
+                return matchGroup(code, path, sp, new Group(move(alts), rest), starts);
             }
         }
-        if (pcode === "*".code) {
-            const second = pp.next() ?? pattern.end;
-            if (patSegStart && second !== pattern.end && (second.code ?? 0) === "*".code) {
-                const after = second.next() ?? pattern.end;
-                if (after === pattern.end || (after.code ?? 0) === "/".code) {
-                    let restPos = after;
-                    let allowZero = false;
-                    if (restPos !== pattern.end) {
-                        restPos = restPos.next() ?? pattern.end;
-                        allowZero = true;
-                    }
-                    return matchGlobstar(path, sp, pattern, restPos, allowZero, segStart);
-                }
-            }
-            let nextPat = pp.next() ?? pattern.end;
-            while (nextPat !== pattern.end && (nextPat.code ?? 0) === "*".code) {
-                nextPat = nextPat.next() ?? pattern.end;
-            }
-            return matchStar(path, sp, pattern, nextPat, segStart);
+        if (code === "*".code) return wildcard(path, sp, pattern, pp, starts);
+        if (code === "{".code) {
+            const result = brace(path, sp, pattern, pp, starts);
+            if (result !== null) return result;
         }
-        if (pcode === "?".code) {
-            if (sp === path.end) return false;
-            const schar = sp.code ?? 0;
-            if (schar === "/".code) return false;
-            if (segStart && schar === ".".code) return false;
-            sp = sp.next() ?? path.end;
-            pp = pp.next() ?? pattern.end;
-            segStart = false;
-            patSegStart = false;
-            continue;
-        }
-        if (pcode === "[".code) {
+        if (sp === path.end) return false;
+        const current = sp.code ?? 0;
+        if (code === "?".code) {
+            if (current === "/".code || (starts.path && current === ".".code)) return false;
+        } else if (code === "[".code) {
             const close = bracketClose(pattern, pp);
             if (close !== null) {
-                if (sp === path.end) return false;
-                const schar = sp.code ?? 0;
-                if (schar === "/".code) return false;
-                if (segStart && schar === ".".code && !bracketHasDot(pattern, pp, close)) return false;
-                if (!bracketMatches(pattern, pp, close, schar)) return false;
-                sp = sp.next() ?? path.end;
-                pp = close.next() ?? pattern.end;
-                segStart = false;
-                patSegStart = false;
-                continue;
-            }
-        }
-        if (pcode === "{".code) {
-            const close = findBraceClose(pattern, pp);
-            if (close !== null) {
-                const bodyStart = pp.next() ?? pattern.end;
-                const options = splitTop(pattern, bodyStart, close, ",".code);
-                const rest = pattern.slice(close.next() ?? pattern.end, pattern.end);
-                if (options.count > 1) {
-                    let index: uint32 = 0;
-                    while (index < options.count) {
-                        const combined = options[index] + rest;
-                        if (matchFrom(path, sp, combined, combined.start, segStart, patSegStart)) return true;
-                        index = index + 1;
-                    }
-                    return false;
-                }
-                const parts = splitDoubleDot(pattern, bodyStart, close);
-                if (parts.count >= 2 && validRange(parts)) {
-                    return matchBraceRange(path, sp, parts, rest);
-                }
-            }
-        }
-        if (pcode === "/".code) {
-            if (sp === path.end || (sp.code ?? 0) !== "/".code) return false;
-            sp = sp.next() ?? path.end;
-            pp = pp.next() ?? pattern.end;
-            segStart = true;
-            patSegStart = true;
-            continue;
-        }
-        if (sp === path.end || (sp.code ?? 0) !== pcode) return false;
+                if (current === "/".code) return false;
+                if (starts.path && current === ".".code && !bracketHasDot(pattern, pp, close)) return false;
+                if (!bracketMatches(pattern, pp, close, current)) return false;
+                pp = close;
+            } else if (current !== code) return false;
+        } else if (current !== code) return false;
         sp = sp.next() ?? path.end;
         pp = pp.next() ?? pattern.end;
-        segStart = false;
-        patSegStart = false;
+        starts = new Starts(code === "/".code, code === "/".code);
     }
     return sp === path.end || ((sp.code ?? 0) === "/".code && (sp.next() ?? path.end) === path.end);
+}
+
+function wildcard(path: string, sp: Position, pattern: string, pp: Position, starts: Starts): boolean {
+    let next = pp.next() ?? pattern.end;
+    if (starts.pattern && next !== pattern.end && (next.code ?? 0) === "*".code) {
+        const after = next.next() ?? pattern.end;
+        if (after === pattern.end) return matchGlobstar(path, sp, pattern, after, starts.path);
+        if ((after.code ?? 0) === "/".code) {
+            const rest = after.next() ?? pattern.end;
+            if (rest === pattern.end && sp !== path.end && !path.endsWith("/")) return false;
+            return matchGlobstar(path, sp, pattern, rest, starts.path);
+        }
+    }
+    while (next !== pattern.end && (next.code ?? 0) === "*".code) next = next.next() ?? pattern.end;
+    return matchStar(path, sp, pattern, next, starts.path);
+}
+
+function brace(path: string, sp: Position, pattern: string, pp: Position, starts: Starts): boolean | null {
+    const close = findBraceClose(pattern, pp);
+    if (close === null) return null;
+    const bodyStart = pp.next() ?? pattern.end;
+    const options = splitTop(pattern, bodyStart, close, ",".code);
+    const rest = pattern.slice(close.next() ?? pattern.end, pattern.end);
+    if (options.count > 1) {
+        for (const option of options) {
+            const combined = option + rest;
+            if (matchFrom(path, sp, combined, combined.start, starts)) return true;
+        }
+        return false;
+    }
+    const parts = splitDoubleDot(pattern, bodyStart, close);
+    return parts.count >= 2 && validRange(parts) ? matchBraceRange(path, sp, parts, rest) : null;
 }
 
 function isExtOperator(code: uint32): boolean {
@@ -137,7 +125,7 @@ function matchStar(
     let cand = sp;
     let candSegStart = segStart;
     while (true) {
-        if (matchFrom(path, cand, pattern, nextPat, candSegStart, false)) return true;
+        if (matchFrom(path, cand, pattern, nextPat, new Starts(candSegStart, false))) return true;
         if (cand === path.end || (cand.code ?? 0) === "/".code) return false;
         cand = cand.next() ?? path.end;
         candSegStart = false;
@@ -146,10 +134,9 @@ function matchStar(
 
 function matchGlobstar(
     path: string, sp: Position, pattern: string, restPos: Position,
-    allowZero: boolean, segStart: boolean
+    segStart: boolean
 ): boolean {
-    if (allowZero && restPos === pattern.end && sp !== path.end && !path.endsWith("/")) return false;
-    if (matchFrom(path, sp, pattern, restPos, segStart, true)) return true;
+    if (matchFrom(path, sp, pattern, restPos, new Starts(segStart, true))) return true;
     let cur = sp;
     while (cur !== path.end) {
         if ((cur.code ?? 0) === ".".code) return false;
@@ -159,7 +146,7 @@ function matchGlobstar(
         }
         let next = endSeg;
         if (next !== path.end) next = next.next() ?? path.end;
-        if (matchFrom(path, next, pattern, restPos, true, true)) return true;
+        if (matchFrom(path, next, pattern, restPos, new Starts(true, true))) return true;
         if (endSeg === path.end) break;
         cur = next;
     }
@@ -230,97 +217,48 @@ function splitTop(text: string, start: Position, end: Position, sepCode: uint32)
     return move(result);
 }
 
-function matchGroup(
-    op: uint32, path: string, sp: Position, alts: string[], rest: string,
-    segStart: boolean, patSegStart: boolean
-): boolean {
-    if (op === "@".code) return scanGroup(path, sp, alts, rest, segStart, patSegStart);
-    if (op === "?".code) {
-        if (matchFrom(path, sp, rest, rest.start, segStart, false)) return true;
-        return scanGroup(path, sp, alts, rest, segStart, patSegStart);
-    }
-    if (op === "*".code) return matchGroupRepeat(path, sp, alts, rest, segStart, patSegStart, false);
-    if (op === "+".code) return matchGroupRepeat(path, sp, alts, rest, segStart, patSegStart, true);
-    return matchNegated(path, sp, alts, rest, segStart, patSegStart);
+function matchGroup(op: uint32, path: string, sp: Position, group: Group, starts: Starts): boolean {
+    if (op === "!".code) return matchNegated(path, sp, group, starts);
+    const optional = op === "?".code || op === "*".code;
+    if (optional && matchFrom(path, sp, group.rest, group.rest.start, new Starts(starts.path, false))) return true;
+    return scanGroup(path, sp, group, starts, op === "*".code || op === "+".code);
 }
 
-function scanGroup(
-    path: string, sp: Position, alts: string[], rest: string,
-    segStart: boolean, patSegStart: boolean
-): boolean {
+function scanGroup(path: string, sp: Position, group: Group, starts: Starts, repeat: boolean): boolean {
     let cand = sp;
-    let candSegStart = segStart;
+    let boundary = starts.path;
     while (true) {
-        let index: uint32 = 0;
-        while (index < alts.count) {
-            if (matchesAltSlice(path, sp, cand, alts[index], segStart, patSegStart)) {
-                if (matchFrom(path, cand, rest, rest.start, candSegStart, false)) return true;
-            }
-            index = index + 1;
+        if (matchesAltSlice(path, sp, cand, group, starts)) {
+            if (matchFrom(path, cand, group.rest, group.rest.start, new Starts(boundary, false))) return true;
+            if (repeat && cand !== sp && scanGroup(path, cand, group, new Starts(boundary, starts.pattern), true)) return true;
         }
         if (cand === path.end) break;
-        const code = cand.code ?? 0;
+        boundary = (cand.code ?? 0) === "/".code;
         cand = cand.next() ?? path.end;
-        candSegStart = code === "/".code;
     }
     return false;
 }
 
-function matchGroupRepeat(
-    path: string, sp: Position, alts: string[], rest: string,
-    segStart: boolean, patSegStart: boolean, needOne: boolean
-): boolean {
-    if (!needOne && matchFrom(path, sp, rest, rest.start, segStart, false)) return true;
+function matchNegated(path: string, sp: Position, group: Group, starts: Starts): boolean {
+    if (starts.path && sp !== path.end && (sp.code ?? 0) === ".".code) return false;
     let cand = sp;
-    let candSegStart = segStart;
+    let boundary = starts.path;
     while (true) {
-        let index: uint32 = 0;
-        while (index < alts.count) {
-            if (matchesAltSlice(path, sp, cand, alts[index], segStart, patSegStart)) {
-                if (cand === sp) {
-                    if (needOne && matchFrom(path, sp, rest, rest.start, segStart, false)) return true;
-                } else if (matchGroupRepeat(path, cand, alts, rest, candSegStart, patSegStart, false)) {
-                    return true;
-                }
-            }
-            index = index + 1;
-        }
-        if (cand === path.end) break;
-        const code = cand.code ?? 0;
-        cand = cand.next() ?? path.end;
-        candSegStart = code === "/".code;
-    }
-    return false;
-}
-
-function matchNegated(
-    path: string, sp: Position, alts: string[], rest: string,
-    segStart: boolean, patSegStart: boolean
-): boolean {
-    if (segStart && sp !== path.end && (sp.code ?? 0) === ".".code) return false;
-    let cand = sp;
-    let candSegStart = segStart;
-    while (true) {
-        let excluded = false;
-        let index: uint32 = 0;
-        while (index < alts.count) {
-            if (matchesAltSlice(path, sp, cand, alts[index], segStart, patSegStart)) excluded = true;
-            index = index + 1;
-        }
-        if (!excluded && matchFrom(path, cand, rest, rest.start, candSegStart, false)) return true;
+        if (!matchesAltSlice(path, sp, cand, group, starts)
+            && matchFrom(path, cand, group.rest, group.rest.start, new Starts(boundary, false))) return true;
         if (cand === path.end || (cand.code ?? 0) === "/".code) break;
         cand = cand.next() ?? path.end;
-        candSegStart = false;
+        boundary = false;
     }
     return false;
 }
 
-function matchesAltSlice(
-    path: string, sp: Position, ep: Position, alt: string,
-    segStart: boolean, patSegStart: boolean
-): boolean {
+function matchesAltSlice(path: string, sp: Position, ep: Position, group: Group, starts: Starts): boolean {
     const piece = path.slice(sp, ep);
-    return matchFrom(piece, piece.start, alt, alt.start, segStart, patSegStart);
+    for (const alt of group.alternatives) {
+        if (matchFrom(piece, piece.start, alt, alt.start, starts)) return true;
+    }
+    return false;
 }
 
 function bracketClose(pattern: string, open: Position): Position | null {
@@ -451,7 +389,7 @@ function matchBraceRange(
     if (first !== null) {
         const code = sp.code;
         if (code === null || !inSequence(int64(code), first, letter(parts[1]) ?? first, step)) return false;
-        return matchFrom(path, sp.next() ?? path.end, rest, rest.start, false, false);
+        return matchFrom(path, sp.next() ?? path.end, rest, rest.start, new Starts(false, false));
     }
     const low = integer(parts[0]) ?? 0;
     const high = integer(parts[1]) ?? 0;
@@ -474,7 +412,7 @@ function matchBraceRange(
         if (padded && consumed !== width) continue;
         if (negative && value === 0) continue;
         if (inSequence(signed(value, negative), low, high, step)
-            && matchFrom(path, at, rest, rest.start, false, false)) return true;
+            && matchFrom(path, at, rest, rest.start, new Starts(false, false))) return true;
     }
     return false;
 }

@@ -12,7 +12,7 @@ import { parseHost, unicodeHost } from "./url/host";
 import { addEscape } from "./text/hex";
 import { textOfBytes } from "./url/percent";
 import { resolve as resolvePath } from "./path";
-import { URLHandle, URLSearchParamsHandle } from "./url/params";
+import { Authority, Location, URLHandle, URLSearchParamsHandle } from "./url/params";
 import { HttpUrlOptions, LegacyUrl, QueryEntry } from "./url/parts";
 export { QueryEntry, HttpUrlOptions, LegacyUrl } from "./url/parts";
 
@@ -138,9 +138,10 @@ function required(input: string, base: UrlRecord | null): UrlRecord {
 }
 
 function replace(handle: URLHandle, record: UrlRecord): void {
-    handle.replace(record.scheme, record.username, record.password, record.host, record.port,
-        pathText(record), record.opaque !== null, record.query, record.fragment,
+    const origin = new Authority(record.scheme, record.username, record.password, record.host, record.port);
+    const location = new Location(pathText(record), record.opaque !== null, record.query, record.fragment,
         pairs(parseForm(record.query ?? "")));
+    handle.replace(move(origin), move(location));
 }
 
 export class URL implements Copyable {
@@ -195,7 +196,7 @@ export class URL implements Copyable {
     }
 
     private save(url: UrlRecord): void {
-        this.native.setAuthority(url.scheme, url.username, url.password, url.host, url.port);
+        this.native.setAuthority(new Authority(url.scheme, url.username, url.password, url.host, url.port));
     }
 
     private query(): string | null {

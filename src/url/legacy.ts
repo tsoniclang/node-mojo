@@ -84,6 +84,18 @@ function digits(text: string): boolean {
     return true;
 }
 
+function groupedQuery(search: string | null): URLSearchParams {
+    const query = new URLSearchParams();
+    const entries = new URLSearchParams(search);
+    let used = new Set<string>();
+    for (const name of entries.keys()) {
+        if (used.has(name)) continue;
+        used.add(name);
+        for (const value of entries.getAll(name)) query.append(name, value);
+    }
+    return move(query);
+}
+
 export function parseLegacy(input: string, parseQueryString: boolean): LegacyUrl {
     const text = trim(input);
     const hashAt = text.find("#") ?? text.end;
@@ -140,17 +152,7 @@ export function parseLegacy(input: string, parseQueryString: boolean): LegacyUrl
     }
     const joined = path + (search ?? "");
     const href = prefix(protocol, slashes, auth ?? "", host ?? "") + joined + (hash ?? "");
-    let query: URLSearchParams | null = null;
-    if (parseQueryString) {
-        query = new URLSearchParams();
-        const entries = new URLSearchParams(search);
-        let used = new Set<string>();
-        for (const name of entries.keys()) {
-            if (used.has(name)) continue;
-            used.add(name);
-            for (const value of entries.getAll(name)) query.append(name, value);
-        }
-    }
+    const query = parseQueryString ? groupedQuery(search) : null;
     return new LegacyUrl(protocol.isEmpty ? null : protocol, slashes ? true : null, auth, host,
         port, hostname, hash, search, query, path.isEmpty ? null : path, joined.isEmpty ? null : joined, href);
 }

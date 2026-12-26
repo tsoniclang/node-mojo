@@ -33,16 +33,17 @@ declare function cpuSnapshot(
     speeds: mut<uint32[]>,
     times: mut<float64[]>
 ): void;
-declare function networkSnapshot(
-    interfaceNames: mut<string[]>,
-    owners: mut<uint32[]>,
-    addresses: mut<string[]>,
-    netmasks: mut<string[]>,
-    families: mut<int32[]>,
-    macs: mut<string[]>,
-    internals: mut<boolean[]>,
-    scopeIds: mut<int64[]>
-): void;
+declare class NetworkRow {
+    private constructor();
+    owner(): uint32;
+    address(): string;
+    netmask(): string;
+    family(): int32;
+    mac(): string;
+    internal(): boolean;
+    scope(): uint32 | null;
+}
+declare function networkSnapshot(interfaceNames: mut<string[]>): NetworkRow[];
 declare function accountDetails(
     username: mut<string>,
     uid: mut<int64>,
@@ -109,34 +110,15 @@ export function machine(): string { return kernelMachine(); }
 
 export function networkInterfaces(): NetworkInterface[] {
     let names: string[] = [];
-    let owners: uint32[] = [];
-    let addresses: string[] = [];
-    let netmasks: string[] = [];
-    let families: int32[] = [];
-    let macs: string[] = [];
-    let internals: boolean[] = [];
-    let scopeIds: int64[] = [];
-    networkSnapshot(names, owners, addresses, netmasks, families, macs, internals, scopeIds);
+    const rows = networkSnapshot(names);
     const order = sortedOrder(names);
     let result: NetworkInterface[] = [];
     for (const owner of order) {
         let found: NetworkAddress[] = [];
-        for (let i: uint32 = 0; i < owners.count; i += 1) {
-            if (owners[i] !== owner) continue;
-            let scopeId: uint32 | null = null;
-            if (scopeIds[i] >= 0) {
-                scopeId = toUint32Exact(
-                    scopeIds[i],
-                    "ERR_OUT_OF_RANGE: The network scope ID must be between 0 and 4294967295"
-                );
-            }
+        for (const row of rows) {
+            if (row.owner() !== owner) continue;
             found.add(new NetworkAddress(
-                addresses[i],
-                netmasks[i],
-                familyText(families[i]),
-                macs[i],
-                internals[i],
-                scopeId
+                row.address(), row.netmask(), familyText(row.family()), row.mac(), row.internal(), row.scope()
             ));
         }
         result.add(new NetworkInterface(names[owner], move(found)));
@@ -235,13 +217,6 @@ function toInt32Exact(value: int64, message: string): int32 {
         throw new Error(message);
     }
     return int32(value);
-}
-
-function toUint32Exact(value: int64, message: string): uint32 {
-    if (value < 0 || value > 4294967295) {
-        throw new Error(message);
-    }
-    return uint32(value);
 }
 
 function validatePriority(priority: int32): void {

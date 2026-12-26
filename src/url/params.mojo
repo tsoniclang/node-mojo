@@ -38,6 +38,41 @@ struct URLSearchParamsHandle(ImplicitlyCopyable):
         return self._data[].changed
 
 
+struct Authority(Movable):
+    var scheme: String
+    var username: String
+    var password: String
+    var host: Optional[String]
+    var port: Optional[Int32]
+
+    def __init__(
+        out self, scheme: String, username: String, password: String, var host: Optional[String], port: Optional[Int32]
+    ):
+        self.scheme = scheme
+        self.username = username
+        self.password = password
+        self.host = host^
+        self.port = port
+
+
+struct Location(Movable):
+    var path: String
+    var opaque: Bool
+    var query: Optional[String]
+    var fragment: Optional[String]
+    var entries: List[String]
+
+    def __init__(
+        out self, var path: String, opaque: Bool, var query: Optional[String], var fragment: Optional[String],
+        var entries: List[String]
+    ):
+        self.path = path^
+        self.opaque = opaque
+        self.query = query^
+        self.fragment = fragment^
+        self.entries = entries^
+
+
 struct _Parts(Movable):
     var scheme: String
     var username: String
@@ -99,26 +134,24 @@ struct URLHandle(ImplicitlyCopyable):
     def parameters(self) -> URLSearchParamsHandle:
         return self._data[].parameters
 
-    def replace(
-        self, scheme: String, username: String, password: String, var host: Optional[String], port: Optional[Int32],
-        var path: String, opaque: Bool, var query: Optional[String], var fragment: Optional[String],
-        var entries: List[String]
-    ):
-        self.setAuthority(scheme, username, password, host^, port)
+    def replace(self, var origin: Authority, var location: Location):
+        self.setAuthority(origin^)
         var data = self._data
-        data[].path = path^
-        data[].opaque = opaque
-        data[].query = query^
-        data[].fragment = fragment^
+        swap(data[].path, location.path)
+        data[].opaque = location.opaque
+        swap(data[].query, location.query)
+        swap(data[].fragment, location.fragment)
+        var entries = List[String]()
+        swap(entries, location.entries)
         data[].parameters.replace(entries^, False)
 
-    def setAuthority(self, scheme: String, username: String, password: String, var host: Optional[String], port: Optional[Int32]):
+    def setAuthority(self, var origin: Authority):
         var data = self._data
-        data[].scheme = scheme
-        data[].username = username
-        data[].password = password
-        data[].host = host^
-        data[].port = port
+        swap(data[].scheme, origin.scheme)
+        swap(data[].username, origin.username)
+        swap(data[].password, origin.password)
+        swap(data[].host, origin.host)
+        data[].port = origin.port
 
     def setPath(self, var path: String):
         var data = self._data

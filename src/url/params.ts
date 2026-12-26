@@ -9,6 +9,15 @@ export declare class URLSearchParamsHandle implements ImplicitlyCopyable {
     changed(): boolean;
 }
 
+export declare class Authority {
+    constructor(scheme: string, username: string, password: string, host: owned<string | null>, port: int32 | null);
+}
+
+export declare class Location {
+    constructor(path: owned<string>, opaque: boolean, query: owned<string | null>,
+        fragment: owned<string | null>, entries: owned<string[]>);
+}
+
 export declare class URLHandle implements ImplicitlyCopyable {
     constructor();
     scheme(): string;
@@ -21,10 +30,8 @@ export declare class URLHandle implements ImplicitlyCopyable {
     query(): string | null;
     fragment(): string | null;
     parameters(): URLSearchParamsHandle;
-    replace(scheme: string, username: string, password: string, host: owned<string | null>, port: int32 | null,
-        path: owned<string>, opaque: boolean, query: owned<string | null>, fragment: owned<string | null>,
-        entries: owned<string[]>): void;
-    setAuthority(scheme: string, username: string, password: string, host: owned<string | null>, port: int32 | null): void;
+    replace(origin: owned<Authority>, location: owned<Location>): void;
+    setAuthority(origin: owned<Authority>): void;
     setPath(path: owned<string>): void;
     setQuery(query: owned<string | null>, entries: owned<string[]>): void;
     setFragment(fragment: owned<string | null>): void;
