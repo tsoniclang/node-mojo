@@ -26,6 +26,27 @@ takes one answer. Detach its registration on answer, cancellation or
 close, including the error exits. A callback ending its own question
 remains alive until after the invocation.
 
+## Bounded line input
+
+Send one nonempty list of complete lines per editor operation through
+the existing event channel. The sequence and questions share an
+immutable batch. A pending question takes its first line. The sequence
+yields every line in order. An empty batch marks the end or an error.
+
+Count lines waiting for the single sequence. At 1,024 or more, stop
+requesting input until taking a batch brings the count below 1,024.
+The reader can hold one batch being consumed and the result of the
+last read beyond this threshold. Direct calls to `write` remain
+synchronous. Use the existing single-waiter signal to resume the pump.
+Releasing the sequence clears the count and pauses the pump.
+Check that a slow reader stopping at ten lines leaves unread input,
+then drain another source through repeated stops to EOF.
+
+In plain input search the decoded UTF-8 bytes for CR and LF. Neither
+occurs inside a multibyte character. Append intervening ranges together
+and keep only the unfinished line between reads. Terminal editing still
+uses individual scalars.
+
 ## Private editor
 
 Pass one settings record to the editor factory. Initialize the prompt,
