@@ -33,6 +33,9 @@ terminal and delay settings, then configure history before reading any
 input. The editor owns the incremental decoder from string_decoder, a
 line with a cursor at a scalar boundary, a history of nonempty lines,
 the pending display text and the time of the last carriage return.
+A read transfers a completed byte list to the decoder or supplies null
+at EOF. The existing event delivery owner observes pending prompt
+writes. Let them finish on close while reporting unrelated errors.
 Store escape sequences between reads. Discard incomplete escape sequences
 at EOF. History navigation preserves the unfinished input.
 Use the existing timer queue for deferred answers and the events
@@ -45,6 +48,9 @@ The owning loop serializes endpoints and callbacks. Clock reads and
 inspection of buffered input are total. Device settings, input and
 output can fail and preserve their code. Register only an owned wait
 and cancel it on close. Use the existing tty owner for mode changes.
+The Mojo clients `test/platform/readline-cancel.ts` and
+`test/platform/readline-restart.ts` check the immediate release of
+an unanswered question and an unused iterator respectively.
 Test split CRLF, Unicode input, prompt text, history limits, callback
 and task questions, early close, concurrent rejection and EOF.
 

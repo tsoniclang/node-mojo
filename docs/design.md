@@ -40,6 +40,8 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | fs | Files, watches and descriptors | buffer, events, path, stream, string_decoder, system, text, timers | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | child_process | Launch, signals, pipes and exit | events, os, process, stream, streams, string_decoder, system, text, timers | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
+| services | tty | Terminal identity and process streams | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
+| services | readline | Line input, editing and output | events, stream, string_decoder, text, timers | `src`, `src/readline` | `src/readline.ts`, `src/readline/promises.ts` | `docs/io/readline.md` | `contract/cases/readline` |
 | services | util | Arguments, formatting and text decoding | intl, text | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
 | services | perf_hooks | Marks, measurements, observers and loop samples | timers | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | console | Lines, groups, counters and timings | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
@@ -75,10 +77,7 @@ An empty native package marker adds no unit. Public names with fixed
 input order and callbacks with a prescribed C signature are listed
 below. An unused exception fails.
 
-The module pages for the remaining groups are
-[worker_threads](host/worker_threads.md),
-[tty](io/tty.md),
-[readline](io/readline.md).
+See [worker_threads](host/worker_threads.md) for the remaining group.
 
 ### Fixed inputs
 
@@ -270,6 +269,10 @@ compiler options and host.
 - `test/platform/numbers.ts`
 - `test/platform/process-events.out`
 - `test/platform/process-events.ts`
+- `test/platform/readline-cancel.out`
+- `test/platform/readline-cancel.ts`
+- `test/platform/readline-restart.out`
+- `test/platform/readline-restart.ts`
 - `test/platform/socket-lifetime.out`
 - `test/platform/socket-lifetime.ts`
 
