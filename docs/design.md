@@ -242,6 +242,7 @@ compiler options and host.
 - `src/system/context.mojo`
 - `src/system/context.rules.json`
 - `src/system/context.ts`
+- `src/system/clock.mojo`
 - `src/system/descriptor.mojo`
 - `src/system/errno.mojo`
 - `src/system/errors.mojo`
