@@ -41,23 +41,24 @@ The shared `serializePath` takes the stored path text directly and guards
 an initial double slash on a hostless hierarchical URL.
 
 Parse an input with an optional base before making or replacing a URL.
-Construction and an invalid href fail with `ERR_INVALID_URL`. The
-nonthrowing forms return false or null on an invalid URL. Other setters
+An invalid input, base or new href raises `ERR_INVALID_URL`. The
+static forms `canParse` and `parse` return false and null respectively
+for invalid URLs. An ICU load error still propagates. Other setters
 retain ignored fields. Preserve the text encoding of an untouched query.
 
 ## Conversions
 
 Resolve a relative Linux path against the working directory, percent
 encode it and keep a final slash. A file URL requires a file scheme
-and a local host. Reject encoded path separators before decoding.
+and an empty hostname after normalization. Reject `%2F` and `%2f` before decoding.
 HTTP options are a snapshot including the query and decoded credentials.
 These conversions open no file and start no network operation.
-`url/legacy.ts` owns legacy parsing, formatting and resolution. Preserve
-the raw search string and build a query only when requested.
+`url/legacy.ts` owns legacy parsing, formatting and resolution.
+Escape the search text and build a query only when requested.
 Group repeated names in first-seen order with values in input order. In the
 legacy form, preserve a written standard port and dot segments in
 `parse`. In `resolve`, a new scheme or authority can replace the
-base. A relative path replaces its last segment and removes dot
+base. For a hierarchical base, a relative path replaces its last segment and removes dot
 segments. With no path, inherit the base path and use the new query if
 present. An empty search permits formatting the query entries.
 
@@ -68,15 +69,15 @@ changes to the same fields. Accesses take valid handles and replace or
 return owned values directly, without fallible system calls. No storage
 method can fail, invoke a callback or keep a borrowed input.
 
-The shared `intl/icu.{ts,mojo,rules.json}`, `url/host.mojo` and `url/host.rules.json` come from
-globals-mojo. Its [domain rules](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md#domains) cover both directions. The shared ICU dependency is the `icu` conda package or the system library. The shared `common()`
+The common host conversion code comes from globals-mojo.
+The [domain rules](https://github.com/tsoniclang/globals-mojo/blob/main/docs/web/url.md#domains) cover both directions. Use the `icu` conda package or system library. The `common()`
 operation selects an ICU release from 99 down to 74 on first use. The
 service belongs to the calling thread. Domain conversion may run on any
 thread because it requests that thread's own handle and allocates results
 for each call. Only the Intl operations on the web provider need the
-additional formatting library. Each releases its
-result exactly once. The library load can fail. Invalid input gives the
-empty conversion result specified by Node. No native call retains a loan
+additional formatting library. ASCII input to `domainToASCII` is lowercased
+without ICU. A rejected domain gives empty text. If decoding an `xn--`
+label fails validation, keep the ASCII domain. No native call retains a loan
 or calls the program. Check both domain directions, invalid updates,
 live aliases, sorted entries, file paths and legacy resolution.
 
