@@ -6,11 +6,11 @@ are in `contract/cases/readline` of node-js.
 
 ## State and input
 
-Take the reference Tsonic files `src/readline.ts` and
-`src/readline/{core,engine,handles,promises,state}.ts` wherever
-their inputs are platform-independent. They own the prompt, question
-queue, editing state, events and end conditions. `src/readline/platform.ts`
-selects standard or supplied endpoints. Its native operations live in
+Pin `src/readline.ts` and
+`src/readline/{core,engine,handles,promises,state}.ts` from node-js.
+The handle factory passes the supplied input and optional output to
+the reader. `src/readline/platform.ts` constructs the editor, schedules
+answers and routes task errors. Its native adapter uses
 `src/readline/platform.mojo` and `src/readline/platform.rules.json`.
 
 Releasing a waiting task on Mojo runs its cleanup immediately.
@@ -39,8 +39,10 @@ Waiting questions take one line each in order of arrival, ahead of the
 single sequence. Keep extra lines between questions, including awaited
 questions for which Node can lose a second line from the same chunk.
 Stopping the sequence leaves unconsumed lines for the next consumer.
-On EOF, error or explicit close, deliver earlier lines before waking
-all remaining waiters with the end or error.
+At EOF, error or explicit close, deliver queued lines first. An unanswered
+task fails with the input error or `ERR_USE_AFTER_CLOSE`. Drop unanswered
+callbacks without invoking them. The sequence ends at EOF and propagates
+an input or explicit close error.
 
 At 1,024 queued lines, stop requesting input until the queue falls
 below that mark. The last read can supply more than the remaining space.
@@ -77,8 +79,9 @@ A read transfers a completed byte list to the decoder or supplies null
 at EOF. The existing event delivery owner observes pending prompt
 writes. Let them finish on close while reporting unrelated errors.
 For terminal input keep the scalars before and after the cursor in two
-stacks. Use the system character widths in the thread-local C.UTF-8 locale
-for display columns. Restore the prior locale before returning.
+stacks. `src/readline/edit.mojo` uses `wcwidth` in the thread-local
+C.UTF-8 locale when available and otherwise in the current locale.
+Restore the prior locale after each switch. Count an unknown width as one.
 Store escape sequences between reads. Discard incomplete escape sequences
 at EOF. History navigation preserves the unfinished input.
 Use the existing timer queue for deferred answers and the events
@@ -88,9 +91,9 @@ callback retains the source or sink.
 ## Native rules and proof
 
 The owning loop serializes endpoints and callbacks. Clock reads and
-inspection of buffered input are total. Device settings, input and
-output can fail and preserve their code. Register only an owned wait
-and cancel it on close. Use the existing tty owner for mode changes.
+inspection of buffered input are total. A stream read or write can
+fail with its own error code. Cancel the pending read on close.
+The terminal option enables editing. It leaves tty mode unchanged.
 The Mojo clients `test/platform/readline-cancel.ts` and
 `test/platform/readline-restart.ts` check the immediate release of
 an unanswered question and an unused iterator respectively.
