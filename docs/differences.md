@@ -7,6 +7,8 @@ numbers and the wire formats of protocols still apply.
 
 | Subject | Mojo on Linux x86-64 | JavaScript |
 | --- | --- | --- |
+| Performance marks | `js:performance` and `node:perf_hooks` keep separate marks and observers. Both clocks start at program startup. | The two libraries use the same host timeline. |
+| `eventLoopUtilization()` | The first call starts measurement and returns zeroes. | Node starts measuring when its event loop starts. |
 | `node:util` legacy text encodings | Uses the host ICU mapping. ISO-8859-16 and x-user-defined fail at construction with `ERR_ENCODING_NOT_SUPPORTED`. | Node 26 accepts both labels. |
 | HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field in a request or response under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |
 | TLS protocol range | Only TLS 1.2 and TLS 1.3 can be negotiated. Earlier bounds are accepted in a context. | The negotiated version depends on Node and its OpenSSL configuration. |

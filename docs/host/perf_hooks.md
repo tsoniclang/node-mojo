@@ -6,21 +6,46 @@ are in `contract/cases/perf_hooks` of node-js.
 
 ## Timeline
 
-`src/perf_hooks.ts` owns mark lookup, measure overloads, observers
-and ordering. `src/perf_hooks/entries.ts` holds value records.
-Use `src/perf_hooks/__init__.mojo` and `src/perf_hooks.rules.json` for
-the clock and start time, `src/perf_hooks/entries.mojo` and adjacent
-rules for the private timeline. The loop's Defaultable state owns
-entry storage. A read returns a snapshot. Sort by start time with
-stable equal entries, and clear matching records only.
+Pin the native file `src/performance.mojo` from globals-mojo. Its
+`Timeline` owns the clock origins, mark and measure entries, optional
+string detail and observer registrations. The private declarations and
+rules beside it give `node:perf_hooks` access to the timeline. Snapshot
+a result before sorting it by start time. Preserve insertion order for
+ties. A mark name denotes the most recently inserted mark.
 
-Read CLOCK_MONOTONIC for elapsed time. Subtract in integer nanoseconds
-before converting the elapsed measurement to fractional milliseconds.
-Read CLOCK_REALTIME only to correlate the origin. Resolve duplicate
-mark names to the last one. A reversed pair gives a negative derived
-duration. Explicit negative duration, all three endpoints and missing
-marks fail. Queue each observer once per delivery turn. Disconnect
-drops registrations without interrupting a running delivery.
+`src/perf_hooks.ts` supplies the public classes. Resolve and validate
+measure endpoints before recording. A reversed pair can yield a negative
+duration. An explicit negative duration, three endpoints or a missing
+mark fail. Copy detail into each returned record. Delivery runs at most
+once per queued turn. Disconnect discards queued entries and permits
+a later registration. Releasing an observer ends its callback.
+
+Each package instance owns its timeline. On Mojo the two library names
+share source code but have separate marks and observers.
+
+## Utilization
+
+The first question enables idle measurement in the loop and records the
+start time, with active and idle times both zero. Subsequent snapshots
+subtract the loop's nanoseconds in blocking polls from the elapsed
+monotonic interval. Subtract integer times before converting durations to
+fractional milliseconds. When given a previous result, subtract its
+active and idle durations before computing the ratio. A zero interval
+has zero utilization.
+
+## Delay
+
+An enabled histogram owns a timer on the loop. Its handler measures
+successive wake intervals in nanoseconds. Disable cancels the registration
+without clearing samples. Reset clears samples without changing whether
+the timer runs. Ending the owner cancels the timer. A program without a
+histogram has no timer or sample storage for it.
+
+Accumulate mean and variance incrementally. Keep exact extrema and count
+percentile ranks in logarithmic buckets with ten low bits of precision
+after the leading bit. The first 2048 integer values are exact. Allocate
+only as far as the greatest sample, bounded by the width of a nanosecond
+count. Return a rank within the observed range.
 
 ## Native rules and proof
 
