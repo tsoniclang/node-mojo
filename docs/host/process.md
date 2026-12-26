@@ -14,6 +14,9 @@
 ## Host operations
 
 `process/values.ts` supplies the copied snapshot types and validation.
+`process/environment.ts` takes the validated map snapshot shared with
+node-js. Both environment enumeration and child launch borrow the
+live environment through `system/context.mojo`. Neither retains it.
 `process.ts` groups the public overloads over `process/__init__.mojo` with the
 effects in `process.rules.json`. Read the live environment on each access.
 The private `system/context.ts` declares `workingFolder` and `variable`
@@ -216,6 +219,7 @@ never call check the thread and native worker identity first.
 - `src/process/native.rules.json`
 - `src/process/native.ts`
 - `src/process/streams.ts`
+- `src/process/environment.ts`
 - `src/process/values.ts`
 - `src/process.rules.json`
 - `src/process.ts`
