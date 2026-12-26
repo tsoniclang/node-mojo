@@ -18,7 +18,10 @@ struct ZstdCodec(Movable):
     var chunk: Int
     var input: CodecInput
     var decompress: Bool
-    var atBoundary: Bool
+    # Between frames, keep at most the four-byte magic across writes.
+    # A negative count means the decoder is inside a frame.
+    var prefix: Array[UInt8, 4]
+    var count: Int
 
     def __init__(out self, decompress: Bool, level: Optional[Int32], chunkSize: UInt32) raises:
         if chunkSize == 0:
@@ -51,7 +54,8 @@ struct ZstdCodec(Movable):
         self.chunk = Int(chunkSize)
         self.input = CodecInput()
         self.decompress = decompress
-        self.atBoundary = False
+        self.prefix = Array[UInt8, 4](fill=0)
+        self.count = -1
         if not decompress:
             self._configure(level)
 
@@ -96,15 +100,30 @@ struct ZstdCodec(Movable):
     def pull(mut self, data: Span[UInt8, _]) raises -> Optional[List[UInt8]]:
         if not self.input.ready():
             return None
-        if self.decompress and self.atBoundary and not data:
-            self.input.consumed(True)
-            return None
         var buffer = List[UInt8](unsafe_uninit_length=self.chunk)
         while True:
             ref input = self.input
+            var header = self.count >= 0
+            if header:
+                while self.count < 4 and input.offset < len(data):
+                    self.prefix[self.count] = data[input.offset]
+                    self.count += 1
+                    input.offset += 1
+                if self.count < 4:
+                    input.consumed(input.final)
+                    return None
+                var magic = UInt32(0)
+                for i in range(4):
+                    magic |= UInt32(self.prefix[i]) << UInt32(8 * i)
+                if magic != 0xFD2FB528 and (magic & 0xFFFFFFF0) != 0x184D2A50:
+                    input.consumed(True)
+                    return None
+                self.count = -1
             var available = len(data) - input.offset
             var source = data.unsafe_ptr().unsafe_offset(input.offset)
             var incoming = ZstdBuffer(Int(source), available, 0)
+            if header:
+                incoming = ZstdBuffer(Int(self.prefix.unsafe_ptr()), 4, 0)
             var outgoing = ZstdBuffer(Int(buffer.unsafe_ptr()), self.chunk, 0)
             var result: Int
             if self.decompress:
@@ -116,11 +135,16 @@ struct ZstdCodec(Movable):
                 result = write(self.state, Pointer(to=outgoing), Pointer(to=incoming), directive)
             if self._is_error(result):
                 raise Error(self._error(result))
+            if header:
+                if incoming.pos != 4 or outgoing.pos != 0:
+                    raise Error("Zstd did not consume the frame header")
+                continue
             input.offset += incoming.pos
-            self.atBoundary = result == 0
+            if self.decompress and result == 0:
+                self.count = 0
             var written = outgoing.pos
             if incoming.pos == available:
-                if self.atBoundary or (not input.final and written < self.chunk):
+                if result == 0 or (not input.final and written < self.chunk):
                     input.consumed(input.final)
                 elif input.final and self.decompress and written < self.chunk:
                     raise Error("Z_BUF_ERROR: unexpected end of file")

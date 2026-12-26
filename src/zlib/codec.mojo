@@ -123,11 +123,15 @@ struct Engine(Movable):
                     self.detect = False
                 stream.input.begin(len(data), finish)
         elif self.codec.isa[BrotliCodec]():
-            self.codec[BrotliCodec].input.begin(len(data), finish)
+            ref decoder = self.codec[BrotliCodec]
+            if not decoder.input.ended:
+                decoder.input.begin(len(data), finish)
         elif self.codec.isa[BrotliEncoder]():
             self.codec[BrotliEncoder].input.begin(len(data), finish)
         else:
-            self.codec[ZstdCodec].input.begin(len(data), finish)
+            ref zstd = self.codec[ZstdCodec]
+            if not zstd.input.ended:
+                zstd.input.begin(len(data), finish)
 
     def next(mut self, data: Span[UInt8, _], dictionary: Span[UInt8, _]) raises -> Optional[List[UInt8]]:
         if self.codec.isa[DeflateCodec]():

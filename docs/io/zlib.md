@@ -28,6 +28,11 @@ the window for gzip, zlib, raw DEFLATE or automatic unzip and install
 the supplied dictionary in the codec that consumes it. There is no
 compression work on import.
 
+Brotli stops after one complete stream. For Zstandard, check the next
+four bytes for a normal or skippable frame, even across input chunks.
+Ignore unrecognized trailing bytes for both formats. A recognized
+frame must still pass the decoder checks and finish before EOF.
+
 ## Calls and lifetime
 
 A synchronous call borrows its input and dictionary only through the

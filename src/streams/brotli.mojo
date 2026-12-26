@@ -58,8 +58,6 @@ struct BrotliCodec(Movable):
         if status == 0:
             raise Error("Invalid Brotli data")
         if status == 1:
-            if available:
-                raise Error("Unexpected bytes after Brotli data")
             input.consumed(True)
         elif status == 2:
             if input.final:
@@ -88,6 +86,8 @@ struct BrotliDecoder(Movable):
     def next(mut self) raises -> Optional[List[UInt8]]:
         try:
             var value = self.codec.pull(Span(self.data))
+            if self.codec.input.ended and self.codec.input.offset < len(self.data):
+                raise Error("Unexpected bytes after Brotli data")
             if not self.codec.input.pending:
                 self.data = []
             return value^
