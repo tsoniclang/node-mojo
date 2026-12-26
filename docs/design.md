@@ -43,8 +43,9 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | crypto | OpenSSL operations | buffer, string_decoder, system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | url | URLs and parameter entries | intl, path, text | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
 | services | querystring | Legacy query syntax | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
-| network | network | Shared TCP, TLS and HTTP transport | events, streams, system, text | `src/network` | — | `docs/design.md` | `test/network` |
+| network | network | Shared TCP, UDP, TLS and HTTP transport | events, streams, system, text | `src/network` | — | `docs/design.md` | `test/network` |
 | network | net | Connections and listeners | events, network, stream, streams, string_decoder, timers | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
+| network | dgram | UDP packets and listeners | buffer, events, net, network | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
 | network | tls | Secure connections | events, net, network, stream, system, text | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
 | network | http | Requests and HTTP/1 servers | events, net, network, stream, streams, string_decoder, text, timers, tls, url | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
 | network | https | HTTP with TLS | crypto, events, http, net, network, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
@@ -77,8 +78,6 @@ The module pages for the remaining groups are
 [readline](io/readline.md),
 [util](host/util.md),
 [perf_hooks](host/perf_hooks.md),
-[zlib](io/zlib.md),
-[dgram](net/dgram.md),
 [http2](net/http2.md).
 
 ### Fixed inputs
