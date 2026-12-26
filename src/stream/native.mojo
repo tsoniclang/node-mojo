@@ -2,8 +2,7 @@ from std.ffi import external_call
 from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Signal, Work
-from ..system.write import write_once
-from ..system.descriptor import _flags, close_descriptor, open_path
+from ..system.descriptor import _flags, close_descriptor, open_path, read_at, write_at
 from ..system.errors import EAGAIN, EINTR, errno, failure
 from .descriptor import Descriptor, Read, Write, readable
 
@@ -37,6 +36,8 @@ struct Stream(Movable):
         self.opening = not file
         self.automatic = True
         if file:
+            # Reading EOF on a duplex socket leaves the writer usable.
+            self.automatic = not file.value().socket
             self.descriptor = ArcPointer(file.take())
         self.position = None
         self.remaining = UInt64(18446744073709551615)
@@ -134,12 +135,20 @@ def opened(mut loop: Loop, port: Adoption, stream: NativeStream):
     port.wake(loop)
 
 
+def _releaseAutomatic(mut loop: Loop, port: Adoption):
+    var state = port.port[].stream.state
+    if not port.port[].owns or not state[].automatic or not state[].descriptor:
+        return
+    if state[].descriptor.value()[].owns:
+        loop.interrupt(state[].descriptor.value()[].fd)
+        state[].descriptor = None
+
+
 def failedFile(mut loop: Loop, port: Adoption, var error: String):
     var state = port.port[].stream.state
     state[].error = error^
     state[].opening = False
-    if state[].automatic:
-        state[].descriptor = None
+    _releaseAutomatic(loop, port)
     port.wake(loop)
 
 
@@ -174,7 +183,20 @@ def _advance(mut state: Stream, count: Int):
     state.remaining -= UInt64(count)
 
 
-def takeBytes(port: Adoption) raises -> Optional[List[UInt8]]:
+def _limit(state: Stream) -> UInt32:
+    return UInt32(min(state.remaining, UInt64(state.count)))
+
+
+def _finishRead(mut loop: Loop, port: Adoption, var error: Optional[String]):
+    var state = port.port[].stream.state
+    if error:
+        state[].error = error.take()
+    else:
+        state[].eof = True
+    _releaseAutomatic(loop, port)
+
+
+def takeBytes(mut loop: Loop, port: Adoption) raises -> Optional[List[UInt8]]:
     port.check()
     var state = port.port[].stream.state
     if state[].opening or port.port[].paused or state[].eof:
@@ -190,19 +212,21 @@ def takeBytes(port: Adoption) raises -> Optional[List[UInt8]]:
         if not descriptor[].owns and not readable(fd):
             return None
         if not data:
-            data.resize(unsafe_uninit_length=Int(state[].count))
-        var count = external_call["read", Int](fd, data.unsafe_ptr(), len(data))
+            data.resize(unsafe_uninit_length=Int(_limit(state[])))
+        var count = read_at(fd, state[].position, data.unsafe_ptr(), len(data))
         if count == 0:
-            state[].eof = True
+            _finishRead(loop, port, None)
             return None
         if count > 0:
+            _advance(state[], count)
             data.shrink(count)
             return data^
-        var code = errno()
-        if code == EAGAIN:
+        if -count == Int(EAGAIN):
             return None
-        if code != EINTR:
-            raise failure("read", code)
+        if -count != Int(EINTR):
+            var error = failure("read", Int32(-count))
+            _finishRead(loop, port, String(error))
+            raise error^
 
 
 def ended(port: Adoption) -> Bool:
@@ -241,21 +265,15 @@ def startRead(port: Adoption) -> Bool:
 
 def readFileChunk(mut loop: Loop, port: Adoption) -> Pending[List[UInt8]]:
     var state = port.port[].stream.state
-    var count = UInt32(min(state[].remaining, UInt64(state[].count)))
+    var count = _limit(state[])
     return loop.work(Read(state[].descriptor.value(), state[].position, count))
 
 
 def deliver(mut loop: Loop, port: Adoption, var data: List[UInt8], var error: Optional[String]):
     var state = port.port[].stream.state
     state[].requested = False
-    if error:
-        state[].error = error.take()
-        if state[].automatic:
-            state[].descriptor = None
-    elif len(data) == 0:
-        state[].eof = True
-        if state[].automatic:
-            state[].descriptor = None
+    if Bool(error) or len(data) == 0:
+        _finishRead(loop, port, error^)
     else:
         _advance(state[], len(data))
         state[].data = data^
@@ -281,9 +299,9 @@ def wroteFile(port: Adoption, count: UInt32):
 
 def writeSome(port: Adoption, data: Span[UInt8, _], offset: UInt32) raises -> UInt32:
     checkWrite(port)
-    var descriptor = port.port[].stream.state[].descriptor.value()
+    var state = port.port[].stream.state
+    var descriptor = state[].descriptor.value()
     var bytes = data[Int(offset):]
-    var vectors: Array[Int, 2] = [Int(bytes.unsafe_ptr()), len(bytes)]
     while True:
         var count: Int
         if descriptor[].socket:
@@ -291,8 +309,9 @@ def writeSome(port: Adoption, data: Span[UInt8, _], offset: UInt32) raises -> UI
             if count < 0:
                 count = -Int(errno())
         else:
-            count = write_once(descriptor[].fd, Span(vectors), 1)
+            count = write_at(descriptor[].fd, state[].position, bytes)
         if count > 0:
+            wroteFile(port, UInt32(count))
             return UInt32(count)
         if count == 0:
             raise failure("write", 5)
@@ -319,9 +338,8 @@ def endWriting(mut loop: Loop, port: Adoption) raises:
             if external_call["shutdown", Int32](descriptor[].fd, Int32(1)) < 0:
                 var code = errno()
                 raise failure("shutdown", code)
-        elif state[].automatic:
-            loop.interrupt(descriptor[].fd)
-            state[].descriptor = None
+        else:
+            _releaseAutomatic(loop, port)
 
 
 def closePort(mut loop: Loop, port: Adoption):

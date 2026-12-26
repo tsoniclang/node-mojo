@@ -31,7 +31,7 @@ def borrowed(mut loop: Loop) raises:
     check("pipe", external_call["pipe", Int32](pair.unsafe_ptr()) == 0)
     var before = flags(pair[0])
     var input = stream(pair[0], False)
-    check("empty pipe", not takeBytes(input))
+    check("empty pipe", not takeBytes(loop, input))
     pause(loop, input, True)
     var paused = waitRead(loop, input)
     pause(loop, input, False)
@@ -44,12 +44,16 @@ def borrowed(mut loop: Loop) raises:
     finish(loop, read^)
     check("borrowed flags intact", flags(pair[0]) == before and before >= 0)
     try:
-        _ = takeBytes(input)
+        _ = takeBytes(loop, input)
         check("closed reader", False)
     except error:
         check("closed reader", String(error).startswith("ERR_STREAM_PREMATURE_CLOSE"))
-    close_descriptor(pair[0])
     close_descriptor(pair[1])
+    var next = stream(pair[0], False)
+    check("borrowed EOF", not takeBytes(loop, next))
+    check("borrowed fd still open", flags(pair[0]) == before)
+    closePort(loop, next)
+    close_descriptor(pair[0])
 
 
 def interrupt(mut loop: Loop) raises:
@@ -184,11 +188,11 @@ def terminal(mut loop: Loop) raises:
     var fd = external_call["open", Int32, num_fixed_args=2](name, Int32(2 | 256 | 524288))
     var reader = stream(fd, False)
     var before = flags(fd)
-    check("tty", external_call["isatty", Int32](fd) == 1 and not takeBytes(reader))
+    check("tty", external_call["isatty", Int32](fd) == 1 and not takeBytes(loop, reader))
     var pending = waitRead(loop, reader)
     _ = external_call["write", Int](master, "tty\n".as_bytes().unsafe_ptr(), Int(4))
     finish(loop, pending^)
-    var value = takeBytes(reader)
+    var value = takeBytes(loop, reader)
     check("tty input", value and len(value.value()) == 4 and value.value()[1] == 116)
     closePort(loop, reader)
     check("tty flags", flags(fd) == before)

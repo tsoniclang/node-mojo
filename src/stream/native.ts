@@ -112,12 +112,7 @@ export async function hostWrite(port: NativePort, data: owned<uint8[]>): Task<vo
         checkWrite(handle);
         if (regular(handle)) {
             const count = data.count;
-            try {
-                await writeFileChunk(handle, move(data));
-            } catch (error) {
-                failedFile(handle, copy(error.message));
-                throw move(error);
-            }
+            await writeFileChunk(handle, move(data));
             checkWrite(handle);
             wroteFile(handle, count);
             return;
@@ -131,6 +126,7 @@ export async function hostWrite(port: NativePort, data: owned<uint8[]>): Task<vo
             } else offset += written;
         }
     } catch (error) {
+        if (port.file !== null) failedFile(handle, copy(error.message));
         notify(handle, false, error.message);
         throw move(error);
     }

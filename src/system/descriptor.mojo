@@ -112,34 +112,39 @@ def _flags(flags: String) raises -> Int32:
     raise Error("ERR_INVALID_ARG_VALUE: Unknown file open flag ", flags)
 
 
-def _read(fd: Int32, position: Optional[Int64], dest: Pointer[UInt8, _], count: Int) raises -> UInt32:
+def read_at(fd: Int32, position: Optional[Int64], dest: Pointer[UInt8, _], count: Int) -> Int:
     if count == 0:
         return 0
+    var size: Int
+    if position:
+        size = external_call["pread", Int](fd, dest, count, position.value())
+    else:
+        size = external_call["read", Int](fd, dest, count)
+    return size if size >= 0 else -Int(errno())
+
+
+def _read(fd: Int32, position: Optional[Int64], dest: Pointer[UInt8, _], count: Int) raises -> UInt32:
     while True:
-        var size: Int
-        if position:
-            size = external_call["pread", Int](fd, dest, count, position.value())
-        else:
-            size = external_call["read", Int](fd, dest, count)
+        var size = read_at(fd, position, dest, count)
         if size >= 0:
             return UInt32(size)
-        var code = errno()
-        if code != EINTR:
-            raise failure("read", code)
+        if -size != Int(EINTR):
+            raise failure("read", Int32(-size))
+
+
+def write_at(fd: Int32, position: Optional[Int64], data: Span[UInt8, _]) -> Int:
+    if not data:
+        return 0
+    if position:
+        var sent = external_call["pwrite", Int](fd, data.unsafe_ptr(), len(data), position.value())
+        return sent if sent >= 0 else -Int(errno())
+    var vectors: Array[Int, 2] = [Int(data.unsafe_ptr()), len(data)]
+    return write_once(fd, Span(vectors), 1)
 
 
 def _write(fd: Int32, position: Optional[Int64], data: Span[UInt8, _]) raises -> UInt32:
-    if not data:
-        return 0
     while True:
-        var sent: Int
-        if position:
-            sent = external_call["pwrite", Int](fd, data.unsafe_ptr(), len(data), position.value())
-            if sent < 0:
-                sent = -Int(errno())
-        else:
-            var vectors: Array[Int, 2] = [Int(data.unsafe_ptr()), len(data)]
-            sent = write_once(fd, Span(vectors), 1)
+        var sent = write_at(fd, position, data)
         if sent >= 0:
             return UInt32(sent)
         if -sent != Int(EINTR):
