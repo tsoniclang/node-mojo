@@ -1,9 +1,11 @@
-from ..system.write import write_all
-from ..system.errors import failure
+from tsonic_runtime.loop import Loop
+from .registry import Owner, Message, Warnings
 
 
-def reportWarning(message: String, name: String) raises:
-    var text = name + ": " + message + "\n"
-    var code = write_all(2, text.as_bytes())
-    if code:
-        raise failure("write", code)
+def reportWarning(
+    mut loop: Loop, owner: Owner, var message: String, var name: String,
+    var code: Optional[String], var detail: Optional[String]
+):
+    owner.state[].warnings.append(Message(0, message^, name^, code^, detail^))
+    if not owner.state[].turn:
+        owner.state[].turn = loop.call(0, Warnings(owner.state))

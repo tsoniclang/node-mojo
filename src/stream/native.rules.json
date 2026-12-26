@@ -9,6 +9,7 @@
     "failedFile": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}]},
     "waitOpen": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "adopt": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "standardDescriptor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "regular": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "takeBytes": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "ended": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},

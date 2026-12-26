@@ -1,3 +1,5 @@
+import { reportStream } from "../events/registry";
+
 export declare class NativeStream implements ImplicitlyCopyable {}
 declare class Adoption implements ImplicitlyCopyable {}
 
@@ -13,6 +15,7 @@ declare function opened(port: Adoption, stream: NativeStream): void;
 declare function failedFile(port: Adoption, error: owned<string>): void;
 declare function waitOpen(port: Adoption): Task<void>;
 declare function adopt(stream: NativeStream, owns: boolean): Adoption;
+declare function standardDescriptor(port: Adoption): int32 | null;
 declare function regular(port: Adoption): boolean;
 declare function takeBytes(port: Adoption): uint8[] | null;
 declare function ended(port: Adoption): boolean;
@@ -54,7 +57,13 @@ export function hostAdopt(stream: NativeStream, owns: boolean): NativePort {
     return new NativePort(adopt(stream, owns));
 }
 
-export function hostTake(port: NativePort): uint8[] | null { return takeBytes(port.handle); }
+export function hostTake(port: NativePort): uint8[] | null {
+    try { return takeBytes(port.handle); }
+    catch (error) {
+        notify(port.handle, false, error.message);
+        throw move(error);
+    }
+}
 export function hostEnded(port: NativePort): boolean { return ended(port.handle); }
 export function hostDetach(port: NativePort): void { detach(port.handle); }
 export function hostPause(port: NativePort, paused: boolean): void { pause(port.handle, paused); }
@@ -90,28 +99,42 @@ export function hostWait(port: NativePort): Task<void> {
     return waitRead(port.handle);
 }
 
+function notify(handle: Adoption, drain: boolean, message: string): void {
+    const fd = standardDescriptor(handle);
+    if (fd !== null) reportStream(fd, drain, message);
+}
+
 export async function hostWrite(port: NativePort, data: owned<uint8[]>): Task<void> {
     const handle = port.handle;
-    if (opening(handle)) await waitOpen(handle);
-    checkWrite(handle);
-    if (regular(handle)) {
-        const count = data.count;
-        try {
-            await writeFileChunk(handle, move(data));
-        } catch (error) {
-            failedFile(handle, copy(error.message));
-            throw move(error);
-        }
+    let waited = false;
+    try {
+        if (opening(handle)) await waitOpen(handle);
         checkWrite(handle);
-        wroteFile(handle, count);
-        return;
+        if (regular(handle)) {
+            const count = data.count;
+            try {
+                await writeFileChunk(handle, move(data));
+            } catch (error) {
+                failedFile(handle, copy(error.message));
+                throw move(error);
+            }
+            checkWrite(handle);
+            wroteFile(handle, count);
+            return;
+        }
+        let offset: uint32 = 0;
+        while (offset < data.count) {
+            const written = writeSome(handle, data, offset);
+            if (written === 0) {
+                await waitWrite(handle);
+                waited = true;
+            } else offset += written;
+        }
+    } catch (error) {
+        notify(handle, false, error.message);
+        throw move(error);
     }
-    let offset: uint32 = 0;
-    while (offset < data.count) {
-        const written = writeSome(handle, data, offset);
-        if (written === 0) await waitWrite(handle);
-        else offset += written;
-    }
+    if (waited) notify(handle, true, "");
 }
 
 export async function hostEnd(port: NativePort): Task<void> {

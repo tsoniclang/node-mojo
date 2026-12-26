@@ -1,4 +1,4 @@
-import { Deliveries, Listeners, emitError } from "../events/transport";
+import { Deliveries, Listeners, emitError, emitUncaught } from "../events/transport";
 import { Connection } from "../network/connection";
 import { TlsOptions } from "../network/context";
 import { socketName, socketReset, socketNoDelay, socketKeepAlive } from "../network/socket";
@@ -176,7 +176,10 @@ function fire(endpoint: Shared<Endpoint>, wire: Shared<Wire>, list: Listeners<Ca
                     if (live !== null && active !== null) live.value.finish(active, true);
                 }
             }));
-        } catch (error) { fail(endpoint.weak(), wire, error); }
+        } catch (error) {
+            try { emitUncaught(endpoint.value.errors, error); }
+            finally { endpoint.value.finish(wire, true); }
+        }
     }
 }
 

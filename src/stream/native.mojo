@@ -153,6 +153,16 @@ def adopt(stream: NativeStream, owns: Bool) -> Adoption:
     return Adoption(ArcPointer(Port(stream, owns, False, False, None)))
 
 
+def standardDescriptor(port: Adoption) -> Optional[Int32]:
+    ref descriptor = port.port[].stream.state[].descriptor
+    if port.port[].owns or not descriptor or descriptor.value()[].owns:
+        return None
+    var fd = descriptor.value()[].fd
+    if fd >= 0 and fd <= 2:
+        return fd
+    return None
+
+
 def regular(port: Adoption) -> Bool:
     var state = port.port[].stream.state
     return state[].opening or (Bool(state[].descriptor) and state[].descriptor.value()[].regular)

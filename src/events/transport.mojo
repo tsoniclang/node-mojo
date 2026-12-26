@@ -1,4 +1,6 @@
 from tsonic_runtime.loop import Loop, Timer
+from tsonic_runtime.fault import Failure
+from tsonic_runtime.events import unhandled
 from ..timers.handles import Delivery, Tick
 
 
@@ -14,6 +16,10 @@ struct NativeTurn(ImplicitlyCopyable, Identifiable):
 
 def nativeTurn[F: Tick, //](mut loop: Loop, var handler: F) -> NativeTurn:
     return NativeTurn(loop.register(Delivery[F](handler^)))
+
+
+def uncaught(mut loop: Loop, message: String) raises Failure:
+    unhandled(loop, Failure(message, "node:events"), task=False)
 
 
 def nativeRefresh(mut loop: Loop, turn: NativeTurn):

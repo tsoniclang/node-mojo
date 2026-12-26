@@ -5,11 +5,9 @@ build uses Linux x86-64, Mojo 1.3.0 and the Node 26.13.1 interface.
 
 ## Evidence
 
-The reference inventory has 2,554 rows and 2,098 distinct public
-declarations requiring a use. The provider supplies 1,315 complete
-rows. The WriteStream header has no stream interfaces yet. Of 271
-installed common clients, 171 match, reaching 1,142 declarations. The
-remaining 100 require operations the provider does not supply yet.
+The signature check compares each public entry with the JavaScript
+provider. The use check counts the declarations reached by common
+clients that build and run against this package.
 [Missing signatures](../test/contract/missing.json) and
 [uncovered declarations](../test/contract/uncovered.json) are distinct.
 Every operation in [pending clients](../test/contract/pending.json) must produce
@@ -18,7 +16,7 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 | Group | Checks |
 | --- | --- |
 | Paths | Compare POSIX and Windows path syntax, namespaced paths, rest inputs and glob matching with Node. |
-| Process and OS | Compare system queries, interfaces, memory, credentials, process status, stdout and stderr. The native client also checks cgroup limits and ancestors. |
+| Process and OS | Compare system queries, interfaces, memory, credentials, process status, stdout and stderr. Native tests check cgroup limits, signal coalescing, saved errno and restoration of signal dispositions. Installed clients check stream subscriptions, nested warning listeners, unhandled failures and exit order. |
 | Files | Check synchronous and task operations, cursor and positioned I/O, concurrent close, directory traversal, links, copy and removal. Native removal uses a fresh tree under `.temp/` and verifies that an external link target survives. |
 | URLs | Check shared parameter handles, parsing, domains, files, HTTP options, setters and legacy operations. |
 | Crypto | The native client checks one-shot digests and random operations. |
@@ -31,9 +29,10 @@ the exact listed diagnostic. Any other failure or unexpected pass fails.
 
 The form check compares the shared files with the commits in
 [form.json](../form.json), including the shared URL sources and pipe
-writer. The native suite runs the seven clients and a combined program
-importing the runtime and both providers by default. Four installed platform checks exercise numeric
-boundaries, UTF-8 path units and implicit server release.
+writer. The native suite runs the individual checks and a combined
+program importing the runtime and both providers by default. Installed
+platform checks exercise numeric boundaries, UTF-8 path units, process
+events and implicit server release.
 
 ## Remaining groups
 
@@ -43,7 +42,7 @@ belong with the native provider. No permanent exclusion is approved.
 
 ## Listener release
 
-Shared client checks remain for timers, events/transport, process,
+Check listener release through common clients for timers, events, process,
 child_process, worker_threads, fs watches, readline, net, TLS, dgram,
 HTTP, HTTPS and HTTP/2. Exercise release after detach, one-shot dispatch,
 a source's final event, self-detachment and failed dispatch. Mojo

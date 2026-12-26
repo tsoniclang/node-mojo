@@ -1,8 +1,7 @@
 {
-    "writeDescriptor": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "programArguments": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
     "onFirstThread": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
-    "endProgram": {"fails": false, "ends": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "endProgram": {"fails": false, "ends": false, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "programStatus": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
     "setProgramStatus": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "processNumber": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},

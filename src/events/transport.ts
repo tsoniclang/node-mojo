@@ -6,6 +6,7 @@ declare class NativeTurn implements ImplicitlyCopyable {
 
 declare function nativeTurn(handler: owned<() => void>): NativeTurn;
 declare function nativeRefresh(turn: NativeTurn): void;
+declare function uncaught(message: string): void;
 declare function nativeCancel(turn: NativeTurn): void;
 
 export class Entry<F> {
@@ -73,17 +74,26 @@ export class Listeners<F> implements Copyable {
     }
 }
 
-export function emitError(list: Listeners<(error: Error) => void>, error: Error): void {
+export function emitError(list: Listeners<(error: Error) => void>, error: Error): boolean {
+    let delivered = false;
     for (const entry of list.snapshot()) {
-        if (entry.value.id.load() !== 0) entry.value.handler(error);
+        if (entry.value.id.load() === 0) continue;
+        delivered = true;
+        try { entry.value.handler(error); }
+        catch (failure) { uncaught(failure.message); }
     }
+    return delivered;
+}
+
+export function emitUncaught(list: Listeners<(error: Error) => void>, error: Error): void {
+    if (!emitError(list, error)) uncaught(error.message);
 }
 
 class Job {
     readonly work: Task<void>;
-    readonly failure: (error: Error) => void;
+    readonly failure: ((error: Error) => void) | null;
 
-    constructor(work: owned<Task<void>>, failure: owned<(error: Error) => void>) {
+    constructor(work: owned<Task<void>>, failure: owned<((error: Error) => void) | null>) {
         this.work = move(work);
         this.failure = move(failure);
     }
@@ -91,7 +101,7 @@ class Job {
 
 class Result {
     readonly id: uint64;
-    readonly error: Error | null;
+    error: Error | null;
 
     constructor(id: uint64, error: owned<Error | null>) {
         this.id = id;
@@ -121,13 +131,16 @@ function retire(group: Shared<Mutex<Batch>>): void {
         using guard = group.value.lock();
         ready = replace(guard.value.settled, []);
     }
-    for (const result of ready) {
+    for (let i: uint32 = 0; i < ready.count; i += 1) {
         let job: Job | null = null;
         {
             using guard = group.value.lock();
-            job = guard.value.jobs.remove(result.id);
+            job = guard.value.jobs.remove(ready[i].id);
         }
-        if (job !== null && result.error !== null) job.failure(result.error);
+        const error = replace(ready[i].error, null);
+        if (job === null || error === null) continue;
+        if (job.failure === null) throw move(error);
+        job.failure(error);
     }
     using guard = group.value.lock();
     const token = guard.value.token;
@@ -180,7 +193,7 @@ export class Deliveries {
         this.source = new Mutex<Source>(new Source());
     }
 
-    start(task: owned<Task<void>>, failure: owned<(error: Error) => void>): void {
+    start(task: owned<Task<void>>, failure: owned<((error: Error) => void) | null>): void {
         const group = this.current();
         let id: uint64 = 0;
         {

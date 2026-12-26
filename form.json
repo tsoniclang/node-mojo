@@ -24,6 +24,8 @@
       "src/net/ip.ts",
       "src/os/values.ts",
       "src/path/parts.ts",
+      "src/process/events.ts",
+      "src/process/streams.ts",
       "src/process/values.ts",
       "src/querystring.ts",
       "src/querystring/options.ts",

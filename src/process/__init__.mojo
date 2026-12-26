@@ -1,6 +1,7 @@
 # The functions that process.ts declares.
 from std.ffi import external_call
-from std.sys import argv, exit
+from std.sys import argv
+from tsonic_runtime.events import exitnow
 
 from tsonic_runtime.loop import Loop
 
@@ -10,15 +11,8 @@ from .cgroup import memory_bound
 from ..os import freeMemory
 from ..system.descriptor import read_whole
 from ..system.errors import clear_errno, EINVAL
-from ..system.write import write_all
 from ..system.errors import errno, failure, path_failure, terminated
 from ..text.cstring import copied
-
-
-def writeDescriptor(descriptor: Int32, text: String) raises:
-    var code = write_all(descriptor, text.as_bytes())
-    if code:
-        raise failure("write", code)
 
 
 def programArguments() -> List[String]:
@@ -36,8 +30,8 @@ def onFirstThread() -> Bool:
     return external_call["gettid", Int32]() == external_call["getpid", Int32]()
 
 
-def endProgram(code: Int32) -> Never:
-    exit(code)
+def endProgram(mut loop: Loop, code: Int32) -> Never:
+    exitnow(loop, code)
 
 
 def processNumber() -> Int32:

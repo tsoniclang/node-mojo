@@ -1,14 +1,17 @@
 # The cases of node:process and node:os, through the native functions that process.ts and os.ts call.
 from check import check, section
+from std.ffi import external_call, get_errno, set_errno, ErrNo
+from tsonic_native.node_mojo.events.signals import SignalSet, receive
 from tsonic_native.node_mojo.process.cgroup import hierarchy
 from tsonic_native.node_mojo.fs import makeFolder, writeText
 from tsonic_native.node_mojo.process.account import username, account_id
 from tsonic_native.node_mojo.os import accountFolder, targetArchitecture, machineName, processors
 from tsonic_native.node_mojo.system.context import variable, workingFolder
+from tsonic_native.node_mojo.process.native import writeDescriptor
 from tsonic_native.node_mojo.process import (
     parentNumber, userNumber, groupNumber, groupNumbers, processAge, monotonicTime, resourceNumbers,
     cpuNumbers, memoryNumbers, memoryLimit, availableBytes,
-    onFirstThread, processNumber, programArguments, writeDescriptor,
+    onFirstThread, processNumber, programArguments,
 )
 
 
@@ -41,6 +44,26 @@ def controllers() raises:
     check("over soft limit", hierarchy(group, v1, True) == 0)
 
 
+def signals() raises:
+    var group = SignalSet()
+    # SIGURG and SIGWINCH are ignored by default. Raise them on this thread.
+    check("first wake", group.install(28))
+    check("one watcher", not group.install(23))
+    check("one disposition", not group.install(28))
+    set_errno(ErrNo(2))
+    receive(28)
+    check("handler preserves errno", get_errno().value == 2)
+    check("repeat signal", external_call["raise", Int32](Int32(28)) == 0)
+    check("different signal", external_call["raise", Int32](Int32(23)) == 0)
+    check("first number", group.take() == 23)
+    check("second number", group.take() == 28)
+    check("repeat coalesced", group.take() == 0)
+    check("restore one", group.restore(28) == 0)
+    check("restored", external_call["raise", Int32](Int32(28)) == 0 and group.take() == 0)
+    check("restore last", group.restore(23) == 0)
+    check("stopped", group.take() == -1)
+
+
 def main() raises:
     section("process/env")
     writeDescriptor(1, "[" + shown(variable("toString")) + "]\n")
@@ -61,6 +84,7 @@ def main() raises:
     check("heap", memoryNumbers()[2] <= memoryNumbers()[1])
     check("cpu", cpuNumbers(False)[0] >= 0 and cpuNumbers(True)[1] >= 0)
     controllers()
+    signals()
     check("uid", account_id(username(userNumber(False)), True) == userNumber(False))
     check("groups", groupNumber(True) in groupNumbers())
     var bound = memoryLimit()

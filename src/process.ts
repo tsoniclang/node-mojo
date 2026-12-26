@@ -1,3 +1,9 @@
+import { ReadStream, WriteStream } from "./process/streams";
+import { ReadStreamHandle, onSignalNative } from "./process/native";
+import { EventSubscription } from "./events";
+import { endingListener, failureListener, warningListener, removal } from "./events/registry";
+import { queueWarning } from "./events/warning";
+export { ReadStream, WriteStream } from "./process/streams";
 import { signals } from "./os/constants";
 import { variable, workingFolder } from "./system/context";
 import {
@@ -6,7 +12,6 @@ import {
 import { arch as architecture } from "./os";
 export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
 
-declare function writeDescriptor(descriptor: int32, text: string): void;
 declare function programArguments(): string[];
 declare function onFirstThread(): boolean;
 declare function endProgram(code: int32): never;
@@ -42,15 +47,7 @@ declare function setNumber(user: boolean, effective: boolean, number: uint32): v
 declare function setSupplementary(groups: uint32[]): void;
 declare function initializeGroups(user: string, group: uint32): void;
 
-export class WriteStream {
-    private readonly error: boolean;
-
-    constructor(error: boolean) {
-        this.error = error;
-    }
-
-    write(text: string): void { writeDescriptor(this.error ? 2 : 1, text); }
-}
+export function stdin(): ReadStream { return new ReadStream(new ReadStreamHandle()); }
 
 export function argv(): string[] { return programArguments(); }
 
@@ -155,24 +152,18 @@ export function resourceUsage(): ResourceUsage {
 export function availableMemory(): int64 { return availableBytes(); }
 export function constrainedMemory(): int64 { return memoryLimit(); }
 
-function warningLine(message: string, name: string, code: string | null, detail: string | null): void {
-    const label = code === null ? "" : "[" + code + "] ";
-    const extra = detail === null ? "" : "\n" + detail;
-    writeDescriptor(2, `(node:${pid()}) ${label}${name}: ${message}${extra}\n`);
-}
-
-export function emitWarning(warning: string): void { warningLine(warning, "Warning", null, null); }
-export function emitWarning(warning: string, type: string): void { warningLine(warning, type, null, null); }
-export function emitWarning(warning: string, type: string, code: string): void { warningLine(warning, type, code, null); }
+export function emitWarning(warning: string): void { queueWarning(warning, "Warning", null, null); }
+export function emitWarning(warning: string, type: string): void { queueWarning(warning, type.isEmpty ? "Warning" : type, null, null); }
+export function emitWarning(warning: string, type: string, code: string): void { queueWarning(warning, type.isEmpty ? "Warning" : type, code, null); }
 
 export function emitWarning(warning: string, options: WarningOptions): void {
-    warningLine(warning, options.type ?? "Warning", options.code, options.detail);
+    queueWarning(warning, (options.type ?? "").isEmpty ? "Warning" : options.type ?? "Warning", options.code, options.detail);
 }
 
-export function emitWarning(warning: Error): void { warningLine(warning.message, "Error", null, null); }
+export function emitWarning(warning: Error): void { queueWarning(warning.message, "Error", null, null); }
 
 export function emitWarning(warning: Error, options: WarningOptions): void {
-    warningLine(warning.message, "Error", null, options.detail);
+    queueWarning(warning.message, "Error", null, null);
 }
 
 export function abort(): never {
@@ -220,4 +211,48 @@ export function kill(pid: int32, signal: string): boolean {
     const number = signals().get(signal);
     if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
     return signalProcess(pid, number);
+}
+
+export function onWarning(
+    listener: owned<(warning: Error, type: string, code: string | null, detail: string | null) => void>
+): origins<EventSubscription, listener> {
+    const ticket = warningListener(move((text: string, name: string, code: string | null, detail: string | null): void => {
+        listener(new Error(text), name, code, detail);
+    }));
+    return new EventSubscription(removal(ticket));
+}
+
+export function onExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener> {
+    const ticket = endingListener(false, move(listener));
+    return new EventSubscription(removal(ticket));
+}
+
+export function onBeforeExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener> {
+    const ticket = endingListener(true, move(listener));
+    return new EventSubscription(removal(ticket));
+}
+
+export function onUncaughtException(
+    listener: owned<(message: string, code: string) => void>
+): origins<EventSubscription, listener> {
+    const ticket = failureListener(false, move((text: string, name: string, code: string | null, detail: string | null): void => {
+        listener(text, code ?? "");
+    }));
+    return new EventSubscription(removal(ticket));
+}
+
+export function onUnhandledRejection(
+    listener: owned<(message: string) => void>
+): origins<EventSubscription, listener> {
+    const ticket = failureListener(true, move((text: string, name: string, code: string | null, detail: string | null): void => {
+        listener(text);
+    }));
+    return new EventSubscription(removal(ticket));
+}
+
+export function onSignal(
+    signal: string,
+    listener: owned<() => void>
+): origins<EventSubscription, listener> {
+    return new EventSubscription(onSignalNative(signal, move(listener)));
 }
