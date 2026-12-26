@@ -260,8 +260,8 @@ compiler options and host.
 
 - `src/system/__init__.mojo`
 - `src/system/worker.mojo`
-- `src/system/worker_linux.mojo`
-- `src/system/worker_macos.mojo`
+- `src/system/parent_linux.mojo`
+- `src/system/parent_macos.mojo`
 - `src/system/context.mojo`
 - `src/system/context.rules.json`
 - `src/system/context.ts`

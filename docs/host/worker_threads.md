@@ -83,7 +83,7 @@ an interrupted transfer, inheritance and termination.
 ## Owners
 
 `src/system/worker.mojo` owns the identity check. The `Parent` trait selects
-peer identification and parent monitoring in `system/worker_linux.mojo` or `system/worker_macos.mojo`
+peer identification and parent monitoring in `system/parent_linux.mojo` or `system/parent_macos.mojo`
 at compile time. The program's
 ordinary status and error handlers stay in `events/registry.mojo`.
 Use their existing tickets for local message, close and error delivery.
