@@ -7,7 +7,7 @@ are in `contract/cases/dgram` of node-js.
 ## Datagram delivery
 
 `ref()` and `unref()` leave the socket unchanged, including after
-close. Main determines the lifetime of the program and the public
+close. A socket alone cannot hold the program open. The public
 socket has no observable reference flag.
 
 The public `src/dgram.ts` and `src/dgram/state.ts` are pinned from
@@ -26,7 +26,8 @@ send and connect. It is valid for bind. A connected socket sends only
 to its peer. Disconnect clears the peer, preserving the kernel's local
 address and port even if it assigns port zero.
 
-Try a send immediately. Only a full socket needs a writable wait.
+Try a send immediately when no other send is queued. Wait for a turn
+behind an earlier sender and for writability when the socket is full.
 Serialize such waits with `Turns`, counting queued bytes and datagrams
 until each operation finishes or is cancelled. Close waits for sends
 accepted before close. An error from one send leaves later sends usable.
@@ -41,7 +42,7 @@ datagrams.
 Each read uses the socket layer's loop-local 64 KiB buffer. The result
 owns its exact byte list and sender address. Preserve an empty datagram.
 Snapshot listeners for a packet and skip detached entries. The last
-listener takes the list, so a single listener receives it without a
+entry in the snapshot can take the list, so a single listener receives it without a
 second byte copy. Each earlier listener owns a copy. Observe each
 returned task in the background through `dispatch` and forward failures to the error
 listeners, including after close. A close during callback dispatch
@@ -55,8 +56,7 @@ reuse and IPv6-only options before bind and requested buffer sizes after
 bind. Buffer queries use the kernel's size. Before bind, buffer access
 gives `ERR_SOCKET_BUFFER_SIZE` and address, TTL and flag access give
 `EBADF`. Group membership uses the specified interface, assigning an
-implicit local port when necessary. Reference operations record the
-caller's choice. As for timers, the program exits at the end of main.
+implicit local port when necessary.
 
 Check IPv4 and IPv6 loopback, connected and unconnected sends, a late
 lookup result, an empty packet, listener failure, close during delivery,
