@@ -16,6 +16,5 @@
     "tlsShutdown": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "tlsIdle": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "tlsAuthorized": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "tlsAuthorizationError": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "tlsAlpn": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
 }

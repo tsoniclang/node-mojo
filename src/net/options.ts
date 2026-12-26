@@ -27,7 +27,7 @@ export function pathAddress(path: string): NativeAddress {
     return unixAddress(path);
 }
 
-export async function single(address: NativeAddress): Task<NativeAddress[]> {
+async function single(address: NativeAddress): Task<NativeAddress[]> {
     return [address];
 }
 

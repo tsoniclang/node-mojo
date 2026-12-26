@@ -424,16 +424,6 @@ def tlsAuthorized(session: NativeSession) -> Bool:
     return state.finished and not state.mismatch and state.api.peer(state.ssl) != 0 and state.api.verify(state.ssl) == 0
 
 
-def tlsAuthorizationError(session: NativeSession) -> String:
-    ref state = session.state[]
-    if state.mismatch:
-        return "ERR_TLS_CERT_ALTNAME_INVALID"
-    if not state.api.peer(state.ssl):
-        return "PEER_DID_NOT_RETURN_A_CERTIFICATE"
-    var code = state.api.verify(state.ssl)
-    return _identity(code) if code else String()
-
-
 def tlsAlpn(session: NativeSession) raises -> String:
     ref state = session.state[]
     var get = state.active.state[].library.tls().get_function[NoneType]("SSL_get0_alpn_selected")

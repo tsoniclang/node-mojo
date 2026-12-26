@@ -5,7 +5,6 @@ export declare class NativeAddress implements ImplicitlyCopyable {
 
 export declare function addressFamily(address: NativeAddress): int32;
 export declare function addressPort(address: NativeAddress): uint16;
-export declare function addressScope(address: NativeAddress): uint32;
 export declare function addressText(address: NativeAddress): string;
 export declare function unixAddress(path: string): NativeAddress;
 declare function scopeIndex(zone: string): uint32;

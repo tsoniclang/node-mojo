@@ -27,7 +27,6 @@ declare function tlsFeed(session: NativeSession, bytes: Slice<uint8>): void;
 declare function tlsShutdown(session: NativeSession): boolean;
 export declare function tlsIdle(session: NativeSession): boolean;
 export declare function tlsAuthorized(session: NativeSession): boolean;
-export declare function tlsAuthorizationError(session: NativeSession): string;
 export declare function tlsAlpn(session: NativeSession): string;
 
 export class Secure {

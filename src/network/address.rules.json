@@ -3,7 +3,6 @@
     "NativeAddress.constructor": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
     "addressFamily": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "addressPort": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
-    "addressScope": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "addressText": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "unixAddress": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "scopeIndex": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},

@@ -9,7 +9,7 @@ import { Exchange, fire, premature } from "./handles";
 import { Headers, validateHeaderNameStrict } from "./headers";
 import { reason } from "./tables";
 
-export function fields(headers: Headers): Header[] {
+function fields(headers: Headers): Header[] {
     let result: Header[] = [];
     for (const name of headers.names()) {
         validateHeaderNameStrict(name);

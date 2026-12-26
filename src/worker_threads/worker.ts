@@ -5,7 +5,7 @@ import { setImmediate } from "../timers/promises";
 import { Waiters } from "../streams/wait";
 import { workerIdentity } from "../system/context";
 import {
-    NativeChild, NativePlan, prepare, configure, useEnvironment, startChild, childPipe, closeInput,
+    NativeChild, NativePlan, prepare, configure, useEnvironment, startChild, childPipe,
     processId, status, problem, sendSignal, childReady, waitStatus
 } from "../child_process/system";
 import {

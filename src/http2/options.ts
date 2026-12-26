@@ -131,7 +131,7 @@ function invalidSetting(name: string): void {
     throw new Error("ERR_HTTP2_INVALID_SETTING_VALUE: Invalid value for setting " + name);
 }
 
-export function validateSettings(settings: Settings | null): void {
+function validateSettings(settings: Settings | null): void {
     if (settings === null) {
         return;
     }

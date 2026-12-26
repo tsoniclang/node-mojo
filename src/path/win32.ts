@@ -3,7 +3,7 @@ import { workingFolder as cwd, variable } from "../system/context";
 import { ParsedPath } from "./parts";
 import { extensionOf, formatted, reduced, withoutSuffix } from "./lexical";
 import { matchesGlobFor } from "./glob";
-import { Root, after, isDriveLetter, isSeparator, rootOf, shareOf, startsWithDrive } from "./win32root";
+import { Root, after, isSeparator, rootOf, shareOf, startsWithDrive } from "./win32root";
 
 export { ParsedPath } from "./parts";
 

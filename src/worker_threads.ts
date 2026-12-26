@@ -4,11 +4,8 @@ import type { Readable, Writable } from "./stream";
 import type {
     BroadcastChannelHandle,
     MessagePortHandle,
-    PortPair,
-    WorkerCreateOptions,
     WorkerHandle,
-    WorkerStart,
-    WorkerLimits
+    WorkerStart
 } from "./worker_threads/native";
 import { prepareWorkerOptions, resourceLimitsFromValues, ResourceLimits, WorkerOptions } from "./worker_threads/options";
 
