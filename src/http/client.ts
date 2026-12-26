@@ -24,7 +24,10 @@ export class ClientRequest implements WritableSink, StreamCompletion {
     }
 
     abort(): void { this.handle.request.value.abort(); }
-    close(): void { this.handle.writer.value.exchange.value.end(false, false); }
+    close(): void {
+        this.handle.request.value.releaseReply();
+        this.handle.writer.value.exchange.value.end(false, false);
+    }
     response(): Task<IncomingMessage> { return response(copy(this.handle.request)); }
 
     onResponse(handler: owned<(response: owned<IncomingMessage>) => Task<void>>): origins<EventSubscription, handler> {

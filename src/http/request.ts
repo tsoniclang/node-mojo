@@ -16,9 +16,21 @@ type Upgrade = (response: owned<IncomingMessage>, socket: owned<Duplex>, head: o
 type Information = (statusCode: uint32, headers: owned<Headers>) => void;
 type Timeout = () => Task<void>;
 
+class SavedReply {
+    input: Shared<Input> | null;
+    readers: uint32;
+    released: boolean;
+
+    constructor() {
+        this.input = null;
+        this.readers = 0;
+        this.released = false;
+    }
+}
+
 export class Request {
     readonly writer: Shared<Writer>;
-    readonly result: Mutex<Shared<Input> | null>;
+    readonly result: Mutex<SavedReply>;
     readonly replies: Listeners<Reply>;
     readonly information: Listeners<Information>;
     readonly upgrades: Listeners<Upgrade>;
@@ -27,7 +39,7 @@ export class Request {
 
     constructor(writer: owned<Shared<Writer>>) {
         this.writer = move(writer);
-        this.result = new Mutex<Shared<Input> | null>(null);
+        this.result = new Mutex<SavedReply>(new SavedReply());
         this.replies = new Listeners<Reply>();
         this.information = new Listeners<Information>();
         this.upgrades = new Listeners<Upgrade>();
@@ -35,10 +47,13 @@ export class Request {
         this.aborted = new Listeners<() => void>();
     }
 
-    message(): IncomingMessage | null {
-        using guard = this.result.lock();
-        if (guard.value === null) return null;
-        return new IncomingMessage(new IncomingMessageHandle(copy(guard.value)));
+    releaseReply(): void {
+        {
+            using guard = this.result.lock();
+            guard.value.released = true;
+            if (guard.value.readers === 0) guard.value.input = null;
+        }
+        this.replies.clear();
     }
 
     report(error: Error): void {
@@ -57,18 +72,25 @@ export class Request {
     }
 
     respond(handler: owned<Reply>): origins<EventSubscription, handler> {
-        const reply = this.message();
-        if (reply !== null) {
-            try { this.watch(handler(move(reply))); }
+        let input: Shared<Input> | null = null;
+        {
+            using guard = this.result.lock();
+            if (guard.value.released) return new EventSubscription(move((): void => {}));
+            input = copy(guard.value.input);
+        }
+        if (input === null && !this.writer.value.exchange.value.closed.load()) return this.replies.add(move(handler));
+        if (input !== null) {
+            try { this.watch(handler(new IncomingMessage(new IncomingMessageHandle(move(input))))); }
             catch (error) { this.report(error); }
         }
-        return this.replies.add(move(handler));
+        return new EventSubscription(move((): void => {}));
     }
 
     publish(input: Shared<Input>): void {
         {
             using guard = this.result.lock();
-            guard.value = copy(input);
+            if (guard.value.released) return;
+            guard.value.input = copy(input);
         }
         this.writer.value.exchange.value.changed.wake();
         for (const entry of this.replies.snapshot()) {
@@ -76,6 +98,7 @@ export class Request {
             try { this.watch(entry.value.handler(new IncomingMessage(new IncomingMessageHandle(copy(input))))); }
             catch (error) { this.report(error); }
         }
+        this.replies.clear();
         input.value.finish();
     }
 
@@ -107,6 +130,7 @@ export class Request {
     }
 
     abort(): void {
+        this.releaseReply();
         if (this.writer.value.exchange.value.closed.load()) return;
         this.writer.value.exchange.value.reject(new Error("ECONNRESET: The request was aborted"));
         notify(this.aborted);
@@ -176,12 +200,25 @@ export class ClientRequestHandle {
 }
 
 export async function response(request: owned<Shared<Request>>): Task<IncomingMessage> {
-    while (true) {
-        const message = request.value.message();
-        if (message !== null) return move(message);
-        if (request.value.writer.value.exchange.value.closed.load()) {
-            throw request.value.writer.value.exchange.value.failureOrClosed();
+    {
+        using guard = request.value.result.lock();
+        if (guard.value.released) throw request.value.writer.value.exchange.value.failureOrClosed();
+        guard.value.readers += 1;
+    }
+    try {
+        while (true) {
+            {
+                using guard = request.value.result.lock();
+                if (guard.value.input !== null) return new IncomingMessage(new IncomingMessageHandle(copy(guard.value.input)));
+            }
+            if (request.value.writer.value.exchange.value.closed.load()) {
+                throw request.value.writer.value.exchange.value.failureOrClosed();
+            }
+            await request.value.writer.value.exchange.value.changed.next();
         }
-        await request.value.writer.value.exchange.value.changed.next();
+    } finally {
+        using guard = request.value.result.lock();
+        guard.value.readers -= 1;
+        if (guard.value.readers === 0 && guard.value.released) guard.value.input = null;
     }
 }
