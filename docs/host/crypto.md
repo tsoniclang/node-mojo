@@ -40,6 +40,12 @@ their own last call. A copied hash owns an independent EVP context and
 shares the table. Context creation, updates and release use the saved
 typed addresses. Workers load the functions they need themselves.
 
+Use the OpenSSL 3 MAC interface for HMAC directly, passing the digest
+name to the provider in its documented parameter array. An empty key
+still supplies a non-null pointer with a zero length. The context
+releases on initialization failure as well as at finalization or
+abandonment. The provider accepts the digest aliases that it lists.
+
 A synchronous operation borrows its byte spans. Asynchronous calls
 move their inputs to one pool job. Parameter values are captured
 before the first wait. Cancellation leaves the job responsible for
