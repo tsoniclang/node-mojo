@@ -1,4 +1,4 @@
-import { emitError } from "../events/transport";
+import { emitError, watchSource } from "../events/transport";
 import { SocketHandle } from "../net/socket";
 import { tlsAlpn } from "../network/tls";
 import { prematureCloseMessage } from "../stream/state";
@@ -77,8 +77,8 @@ export function start(owner: SessionPlatform): void {
         accepted(owner, registry);
     }
     if (owner.value.closed.load()) return;
-    owner.value.pending.start(receive(copy(owner)), null);
-    if (!owner.value.closed.load()) owner.value.pending.start(send(copy(owner)), null);
+    watchSource(receive(copy(owner)));
+    if (!owner.value.closed.load()) watchSource(send(copy(owner)));
 }
 
 export async function handshake(owner: owned<SessionPlatform>): Task<void> {

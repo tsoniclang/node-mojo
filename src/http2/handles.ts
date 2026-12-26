@@ -1,4 +1,4 @@
-import { Deliveries, Listeners, emitError } from "../events/transport";
+import { Listeners, emitError } from "../events/transport";
 import { Deadline } from "../http/deadline";
 import { HeaderSnapshot, Headers } from "../http/headers";
 import { SocketHandle } from "../net/socket";
@@ -77,7 +77,6 @@ export class Session {
     readonly registry: Shared<Registry> | null;
     readonly authority: string;
     readonly secure: boolean;
-    readonly pending: Deliveries;
     readonly active: Mutex<Map<uint32, StreamPlatform>>;
     readonly pings: Mutex<Shared<Ping>[]>;
     readonly ready: Atomic<boolean>;
@@ -101,7 +100,6 @@ export class Session {
         this.registry = move(registry);
         this.authority = authority;
         this.secure = secure;
-        this.pending = new Deliveries();
         this.active = new Mutex<Map<uint32, StreamPlatform>>(new Map<uint32, StreamPlatform>());
         this.pings = new Mutex<Shared<Ping>[]>([]);
         this.ready = new Atomic<boolean>(false);
@@ -264,7 +262,6 @@ export function destroySession(owner: SessionPlatform): void {
     for (const entry of streams) entry.value.value.finish(prematureCloseMessage());
     owner.value.output.wake();
     owner.value.changed.wake();
-    owner.value.pending.close();
     notify(owner.value.close);
 }
 

@@ -1,4 +1,4 @@
-import { emitError, Listeners } from "../events/transport";
+import { dispatch, emitError, Listeners } from "../events/transport";
 import { HeaderSnapshot } from "../http/headers";
 import {
     NativeEvent, nativeNext, eventFields, eventBytes, eventCode, eventKind, eventStream
@@ -19,19 +19,13 @@ function report(owner: SessionPlatform, registry: Shared<Registry>, stream: Stre
     }
 }
 
-async function observe(
-    owner: owned<SessionPlatform>, registry: owned<Shared<Registry>>, stream: owned<StreamPlatform | null>, task: owned<Task<void>>
-): Task<void> {
-    try { await move(task); }
-    catch (error) { report(owner, registry, stream, error); }
-}
-
 function monitor(
     owner: SessionPlatform, registry: Shared<Registry>, stream: StreamPlatform | null, task: owned<Task<void>>
 ): void {
-    const work = observe(copy(owner), copy(registry), copy(stream), move(task));
-    owner.value.pending.start(move(work), null);
-    if (owner.value.closed.load()) owner.value.pending.close();
+    const session = copy(owner);
+    const listeners = copy(registry);
+    const channel = copy(stream);
+    dispatch(move(task), move((error: Error): void => { report(session, listeners, channel, error); }));
 }
 
 export function accepted(owner: SessionPlatform, registry: Shared<Registry>): void {
@@ -132,7 +126,7 @@ function progress(owner: SessionPlatform, id: uint32, kind: uint32): void {
     stream.value.changed.wake();
 }
 
-function dispatch(owner: SessionPlatform, event: NativeEvent): void {
+function deliver(owner: SessionPlatform, event: NativeEvent): void {
     const id = eventStream(event);
     const kind = eventKind(event);
     if (kind === 0) receiveData(owner, id, eventBytes(event));
@@ -150,6 +144,6 @@ export function drain(owner: SessionPlatform): void {
     while (!owner.value.closed.load()) {
         const event = nativeNext(owner.value.engine);
         if (event === null) return;
-        dispatch(owner, event);
+        deliver(owner, event);
     }
 }
