@@ -111,6 +111,7 @@
         "readline/core",
         "readline/engine",
         "readline/handles",
+        "readline/input",
         "readline/platform",
         "readline/state",
         "stream/completion",

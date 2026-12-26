@@ -1,5 +1,5 @@
 import { setImmediate } from "../timers";
-import { Deliveries, uncaught } from "../events/transport";
+import { dispatch, uncaught } from "../events/transport";
 
 export type EditorOptions = {
     prompt: string | null,
@@ -39,9 +39,7 @@ export function invokeLater(callback: owned<(answer: string) => void>, answer: s
 }
 
 export function observeTask(task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void {
-    const delivery = new Deliveries();
-    delivery.start(move(task), move(onFailure));
-    delivery.close();
+    dispatch(move(task), move(onFailure));
 }
 
 export function reportUncaught(message: string): void {

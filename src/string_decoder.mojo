@@ -35,6 +35,17 @@ def _consume(encoding: String, data: Span[UInt8, _], final: Bool, mut result: Li
     return i
 
 
+# Only the last three bytes can begin an incomplete UTF-8 scalar.
+def _complete(data: Span[UInt8, _]) -> Int:
+    for offset in range(1, min(3, len(data)) + 1):
+        var start = len(data) - offset
+        if (data[start] & 0xC0) != 0x80:
+            if utf8_width(data, start) == 0:
+                return start
+            break
+    return len(data)
+
+
 struct NativeDecoder(Movable):
     var encoding: String
     var carry: Array[UInt8, 4]
@@ -45,9 +56,23 @@ struct NativeDecoder(Movable):
         self.carry = Array[UInt8, 4](fill=0)
         self.count = 0
 
+    def _save(mut self, rest: Span[UInt8, _]):
+        self.count = len(rest)
+        for i in range(self.count):
+            self.carry[i] = rest[i]
+
     def read(mut self, data: Span[UInt8, _], final: Bool) -> String:
         if self.encoding == "hex":
             return hexadecimal(data)
+        if self.encoding == "utf8" and self.count == 0:
+            var stop = len(data) if final else _complete(data)
+            try:
+                var text = String(from_utf8=data[:stop])
+                self._save(data[stop:])
+                return text^
+            except:
+                # The scalar path replaces each malformed sequence separately.
+                pass
         var result = List[UInt8](capacity=len(data) + self.count)
         if self.encoding == "ascii" or self.encoding == "latin1":
             var mask = 127 if self.encoding == "ascii" else 255
@@ -75,7 +100,5 @@ struct NativeDecoder(Movable):
                 self.carry[j - used] = self.carry[j]
             self.count = old - used
         i += _consume(self.encoding, data[i:], final, result)
-        self.count = len(data) - i
-        for pos in range(self.count):
-            self.carry[pos] = data[i + pos]
+        self._save(data[i:])
         return String(unsafe_from_utf8=result)

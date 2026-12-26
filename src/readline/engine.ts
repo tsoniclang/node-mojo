@@ -1,5 +1,6 @@
 import type { ReadableSource } from "../stream/contracts";
 import { EventEmitter } from "../events";
+import { Wake } from "../events/wake";
 import { Delivery, Writer, send } from "./state";
 import { Editor } from "./platform";
 
@@ -7,12 +8,17 @@ export { Writer } from "./state";
 
 export const CLOSE_MESSAGE: string = "ERR_USE_AFTER_CLOSE: readline was closed";
 
+const HIGH_WATER: uint64 = 1024;
+
 export class Reader {
     private readonly input: origins<ReadableSource, input>;
     private readonly output: Shared<Writer> | null;
     readonly editor: Editor;
-    readonly events: EventEmitter<Delivery>;
+    readonly events: EventEmitter<Shared<Delivery>>;
+    readonly paused: Atomic<boolean>;
     readonly reading: Atomic<boolean>;
+    private readonly queued: Atomic<uint64>;
+    readonly drained: Wake;
     readonly iterating: Atomic<boolean>;
     readonly ended: Shared<Atomic<boolean>>;
 
@@ -20,8 +26,11 @@ export class Reader {
         this.input = move(input);
         this.output = move(output);
         this.editor = editor;
-        this.events = new EventEmitter<Delivery>();
+        this.events = new EventEmitter<Shared<Delivery>>();
+        this.paused = new Atomic<boolean>(false);
         this.reading = new Atomic<boolean>(false);
+        this.queued = new Atomic<uint64>(0);
+        this.drained = new Wake();
         this.iterating = new Atomic<boolean>(false);
         this.ended = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     }
@@ -46,30 +55,54 @@ export class Reader {
         if (output !== null) send(move(output), move(text), this.ended);
     }
 
-    deliver(lines: string[]): void {
+    deliver(lines: owned<string[]>): void {
         this.render();
-        for (let i: uint32 = 0; i < lines.count; i += 1) {
-            this.events.emit("line", new Delivery(lines[i], null));
+        if (lines.count !== 0) {
+            if (this.iterating.load()) this.queued.store(this.queued.load() + uint64(lines.count));
+            this.events.emit("line", new Shared<Delivery>(new Delivery(move(lines), null)));
         }
         if (this.editor.closed()) this.finish(null);
+    }
+
+    full(): boolean {
+        return this.queued.load() >= HIGH_WATER;
+    }
+
+    taken(count: uint32): void {
+        const prior = this.queued.load();
+        this.queued.store(prior - uint64(count));
+        if (prior >= HIGH_WATER && !this.full()) this.drained.wake();
+    }
+
+    endIteration(): void {
+        this.iterating.store(false);
+        this.queued.store(0);
     }
 
     finish(error: string | null): void {
         if (this.ended.value.load()) return;
         this.ended.value.store(true);
         this.editor.close();
-        this.events.emit("line", new Delivery(null, error));
+        this.drained.wake();
+        this.events.emit("line", new Shared<Delivery>(new Delivery([], error)));
     }
 }
 
-// The task holds only the reader. Its owner can cancel it on pause or drop.
+// The task holds only the reader so the input owner can pause or close it.
 export async function pump(reader: owned<Shared<Reader>>): Task<void> {
     try {
         while (!reader.value.ended.value.load() && reader.value.events.listenerCount("line") > 0) {
+            if (reader.value.paused.load() || reader.value.full()) {
+                await reader.value.drained.wait();
+                continue;
+            }
             const chunk = await reader.value.read();
+            while (reader.value.paused.load() && !reader.value.ended.value.load()) {
+                await reader.value.drained.wait();
+            }
             if (reader.value.ended.value.load()) return;
             const lines = reader.value.editor.read(move(chunk));
-            reader.value.deliver(lines);
+            reader.value.deliver(move(lines));
         }
     } catch (error) {
         reader.value.finish(error.message);

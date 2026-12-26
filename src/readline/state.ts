@@ -2,12 +2,12 @@ import type { WritableSink } from "../stream/contracts";
 import { isPrematureClose, destroyedMessage } from "../stream/state";
 import { observeTask, reportUncaught } from "./platform";
 
-export class Delivery implements Copyable {
-    readonly line: string | null;
+export class Delivery {
+    readonly lines: string[];
     readonly error: string | null;
 
-    constructor(line: string | null, error: string | null) {
-        this.line = copy(line);
+    constructor(lines: owned<string[]>, error: string | null) {
+        this.lines = move(lines);
         this.error = copy(error);
     }
 }

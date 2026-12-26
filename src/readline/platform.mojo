@@ -5,6 +5,11 @@ from ..text.bytes import utf8_value, utf8_width
 from .edit import Edit
 
 
+def _delimiter(text: String, separator: String, start: Int) -> Int:
+    var found = text.find(separator, start)
+    return found.value() if found else text.byte_length()
+
+
 struct Reader(Movable):
     var decoder: NativeDecoder
     var prompt: String
@@ -40,10 +45,49 @@ struct Reader(Movable):
             lines.append(String(unsafe_from_utf8=self.line))
             self.line.clear()
 
+    def plain(mut self, text: String, final: Bool) -> List[String]:
+        var lines = List[String]()
+        var bytes = text.as_bytes()
+        var at = 0
+        if self.carriage and len(bytes) > 0:
+            var stamp = self.carriage.take()
+            if bytes[0] == 10 and now() - stamp <= self.delay:
+                at = 1
+        # CR and LF are never continuation bytes in decoded UTF-8.
+        var lf = _delimiter(text, "\n", at)
+        var cr = _delimiter(text, "\r", at)
+        while at < len(bytes):
+            var start = at
+            at = min(lf, cr)
+            if at == len(bytes):
+                self.line.extend(bytes[start:at])
+                break
+            if self.line:
+                self.line.extend(bytes[start:at])
+                self.complete(lines)
+            else:
+                lines.append(String(unsafe_from_utf8=bytes[start:at]))
+            at += 1
+            if cr < at:
+                if at == len(bytes):
+                    self.carriage = now()
+                elif lf == at:
+                    at += 1
+                cr = _delimiter(text, "\r", at)
+            if lf < at:
+                lf = _delimiter(text, "\n", at)
+        if final:
+            if self.line:
+                self.complete(lines)
+            self.ended = True
+        return lines^
+
     def consume(mut self, text: String, final: Bool) -> List[String]:
         var lines = List[String]()
         if self.ended:
             return lines^
+        if not self.terminal:
+            return self.plain(text, final)
         var bytes = text.as_bytes()
         var at = 0
         var redraw = False
@@ -62,8 +106,6 @@ struct Reader(Movable):
                     self.display += self.edit.render(self.prompt)
                     redraw = False
                 self.complete(lines)
-            elif not self.terminal:
-                self.line.extend(bytes[at - width:at])
             elif code == 3 or (code == 4 and not self.edit.left and not self.edit.right):
                 self.ended = True
                 break
@@ -72,7 +114,7 @@ struct Reader(Movable):
         if redraw:
             self.display += self.edit.render(self.prompt)
         if final:
-            if len(self.line) + len(self.edit.left) + len(self.edit.right) > 0:
+            if len(self.edit.left) + len(self.edit.right) > 0:
                 self.complete(lines)
             self.ended = True
         return lines^

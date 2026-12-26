@@ -53,8 +53,11 @@ and keep only the unfinished line between reads. Terminal editing still
 uses individual scalars.
 
 For the native delimiter search keep one cursor for LF and one for
-CR. Only search again for a delimiter just passed. Keep this form only
-if it improves the plain input case without slowing mixed UTF-8.
+CR. Only search again for a delimiter just passed. On Linux x86-64, Mojo 1.3.0
+at -O3 read a million 80-byte lines in 0.17 seconds for ASCII and for
+mixed UTF-8. The scalar delimiter scan with the same decoder took 0.21
+seconds for both. Both builds counted lines and UTF-8 bytes, including
+line feeds. These are single-run measurements.
 
 ## Private editor
 
