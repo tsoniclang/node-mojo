@@ -40,6 +40,7 @@ folder implements its declarations in the folder's `__init__.mojo`.
 | services | fs | Files, watches and descriptors | buffer, events, path, stream, string_decoder, system, text, timers | `src`, `src/fs` | `src/fs/promises.ts`, `src/fs.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | process | Program resources and standard streams | events, fs, os, stream, string_decoder, system, text | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | child_process | Launch, signals, pipes and exit | events, os, process, stream, streams, string_decoder, system, text, timers | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
+| services | worker_threads | Worker launch and message ports | child_process, events, process, stream, streams, system, text, timers | `src`, `src/worker_threads` | `src/worker_threads.ts` | `docs/host/worker_threads.md` | `contract/cases/worker_threads` |
 | services | tty | Terminal identity and process streams | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
 | services | readline | Line input, editing and output | events, stream, string_decoder, text, timers | `src`, `src/readline` | `src/readline.ts`, `src/readline/promises.ts` | `docs/io/readline.md` | `contract/cases/readline` |
 | services | util | Arguments, formatting and text decoding | intl, text | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
@@ -76,8 +77,6 @@ related files with a common first word in a subject folder.
 An empty native package marker adds no unit. Public names with fixed
 input order and callbacks with a prescribed C signature are listed
 below. An unused exception fails.
-
-See [worker_threads](host/worker_threads.md) for the remaining group.
 
 ### Fixed inputs
 
@@ -208,6 +207,7 @@ compiler options and host.
 ### Files of system
 
 - `src/system/__init__.mojo`
+- `src/system/worker.mojo`
 - `src/system/context.mojo`
 - `src/system/context.rules.json`
 - `src/system/context.ts`
@@ -265,6 +265,9 @@ compiler options and host.
 
 ### Files of platform
 
+- `test/platform/fs.ts`, `test/platform/fs.out`
+- `test/platform/worker-limits.ts`, `test/platform/worker-limits.out`
+
 - `test/platform/numbers.out`
 - `test/platform/numbers.ts`
 - `test/platform/process-events.out`
@@ -291,6 +294,7 @@ compiler options and host.
 - `test/native/callback.mojo`
 - `test/native/check.mojo`
 - `test/native/children.mojo`
+- `test/native/frames.mojo`
 - `test/native/codecs.mojo`
 - `test/native/crypto.mojo`
 - `test/native/fs.mojo`

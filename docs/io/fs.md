@@ -10,7 +10,7 @@ converts metadata for the synchronous and [task](tasks.md) forms.
 
 | Export | Way in Mojo |
 | --- | --- |
-| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null for both calls. ENOTDIR returns null for statSync only. Read the saved errno directly, before formatting any error. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: the size stays int64 and `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
+| `statSync`, `lstatSync` | One `stat` or `lstat`, without a preliminary access query. With `throwIfNoEntry` false, ENOENT returns null for both calls. ENOTDIR fails for both calls. Check the distinction in `test/platform/fs.ts`. Read the saved errno directly, before formatting any error. The snapshot gives four numbers: mode, size, seconds and nanoseconds of the change of the contents. The Tsonic conversion makes the `Stats` of them: the size stays int64 and `mtimeMs` is `seconds * 1000 + nanoseconds / 1000000`. |
 | `existsSync` | One `access(F_OK)` follows links. A path with NUL or a failed query gives false. |
 | `readFileSync` | `open`, `fstat` for the size to reserve, `read` until the end. The text form keeps a byte order mark. A folder fails in `read` with `EISDIR`. Use the same encoding names as Node for both file read forms. |
 | `writeFileSync`, `appendFileSync` | `open` with create and truncate or append, mode 0666 before the process mask. Write the supplied UTF-8 bytes or lent byte slice directly, respecting slice offsets. Use [pipe protection](../host/process.md#writes-to-a-closed-peer) on closed peers. |
@@ -166,9 +166,9 @@ between directory and nondirectory entries. Create missing parents.
 Without force, leave an existing destination untouched or report
 `ERR_FS_CP_EEXIST` when requested. By default preserve links and resolve
 relative targets against their source parent. A verbatim copy uses the
-written target. A dangling link supplied directly to `cpSync` raises
-`ENOENT`, including when verbatim. The task form and links inside a
-directory retain dangling links. Dereferencing follows the target and conflicts with
+written target. Both `cpSync` and the task form preserve a dangling link
+without asking the filesystem to follow it. This applies equally to
+the source itself and to a link inside a directory. Dereferencing follows the target and conflicts with
 verbatim copy. Preserve timestamps on request. Use only per-call state
 and propagate saved system errors.
 

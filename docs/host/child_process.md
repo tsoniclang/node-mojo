@@ -53,6 +53,11 @@ the wrapper's outputs while waiting. A pending wait observes a stored
 exit even if a callback throws. Repeated or concurrent waiters never
 reap a second time. No ref flag is observable on this target.
 
+A worker uses the same plan and one extra inherited Unix socket.
+Add a dup2 action to clear CLOEXEC for that descriptor in the child.
+The worker supplies the two identity entries while building its private
+environment. Ordinary child launches never inherit a worker channel.
+
 When the child exits, close untouched output pipes without reading.
 The native stream records EOF for a later first read. Touched outputs
 continue until their own EOF or close. Notify close after both outputs

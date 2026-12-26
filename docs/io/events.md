@@ -81,6 +81,14 @@ callback and invokes it only on a later turn. Refresh and cancellation
 only change the registration and schedule work. Neither reenters user
 code. The loop ends the callback once after a pending call returns.
 
+## Private endpoint events
+
+An endpoint on this loop can reserve a negative key below the program
+event keys. Reuse the status callback, live ticket checks and deferred
+release of active listeners. Dispatch to this key only. When the source
+closes, detach every remaining ticket for that key, even if a listener
+throws. No private key addresses a signal or a standard stream.
+
 ## Process events
 
 `src/events/registry.mojo` owns one listener registry per loop. Its

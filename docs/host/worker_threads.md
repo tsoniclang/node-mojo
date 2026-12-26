@@ -8,7 +8,8 @@ are in `contract/cases/worker_threads` of node-js.
 
 `src/worker_threads.ts` owns the public handles and their aliases.
 `src/worker_threads/options.ts` owns option conversion.
-`src/worker_threads/native.ts` and `src/worker_threads/native.mojo`
+The public wrapper and options are pinned from node-js. `platform.ts`
+supplies the operations of the wrapper. `native.ts` and `native.mojo`
 own worker identity and endpoint state, with adjacent rules. A
 filename denotes an independently built program. The same client
 can take its built entry from argv. An unsupported form of filename
@@ -52,15 +53,69 @@ The executable path is supplied by the caller, for example the current
 program's second argv entry. Each worker costs a separate process with
 no shared address space. Reuse child process setup and a private channel.
 All descriptors use CLOEXEC except the one explicitly inherited at
-launch. Before entering the program, restore CLOEXEC, hide the channel
-number from its environment, set Linux PR_SET_PDEATHSIG to SIGKILL and
-check the expected parent again to close the startup race. End when
-the channel ends too. A grandchild inherits no channel. Terminate kills
-without cleanup and its result reflects the native termination status.
-The worker has a native stack. Reject any supplied V8 heap limit with
-a specific unsupported-option error. Never accept an ineffective limit.
+launch. The parent passes its PID and the channel number in two private
+environment entries. On first use, compare the declared parent with
+getppid and the Unix socket credentials. A grandchild of the original
+parent cannot become its worker through inherited strings. Restore
+CLOEXEC, set Linux PR_SET_PDEATHSIG to SIGKILL, compare getppid again
+and remove the two entries. End immediately on loss of the verified
+parent. The parent's existing exit hook terminates live workers.
+Until a worker first uses the module, killing its parent from outside
+can leave that worker running. The parent always obtains the exit from
+a pidfd. A copied channel cannot postpone the exit.
+Reject nonempty VM flags or explicit isolate limits. The host owns
+the process stack and heap. A completed termination returns the worker
+exit result, with 1 for an explicit stop. A subsequent termination fails.
 
 Queue a length prefix and payload under backpressure. Retain one owner
 of a transferred port through partial writes. Check all split offsets
 of a frame and its length, a slow receiver, parent death by SIGKILL,
 an interrupted transfer, inheritance and termination.
+
+## Owners
+
+`src/system/worker.mojo` owns the Linux identity check. The program's
+ordinary status and error handlers stay in `events/registry.mojo`.
+Use their existing tickets for local message, close and error delivery.
+Each endpoint has a private key. Snapshot registered handlers before
+calling them and release them on close, transfer or shutdown. Avoid
+duplicate readers when a parent port has more than one wrapper.
+
+`worker_threads/frames.mojo` owns framing, byte positions and the Linux
+sendmsg and recvmsg boundary. Never reuse a descriptor number in a
+delayed callback. A transfer keeps the actual descriptor until a byte
+of its header is sent. Receive with MSG_CMSG_CLOEXEC. Read only the
+remaining bytes of the current header or payload. The next message
+always begins at a header boundary. `worker_threads/ports.ts` owns
+read and write waits, dispatch and the listener adapters. It shares
+one native port implementation with broadcast receivers and worker
+messages. A broadcast has a distinct local receiver under its own name
+and skips the sender. A channel with no listeners does not buffer a
+history of broadcasts.
+
+`worker_threads/worker.ts` owns launch, stream selection, initial data,
+online and exit delivery. Use the child launch object and a single
+file action for the child channel. The parent first sends worker data,
+with a distinct tag for null. The child's first use receives it before
+dispatching messages. It is available to subsequent reads by value.
+Nonblocking operations either make progress or yield to the loop.
+The worker and its descriptors are local to that loop. Platform calls
+that read stored fields cannot fail. Launch, descriptor operations,
+startup, waiting, dispatch, conversion and close can fail. Report
+unexpected system errors with the saved system code.
+
+Check V8 options separately in `test/platform/worker-limits.ts`.
+Check the frame and transfer boundary in `test/native/frames.mojo`.
+
+### Files of worker_threads
+
+- `src/worker_threads.ts`
+- `src/worker_threads/__init__.mojo`
+- `src/worker_threads/frames.mojo`
+- `src/worker_threads/native.mojo`
+- `src/worker_threads/native.rules.json`
+- `src/worker_threads/native.ts`
+- `src/worker_threads/options.ts`
+- `src/worker_threads/platform.ts`
+- `src/worker_threads/ports.ts`
+- `src/worker_threads/worker.ts`

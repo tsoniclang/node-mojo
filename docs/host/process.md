@@ -208,6 +208,8 @@ Credential access belongs to `src/process/account.mojo` and cgroup
 measurement belongs to `src/process/cgroup.mojo`. The native module lives in
 `src/process/__init__.mojo`. Process primitives that workers must
 never call check the thread and native worker identity first.
+The shared Linux identity check lives in `src/system/worker.mojo`.
+Reject an unsupported credential operation before any account lookup.
 
 ### Files of process
 
