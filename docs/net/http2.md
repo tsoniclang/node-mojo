@@ -9,8 +9,9 @@ are in `contract/cases/http2` of node-js.
 The pinned Tsonic files in the inventory own all public overloads,
 settings validation, request options, response snapshots and waits.
 `server.ts` adapts the net listener and socket handle. DNS, TCP,
-deadlines and connection shutdown stay with the transport. Secure
-sessions use the TLS server options and client context with h2 ALPN.
+deadlines and connection shutdown stay with the transport.
+Secure clients offer h2 through ALPN. Secure servers default to h2 unless
+configured otherwise. Both ends reject any negotiated protocol other than h2.
 No HTTP/1 parser or pool runs on this connection.
 
 `handles.ts` holds session and stream state. The loop reads one chunk
@@ -24,7 +25,7 @@ Closing the socket and waking the writer ends both loops. The driver owns
 protocol failure, graceful GOAWAY and cancellation. A client
 waiting for the first peer settings closes its socket if the task is
 released. A server exposes the session before its first settings.
-Errors from synchronous and asynchronous handlers take the same path
+Errors from synchronous and asynchronous session and stream handlers take the same path
 through the server error listeners. `delivery.ts` passes each handler task
 and its failure action to `dispatch` of `events/transport` as a background
 call. It runs through settlement, even after closing the listener.
@@ -42,12 +43,12 @@ to operations on one stream, a session or a server. Keep read data until
 consumed. Return connection credit for every DATA byte immediately
 after feeding nghttp2. Return only stream credit as the program reads
 the bytes. This bounds unread data per stream while other streams can
-progress. Dropping a finished stream needs no further credit. A reset reports only that
-stream's error. Close prevents new requests, drains live streams and
+progress. Dropping a finished stream needs no further credit.
+Close prevents new requests, drains live streams and
 ends the transport. End of data and protocol close are distinct, since
 data can remain readable after both ends have finished sending.
 
-`engine.ts` is the sole boundary to libnghttp2.so.14, version 1.69 or later.
+`engine.ts` declares the private Tsonic interface for libnghttp2.so.14, version 1.69 or later.
 [1.68](https://github.com/nghttp2/nghttp2/blob/v1.68.0/lib/nghttp2_session.c#L3620-L3640)
 ends the connection on a request with an empty path or a status field.
 [1.69](https://github.com/nghttp2/nghttp2/blob/v1.69.0/lib/nghttp2_session.c)
@@ -57,7 +58,7 @@ A local or remote reset with an error other than CANCEL reports
 `ERR_HTTP2_STREAM_ERROR` to the stream. Cancel and normal close before
 the response finishes report premature close to the waiting reader.
 
-`engine.mojo` loads it on first session creation. `frames.mojo` contains
+`engine.mojo` loads the library on first session creation. `frames.mojo` contains
 the C records and nonraising callbacks. nghttp2 owns HPACK, frame
 validation, continuation, flow control, reset and GOAWAY. Use the
 memory APIs and copy the produced bytes before reentering the engine.
@@ -79,14 +80,13 @@ and events are local to the session loop. State reads cannot fail.
 Protocol operations, loading and transport can fail. Building a
 field or settings record only appends owned data. Taking event fields
 and payloads consumes already captured values. These operations need
-no system calls and have no recoverable failure. No function calls a
-Tsonic closure from inside nghttp2, and no native handle crosses the
-owning loop.
+no system calls and have no recoverable failure.
+No native handle crosses the owning loop.
 
 ## Proof
 
-Mojo 1.3.0 on Linux x64 with -O3 and independently with -O1 and address
-checking emits 33 bytes of client preface and settings to a context
+In `test/native/callback.mojo`, Mojo 1.3.0 on Linux x64 with -O3 and independently with -O1 and address
+checking counts 33 bytes of client preface and settings via a context
 pointer. A thrown Mojo error caught by the send callback returns
 NGHTTP2_ERR_CALLBACK_FAILURE (-902) to the session. No exception
 crosses the C boundary. Keep this check with the c-ares callback test. The same program
