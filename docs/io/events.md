@@ -19,7 +19,7 @@ After subscription close it starts no call, even if an earlier listener
 closed the subscription during that dispatch. The portable emitter
 retains its Tsonic snapshot as specified by the common contract.
 
-`once` resolves once and detaches its error registration as well.
+`once` installs one named listener. Its guard detaches it on completion or cancellation.
 `on` owns its queue and detaches on return, failure and early close.
 No native event queue duplicates the payload store. The warning on a
 listener count over the configured limit uses `src/events/warning.ts`
@@ -96,7 +96,7 @@ throws. No private key addresses a signal or a standard stream.
 
 `src/events/registry.mojo` owns one listener registry per loop. Its
 Tsonic declarations and rules are in the same folder. The first
-registration on the program loop installs the runtime ending and
+use of the registry on the program loop installs the runtime ending and
 uncaught hooks. A loop-local handle shares the registry and releases
 the loan of native state before any invocation. Each registration
 holds one `Called`. The synchronous Status callback takes an exit code
@@ -107,8 +107,8 @@ the slots present at the start of dispatch. A closed slot receives no
 further call even in that snapshot. On removal mark it closed now,
 then end it exactly once after its final active call. Detach before
 calling end. At shutdown end all remaining callbacks, including after
-errors. Registration and removal can fail. Reading an existing slot
-and taking a snapshot are total on the owning loop. The five listener
+errors. Signal setup and ticket removal can fail. Reading an existing slot
+and taking a snapshot are total on the owning loop. The six listener
 constructors retain the owned callback and allocate the entry only.
 Preparing a signal, awaiting descriptor readiness and reading the mask
 can fail. Dispatch, removal and reporting a stream event can reenter the
@@ -124,8 +124,8 @@ outcome when the hook takes that failure.
 
 Use [the two runtime hooks](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md)
 on the first loop. Before normal termination deliver pending warnings
-then beforeExit. Exit receives the resulting code, including a failure
-status. A failing exit listener does not prevent later listeners.
+then beforeExit. Exit receives the current code, defaulting to 1 on failure
+and 0 otherwise. A failing beforeExit or exit listener does not prevent later listeners in that phase.
 An unhandled task invokes rejection listeners when present, otherwise
 uncaught listeners. All other uncaught errors invoke only uncaught
 listeners. The hook reports whether anyone received the error. An
@@ -181,7 +181,7 @@ run without a live Tsonic scope.
 ## Checks
 
 The installed process event case checks an uncaught failure handled
-once, warnings before beforeExit, code changes by a listener, and
+once, a handled warning-listener failure, warnings before beforeExit, code changes by a listener, and
 addition and removal during delivery. The native process check raises
 two different signals before consuming either, repeats one and checks
 the coalesced order, errno preservation and disposition restoration.
