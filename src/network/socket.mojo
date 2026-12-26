@@ -447,10 +447,13 @@ def socketFlag(sock: NativeSocket, broadcast: Bool, enabled: Bool) raises:
 def socketMembership(
     sock: NativeSocket, group: NativeAddress, var local: Optional[NativeAddress], add: Bool
 ) raises:
-    var bytes = Array[UInt8, 20](fill=0)
-    if sock.state[].family != group.state[].family():
+    var family = sock.state[].family
+    if family != group.state[].family():
         raise Error("EINVAL: Multicast group has a different address family")
-    if sock.state[].family == INET:
+    if local and family != local.value().state[].family():
+        raise Error("EINVAL: Multicast interface has a different address family")
+    var bytes = Array[UInt8, 20](fill=0)
+    if family == INET:
         for i in range(4):
             bytes[i] = group.state[].data[4 + i]
             if local:
