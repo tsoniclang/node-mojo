@@ -71,6 +71,7 @@ export declare function byteMessage(handle: MessagePortHandle): boolean;
 export declare function readText(handle: MessagePortHandle): string;
 export declare function readBytes(handle: MessagePortHandle): uint8[];
 export declare function readPort(handle: MessagePortHandle, key: int64): MessagePortHandle | null;
+export declare function resumeWriting(handle: MessagePortHandle): boolean;
 export declare function postBytes(handle: MessagePortHandle, data: Slice<uint8>, port: MessagePortHandle | null): boolean;
 export declare function postText(handle: MessagePortHandle, data: string, port: MessagePortHandle | null): boolean;
 export declare function postEmpty(handle: MessagePortHandle): boolean;

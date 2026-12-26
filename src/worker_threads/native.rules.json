@@ -23,6 +23,7 @@
     "readText": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "readBytes": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "readPort": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "resumeWriting": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "postBytes": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {}]},
     "postText": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
     "postEmpty": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},

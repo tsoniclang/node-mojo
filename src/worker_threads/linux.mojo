@@ -1,9 +1,9 @@
 from .frames import Socket
 from std.ffi import external_call
-from ..system.descriptor import close_descriptor, O_CLOEXEC, O_NONBLOCK
+from ..system.descriptor import O_CLOEXEC, O_NONBLOCK
 from ..system.errors import errno, failure
 from ..system.write import MSG_NOSIGNAL
-from .descriptor import Descriptor
+from .descriptor import Descriptor, collect
 
 comptime _CMSG_CLOEXEC = Int32(0x40000000)
 
@@ -14,7 +14,7 @@ struct _Message[o: Origin, c: Origin](Movable):
     var length: Int
     var vector: Pointer[Array[Int, 2], Self.o]
     var count: Int
-    var control: Pointer[Array[Int32, 6], Self.c]
+    var control: Pointer[Array[Int32, 258], Self.c]
     var auxiliary: Int
     var flags: Int
 
@@ -31,26 +31,25 @@ struct Linux(Socket):
 
     @staticmethod
     @always_inline
-    def send(fd: Int32, vector: Array[Int, 2], attachment: Int32) -> Int:
-        var control: Array[Int32, 6] = [20, 0, 1, 1, attachment, 0]
-        var length = 24 if attachment >= 0 else 0
+    def send(fd: Int32, vector: Array[Int, 2], rights: List[Descriptor]) -> Int:
+        var control = Array[Int32, 258](fill=0)
+        var length = 0
+        if rights:
+            control[0] = Int32(16 + 4 * len(rights))
+            control[2] = 1
+            control[3] = 1
+            for i in range(len(rights)):
+                control[4 + i] = rights[i].fd
+            length = (Int(control[0]) + 7) & ~7
         var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), length, 0)
         return external_call["sendmsg", Int](fd, Pointer(to=msg), MSG_NOSIGNAL)
 
     @staticmethod
     @always_inline
-    def read(fd: Int32, vector: Array[Int, 2], mut attachment: Descriptor) raises -> Int:
-        var control = Array[Int32, 6](fill=0)
-        var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), 24, 0)
+    def read(fd: Int32, vector: Array[Int, 2], mut rights: List[Descriptor]) raises -> Int:
+        var control = Array[Int32, 258](fill=0)
+        var msg = _Message(0, 0, Pointer(to=vector), 1, Pointer(to=control), 1032, 0)
         var count = external_call["recvmsg", Int](fd, Pointer(to=msg), _CMSG_CLOEXEC)
         if count >= 0:
-            if msg.auxiliary >= 20 and control[2] == 1 and control[3] == 1:
-                var received = Descriptor(control[4])
-                if control[0] >= 24:
-                    close_descriptor(control[5])
-                if attachment.fd >= 0 or control[0] != 20:
-                    raise Error("ERR_INVALID_TRANSFER_OBJECT: Expected just one port")
-                attachment = received^
-            if (msg.flags & 8) != 0:
-                raise Error("ERR_INVALID_TRANSFER_OBJECT: Truncated control data")
+            collect(rights, Span(control), msg.auxiliary, (msg.flags & 8) != 0)
         return count

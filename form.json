@@ -1,6 +1,6 @@
 {
   "node-js": {
-    "commit": "b5e00f3a929074ffb1a2a8c56d0b9a269f8cc08c",
+    "commit": "9cc80c47bbf3bf2c912471189c8900bad3e5ed73",
     "files": [
       "src/assert.ts",
       "src/assert/strict.ts",

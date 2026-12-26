@@ -5,7 +5,7 @@ import { workerIdentity, takeWorkerChannel } from "../system/context";
 import {
     MessagePortHandle, BroadcastChannelHandle, PortPair, parentHandle, dataKind, dataText, dataBytes,
     pair, partner, keyOf, portIsClosed, beginReading, finishPort, receive, readReady, nextFrame,
-    byteMessage, readText, readBytes, readPort, postBytes, postText, postEmpty, writeReady, flush,
+    byteMessage, readText, readBytes, readPort, resumeWriting, postBytes, postText, postEmpty, writeReady, flush,
     joinRoom, roomReader, roomCount, roomTarget, leaveRoom
 } from "./native";
 
@@ -117,7 +117,10 @@ export function onPortMessage(
         if (kind !== 1) return;
         let ports: MessagePortHandle[] = [];
         const port = readPort(handle, privateKey());
-        if (port !== null) ports.add(port);
+        if (port !== null) {
+            sending(port, resumeWriting(port));
+            ports.add(port);
+        }
         listener(payload(handle), ports);
     }));
     portStart(handle);

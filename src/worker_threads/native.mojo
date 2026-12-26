@@ -7,7 +7,7 @@ from ..stream.native import NativeStream, Stream
 from ..system.errors import terminated
 from ..system.worker import PARENT, CHANNEL
 from .descriptor import Descriptor
-from .frames import Endpoint, Incoming, Outgoing, initial, socket_pair
+from .frames import Endpoint, Incoming, Outgoing, initial, socket_pair, take_state, start_with_state
 
 
 @fieldwise_init
@@ -61,15 +61,15 @@ def parentHandle(mut owner: Service, fd: Int32, key: Int64) raises -> Optional[M
 
 
 def dataKind(mut owner: Service) -> Int32:
-    return Int32(owner.payload.header[0])
+    return Int32(owner.payload.bytes[0] if owner.payload.bytes else 0)
 
 
 def dataText(mut owner: Service) raises -> String:
-    return String(from_utf8=Span(owner.payload.data))
+    return owner.payload.text()
 
 
 def dataBytes(mut owner: Service) -> List[UInt8]:
-    return owner.payload.data.copy()
+    return owner.payload.data()
 
 
 def pair(left: Int64, right: Int64) raises -> MessagePortHandle:
@@ -127,6 +127,8 @@ def finishPort(mut loop: Loop, handle: MessagePortHandle):
     var wire = handle.wire
     if not wire[].closing:
         wire[].closing = True
+        if not wire[].header.delivered:
+            wire[].header = Incoming()
         loop.interrupt(wire[].descriptor.fd)
         if not wire[].writing:
             wire[].descriptor.close()
@@ -148,23 +150,34 @@ def nextFrame(handle: MessagePortHandle):
 
 
 def byteMessage(handle: MessagePortHandle) -> Bool:
-    return handle.wire[].header.header[0] == 2
+    return handle.wire[].header.bytes[0] == 2
 
 
 def readBytes(handle: MessagePortHandle) -> List[UInt8]:
-    return handle.wire[].header.data.copy()
+    handle.wire[].header.delivered = True
+    return handle.wire[].header.data()
 
 
 def readText(handle: MessagePortHandle) raises -> String:
-    return String(from_utf8=Span(handle.wire[].header.data))
+    handle.wire[].header.delivered = True
+    return handle.wire[].header.text()
 
 
 def readPort(handle: MessagePortHandle, key: Int64) -> Optional[MessagePortHandle]:
-    if handle.wire[].header.attachment.fd >= 0:
-        handle.attached[].port = ArcPointer(Endpoint(handle.wire[].header.attachment.take(), key))
+    ref packet = handle.wire[].header
+    packet.delivered = True
+    if packet.rights:
+        handle.attached[].port = ArcPointer(start_with_state(packet, key))
     if handle.attached[].port:
         return MessagePortHandle.wrap(handle.attached[].port.value())
     return None
+
+
+def resumeWriting(handle: MessagePortHandle) raises -> Bool:
+    ref wire = handle.wire[]
+    if wire.closing or wire.writing or not wire.sending:
+        return False
+    return not wire.flush()
 
 
 def _post(
@@ -178,22 +191,10 @@ def _post(
             raise Error("ERR_INVALID_TRANSFER_OBJECT: Cannot transfer the sending port")
         if peer.wire[].closing:
             raise Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed")
-        var fd = peer.wire[].descriptor.take()
-        frame.attachment = Descriptor(fd)
-        var pending = False
-        try:
-            pending = handle.wire[].enqueue(frame^)
-        except error:
-            ref sending = handle.wire[].sending.value()
-            if sending.sent == 0:
-                peer.wire[].descriptor = Descriptor(sending.attachment.take())
-            else:
-                loop.interrupt(fd)
-                peer.wire[].closing = True
-            handle.wire[].sending = None
-            raise error
-        loop.interrupt(fd)
-        peer.wire[].closing = True
+        take_state(peer.wire[], frame)
+        var pending = handle.wire[].enqueue(frame^)
+        loop.interrupt(peer.wire[].descriptor.fd)
+        peer.wire[].retired()
         return pending
     return handle.wire[].enqueue(frame^)
 

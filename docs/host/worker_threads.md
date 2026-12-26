@@ -94,14 +94,17 @@ duplicate readers when a parent port has more than one wrapper.
 `worker_threads/frames.mojo` owns framing and byte positions. At compile
 time the `Socket` trait selects `worker_threads/linux.mojo` or `worker_threads/macos.mojo`
 for socketpair, sendmsg and recvmsg. Each host uses its own msghdr,
-SOL_SOCKET and ancillary layout for exactly one SCM_RIGHTS descriptor.
+SOL_SOCKET and ancillary layout for SCM_RIGHTS. A frame carrying a port
+sends its descriptors with its first byte. The first descriptor is the
+port itself. The rest belong to its unread input and unsent output.
 `worker_threads/descriptor.mojo` owns an attached descriptor until transfer. Never reuse a descriptor number in a
 delayed callback. A transfer keeps the actual descriptor until a byte
 of its header is sent. On Linux receive with MSG_CMSG_CLOEXEC
 and send with MSG_NOSIGNAL. On macOS use the native MSG_NOSIGNAL value, mark both ends
 nonblocking and close-on-exec and set FD_CLOEXEC on each received
-descriptor before publication. Reject truncated and multiple transfers,
-closing every delivered descriptor on failure. Read only the
+descriptor before publication. Reject truncated control records and
+more than 253 descriptors per frame. Close every delivered descriptor
+on failure. Read only the
 remaining bytes of the current header or payload. The next message
 always begins at a header boundary. `worker_threads/ports.ts` owns
 read and write waits, dispatch and the listener adapters. It shares
@@ -109,6 +112,24 @@ one native port implementation with broadcast receivers and worker
 messages. A broadcast has a distinct local receiver under its own name
 and skips the sender. A channel with no listeners does not buffer a
 history of broadcasts.
+
+The five-byte header counts only the payload. In a frame carrying a port,
+insert the following fields before the payload. All counts and offsets
+are little-endian uint32. Send the input byte count and input bytes,
+the output byte count and output bytes, then a table count and that
+many offsets. The count must be one less than the descriptor count.
+Entry i describes descriptor i + 1. Initial 0xffffffff entries belong to
+the input. Other entries are nondecreasing offsets strictly inside the
+output. Equal offsets send their descriptors together.
+
+`take_state` snapshots the undelivered input, the unsent output in FIFO
+order and duplicates the descriptors that remain. Frames already in
+dispatch stay with their listeners. The original endpoint retires only
+after the carrier accepts the transfer. A second transfer uses only the
+remaining bytes and rebases the offsets. `start_with_state` restores the
+reader and the pending output. Resume writing before calling the new
+listener, independently of the reader. Neither owner waits for the
+peer to consume any bytes during handoff.
 
 `worker_threads/worker.ts` owns launch, stream selection, initial data,
 online and exit delivery. Use the child launch object and a single
